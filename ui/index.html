@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>QuickRec</title>
+<style>
+  :root { --bg: #0f1115; --panel: #171a21; --line: #262a33; --text: #e8eaf0; --muted: #8b91a0; --accent: #6c5ce7; --rec: #ff4757; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); user-select: none; }
+  header { display: flex; align-items: center; gap: 10px; padding: 14px 24px; border-bottom: 1px solid var(--line); }
+  header .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--rec); box-shadow: 0 0 0 4px #ff475733; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 650; }
+  header span { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 20px; padding: 20px 24px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  h2 button { text-transform: none; letter-spacing: 0; }
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .mode { border: 1px solid var(--line); background: #1d2029; color: var(--text); border-radius: 10px; padding: 10px 4px; cursor: pointer; font-size: 12.5px; text-align: center; }
+  .mode .ico { font-size: 20px; display: block; margin-bottom: 2px; }
+  .mode.active { border-color: var(--accent); background: #6c5ce722; }
+  label.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .row.shapes { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .shape-pick { display: flex; gap: 6px; }
+  .shape { width: 38px; height: 34px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line); background: #1d2029; border-radius: 8px; cursor: pointer; padding: 0; }
+  .shape i { display: block; width: 20px; height: 20px; border: 2px solid #cfd3dc; }
+  .shape.active { border-color: var(--accent); background: #6c5ce722; }
+  .shape.active i { border-color: #fff; background: #6c5ce766; }
+  select { background: #1d2029; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; max-width: 180px; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 600; font-size: 14px; cursor: pointer; color: white; background: #2a2e39; }
+  .btn:hover { filter: brightness(1.15); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.small { padding: 6px 10px; font-size: 12.5px; border-radius: 8px; }
+  .btn.primary { background: var(--rec); width: 100%; padding: 14px; font-size: 16px; margin-top: 14px; }
+  .btn.accent { background: var(--accent); }
+  .status { display: none; margin-top: 14px; padding: 10px 12px; border-radius: 10px; font-size: 13.5px; background: #6c5ce722; border: 1px solid #6c5ce766; }
+  .status.show { display: block; }
+  .status.warn { background: #ffa50222; border-color: #ffa50288; }
+  .status.err { background: #ff475722; border-color: #ff475788; }
+  .hint { color: var(--muted); font-size: 12.5px; margin: 12px 0 0; }
+  kbd { background: #262a33; border-radius: 4px; padding: 1px 5px; font-size: 11.5px; }
+  .stage { position: relative; aspect-ratio: 16/9; background: #000; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .stage video { width: 100%; height: 100%; object-fit: contain; }
+  .stage .empty { color: var(--muted); text-align: center; position: absolute; padding: 20px; }
+  .result { display: none; margin-top: 14px; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .result.show { display: flex; }
+  .result input { flex: 1; min-width: 200px; background: #1d2029; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 14px; user-select: text; }
+  .lib { margin-top: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .item { background: #1d2029; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .item video { width: 100%; aspect-ratio: 16/9; background: #000; display: block; cursor: pointer; object-fit: cover; }
+  .item .meta { padding: 8px 10px 4px; font-size: 13px; }
+  .item .meta b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .meta small { color: var(--muted); }
+  .item .acts { display: flex; gap: 6px; padding: 6px 10px 10px; }
+  .item .acts button { flex: 1; }
+  .empty-lib { color: var(--muted); font-size: 14px; }
+  [hidden] { display: none !important; }
+  h2.sub { margin: 18px 0 4px; }
+  .row.col { display: block; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .dir { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+  .dir .path { flex: 1; min-width: 0; font-size: 12.5px; color: var(--muted); background: #1d2029; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; user-select: text; }
+  .dir-btns { display: flex; gap: 6px; }
+  .whisper { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 13px; background: #1d2029; border: 1px solid var(--line); color: var(--muted); }
+  .whisper .btn { margin-top: 8px; width: 100%; }
+  .whisper.ok { color: #7bed9f; }
+  .progress { height: 6px; background: #262a33; border-radius: 3px; overflow: hidden; margin-top: 8px; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .tr { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .tr-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .tr-state { color: var(--muted); font-size: 13px; flex: 1; }
+  .tr-btns { display: flex; gap: 6px; }
+  .tr-text { margin-top: 10px; max-height: 220px; overflow: auto; white-space: pre-wrap; font-size: 14px; line-height: 1.6; background: #1d2029; border: 1px solid var(--line); border-radius: 10px; padding: 12px; user-select: text; }
+  .tr-text:empty { display: none; }
+  .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: #6c5ce733; color: #c8c2ff; margin-left: 4px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #2a2e39; padding: 10px 18px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .meeting-fab { margin-left: auto; }
+  .model-list { display: grid; gap: 8px; margin-top: 8px; }
+  .model-card { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: #1d2029; }
+  .model-card.selected { border-color: var(--accent); }
+  .model-card h3 { margin: 0 0 3px; font-size: 13.5px; }
+  .model-card p { margin: 3px 0; color: var(--muted); font-size: 11.5px; }
+  .model-card .model-actions { display:flex; gap:6px; margin-top:7px; }
+  .meeting { display:none; position:fixed; inset:16px; z-index:20; background:var(--bg); border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 20px 60px #000a; }
+  .meeting.show { display:grid; grid-template-columns: 1fr 280px; gap:16px; }
+  .meeting-main { min-width:0; }
+  .meeting-side { border-left:1px solid var(--line); padding-left:16px; }
+  .meeting-title { width:100%; background:#1d2029; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:16px; }
+  .meeting-text { height:calc(100vh - 220px); min-height:220px; overflow:auto; white-space:pre-wrap; background:#1d2029; border:1px solid var(--line); border-radius:10px; padding:12px; user-select:text; }
+  .meeting-controls { display:flex; gap:8px; align-items:center; margin:10px 0; flex-wrap:wrap; }
+  .meeting-status { color:var(--muted); font-size:12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="dot"></div><h1>QuickRec</h1><span>Bildschirm &amp; Kamera aufnehmen – alles bleibt auf deinem PC</span>
+  <button class="btn accent small meeting-fab" id="meetingOpen">🎙️ Meeting-Modus</button>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Aufnahme</h2>
+    <div class="modes">
+      <button class="mode active" data-mode="screencam"><span class="ico">🖥️</span>Bildschirm + Kamera</button>
+      <button class="mode" data-mode="screen"><span class="ico">🪟</span>Nur Bildschirm</button>
+      <button class="mode" data-mode="cam"><span class="ico">🎥</span>Nur Kamera</button>
+    </div>
+    <label class="row">Mikrofon <input type="checkbox" id="useMic" checked></label>
+    <label class="row">Mikro-Quelle <select id="micSel"><option value="">Standard</option></select></label>
+    <label class="row" id="camRow">Kamera <select id="camSel"><option value="">Standard</option></select></label>
+    <div class="row shapes" id="shapeRow">Kamera-Form
+      <div class="shape-pick">
+        <button class="shape active" data-shape="circle" title="Kreis"><i style="border-radius:50%"></i></button>
+        <button class="shape" data-shape="rounded" title="Abgerundetes Quadrat"><i style="border-radius:28%"></i></button>
+        <button class="shape" data-shape="rect" title="Rechteck 4:3"><i style="width:24px;height:18px;border-radius:3px"></i></button>
+        <button class="shape" data-shape="wide" title="Breitbild 16:9"><i style="width:26px;height:15px;border-radius:3px"></i></button>
+      </div>
+    </div>
+    <label class="row" id="sysRow">Systemton mitschneiden <input type="checkbox" id="useSys" checked></label>
+    <label class="row">3-Sek.-Countdown <input type="checkbox" id="useCd" checked></label>
+    <label class="row">Format <select id="fmtSel"></select></label>
+
+    <h2 class="sub">Speichern &amp; Transkript</h2>
+    <div class="row col" id="dirRow">
+      <span>Speicherort</span>
+      <div class="dir"><span class="path" id="dirPath">…</span>
+        <span class="dir-btns"><button class="btn small" id="dirBtn">Ändern…</button><button class="btn small" id="dirReset" title="Zurück auf Videos\QuickRec">Standard</button></span></div>
+    </div>
+    <label class="row">Transkript-Sprache <select id="langSel"><option value="de">Deutsch</option><option value="en">Englisch</option><option value="auto">Automatisch erkennen</option></select></label>
+    <label class="row">Nach Aufnahme automatisch transkribieren <input type="checkbox" id="autoTr" checked></label>
+    <div class="whisper" id="whisperBox">
+      <div id="whisperText">Transkription wird geprüft …</div>
+      <div class="progress" id="setupProg" hidden><i id="setupBar"></i></div>
+      <button class="btn small accent" id="setupBtn" hidden>⬇ Transkription einrichten (einmalig ~500 MB)</button>
+    </div>
+    <h2 class="sub">KI-Modelle &amp; Transkription</h2>
+    <label class="row">Standard für normale Aufnahmen
+      <select id="normalModel"><option value="whisper-small">Whisper Small</option></select>
+    </label>
+    <label class="row">Standard für Meetings
+      <select id="meetingModel"><option value="whisper-small">Whisper Small (abschnittsweise)</option></select>
+    </label>
+    <div class="model-list" id="modelList"></div>
+
+    <div class="status" id="status"></div>
+    <button class="btn primary" id="startBtn">● Aufnahme starten</button>
+    <p class="hint">Die runde Kamera-Blase kannst du mit der Maus <b>überall hin ziehen</b> – sie wird mit aufgenommen. Mit <b>−/+</b> auf der Blase änderst du die Größe.<br>
+    Kürzel (überall): <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> Start/Stopp · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> Pause.</p>
+  </section>
+
+  <section>
+    <div class="card">
+      <div class="stage">
+        <div class="empty" id="emptyMsg">Hier erscheint deine letzte Aufnahme.<br><small>Modus wählen → „Aufnahme starten" → Bildschirm wählen → loslegen.</small></div>
+        <video id="player" controls playsinline style="display:none"></video>
+      </div>
+      <div class="result" id="result">
+        <input id="nameInput" placeholder="Titel der Aufnahme" title="Umbenennen: Titel ändern und Enter drücken">
+        <button class="btn accent" id="showBtn">📂 Im Ordner zeigen</button>
+        <button class="btn" id="newBtn">＋ Neue Aufnahme</button>
+      </div>
+      <div class="tr" id="trPanel" hidden>
+        <div class="tr-head">
+          <b>📝 Transkript</b><span class="tr-state" id="trState"></span>
+          <span class="tr-btns">
+            <button class="btn small accent" id="trBtn">Transkript erstellen</button>
+            <button class="btn small" id="trCopy" hidden>📋 Kopieren</button>
+            <button class="btn small" id="trOpen" hidden>📄 Als Datei öffnen</button>
+            <button class="btn small" id="trCancel" hidden>✕ Abbrechen</button>
+          </span>
+        </div>
+        <div class="progress" id="trProg" hidden><i id="trBar"></i></div>
+        <div class="tr-text" id="trText"></div>
+      </div>
+    </div>
+    <div class="card lib">
+      <h2>Meine Aufnahmen <button class="btn small" id="folderBtn">📂 Ordner öffnen</button></h2>
+      <div class="grid" id="lib"></div>
+      <p class="empty-lib" id="libEmpty">Noch keine Aufnahmen in diesem Ordner.</p>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<div class="meeting" id="meetingPanel" role="dialog" aria-label="Meeting-Modus">
+  <div class="meeting-main">
+    <input class="meeting-title" id="meetingTitle" value="Meeting" aria-label="Meeting-Titel">
+    <div class="meeting-controls">
+      <select id="meetingSource"><option value="mic">Nur Mikrofon</option><option value="system">Nur Systemaudio</option><option value="both">Mikrofon und Systemaudio</option></select>
+      <select id="meetingEngine"><option value="whisper-small">Whisper Small – abschnittsweise</option></select>
+      <button class="btn accent small" id="meetingStart">Meeting starten</button>
+      <button class="btn small" id="meetingPause" disabled>Pause</button>
+      <button class="btn small" id="meetingStop" disabled>Beenden</button>
+      <span class="meeting-status" id="meetingStatus">Bereit</span>
+    </div>
+    <div class="meeting-text" id="meetingText"></div>
+  </div>
+  <aside class="meeting-side">
+    <h2>Aufzeichnungsstatus</h2>
+    <p class="hint">Hinweis: Bitte holt vor dem Meeting die Zustimmung aller Gesprächsteilnehmer ein. Die Transkription bleibt standardmäßig lokal.</p>
+    <label class="row">Auto-Scroll <input type="checkbox" id="meetingScroll" checked></label>
+    <label class="row">Audio speichern <input type="checkbox" id="meetingSaveAudio"></label>
+    <h2 class="sub">Lokale Aktionspunkte</h2>
+    <div id="meetingActions" class="hint">Noch keine Aktionspunkte erkannt.</div>
+    <button class="btn small" id="meetingCopy">📋 Kopieren</button>
+    <button class="btn small" id="meetingSave">💾 TXT &amp; SRT speichern</button>
+    <button class="btn small" id="meetingClose" style="margin-top:14px">Schließen</button>
+  </aside>
+</div>
+
+<script>
+const { invoke, convertFileSrc } = window.__TAURI__.core;
+const { listen, emitTo } = window.__TAURI__.event;
+const $ = (id) => document.getElementById(id);
+let mode = 'screencam';
+let streams = [], recorder = null, audioCtx = null, writeQueue = Promise.resolve();
+let tStart = 0, tPausedTotal = 0, tPauseAt = 0, timerInt = null, current = null, cancelled = false, busy = false, fmt = null;
+
+/* ---------- Formate ---------- */
+const FORMATS = [
+  ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'MP4 (empfohlen)'],
+  ['video/mp4', 'MP4'],
+  ['video/webm;codecs=vp9,opus', 'WebM (VP9)'],
+  ['video/webm', 'WebM'],
+].filter(f => window.MediaRecorder && MediaRecorder.isTypeSupported(f[0]));
+FORMATS.forEach((f, i) => $('fmtSel').add(new Option(f[1], i)));
+const extOf = (type) => type.includes('mp4') ? 'mp4' : 'webm';
+
+/* ---------- UI-Helfer ---------- */
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+function setStatus(msg, kind = '') { const s = $('status'); s.textContent = msg; s.className = 'status' + (msg ? ' show ' + kind : ''); }
+const fmtTime = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const fmtSize = (b) => b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
+
+document.querySelectorAll('.mode').forEach(b => b.onclick = () => {
+  if (recorder || busy) return;
+  document.querySelectorAll('.mode').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); mode = b.dataset.mode; syncMode();
+});
+function syncMode() {
+  $('camRow').style.display = mode === 'screen' ? 'none' : '';
+  $('shapeRow').style.display = mode === 'screen' ? 'none' : '';
+  $('sysRow').style.display = mode === 'cam' ? 'none' : '';
+  updateBubble();
+  saveSettings();
+}
+
+/* ---------- Kamera-Blase: Form ---------- */
+const SHAPES = { circle: 1, rounded: 1, rect: 4 / 3, wide: 16 / 9 };
+const SHAPE_ORDER = Object.keys(SHAPES);
+let shape = 'circle';
+function setShape(s) {
+  if (!SHAPES[s]) return;
+  shape = s;
+  document.querySelectorAll('.shape').forEach(b => b.classList.toggle('active', b.dataset.shape === s));
+  updateBubble(true);
+  saveSettings();
+}
+document.querySelectorAll('.shape').forEach(b => b.onclick = () => setShape(b.dataset.shape));
+listen('shapeCycle', () => setShape(SHAPE_ORDER[(SHAPE_ORDER.indexOf(shape) + 1) % SHAPE_ORDER.length]));
+
+// Kamera-Blase zeigen, sobald ein Modus mit Kamera gewählt ist (wie bei Loom: man sieht sich schon vorher)
+let bubbleWanted = true;
+async function updateBubble(withShape = false) {
+  const on = mode !== 'screen' && bubbleWanted;
+  await invoke('bubble_set', { show: on, aspect: withShape ? SHAPES[shape] : null });
+  emitTo('bubble', 'bubble:cfg', { on, deviceId: $('camSel').value, shape });
+}
+$('camSel').onchange = () => { updateBubble(); saveSettings(); };
+listen('bubbleHidden', () => { bubbleWanted = false; toast('Kamera-Blase ausgeblendet – Modus neu wählen, um sie wieder zu zeigen.'); });
+document.querySelectorAll('.mode').forEach(b => b.addEventListener('click', () => { bubbleWanted = true; updateBubble(); }));
+
+/* ---------- Einstellungen merken ---------- */
+const SETTINGS = ['useMic', 'micSel', 'camSel', 'useSys', 'useCd', 'fmtSel', 'langSel', 'autoTr'];
+function saveSettings() {
+  const s = { mode, shape };
+  for (const id of SETTINGS) s[id] = $(id).type === 'checkbox' ? $(id).checked : $(id).value;
+  localStorage.setItem('quickrec', JSON.stringify(s));
+}
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem('quickrec') || '{}');
+    for (const id of SETTINGS) if (id in s) {
+      if ($(id).type === 'checkbox') $(id).checked = s[id];
+      else if ([...$(id).options].some(o => o.value === s[id])) $(id).value = s[id];
+    }
+    if (s.mode) { mode = s.mode; document.querySelectorAll('.mode').forEach(b => b.classList.toggle('active', b.dataset.mode === mode)); }
+    if (SHAPES[s.shape]) { shape = s.shape; document.querySelectorAll('.shape').forEach(b => b.classList.toggle('active', b.dataset.shape === shape)); }
+  } catch {}
+}
+for (const id of SETTINGS) $(id).addEventListener('change', saveSettings);
+
+/* ---------- Flexible Modellverwaltung ---------- */
+async function refreshModels() {
+  try {
+    const catalog = await invoke('model_catalog');
+    $('modelList').innerHTML = '';
+    const normal = $('normalModel'), meeting = $('meetingModel');
+    normal.innerHTML = ''; meeting.innerHTML = '';
+    for (const m of catalog) {
+      const normalOption = new Option(m.name + (m.status === 'nicht installiert' ? ' – nicht installiert' : ''), m.id);
+      if (m.normal) normal.add(normalOption);
+      if (m.streaming) meeting.add(new Option(m.name + ' – natives Streaming', m.id));
+      if (m.id === 'whisper-small') meeting.add(new Option('Whisper Small – abschnittsweise Live', m.id));
+      const card = document.createElement('div');
+      card.className = 'model-card' + (m.selected_normal || m.selected_meeting ? ' selected' : '');
+      card.innerHTML = `<h3>${m.name}</h3><p><b>${m.provider}</b> · ${m.execution} · ${m.status}</p>
+        <p>${m.description}</p><p>Sprachen: ${m.languages}<br>Hardware: ${m.hardware}<br>Lizenz: ${m.license}</p>
+        <div class="model-actions">
+          ${m.id === 'whisper-small' ? `<button class="btn small accent" data-model="${m.id}" data-use="normal">Für normale Aufnahme wählen</button><button class="btn small" data-model="${m.id}" data-use="meeting">Für Meeting wählen</button>` :
+          m.id === 'nemotron-3.5' ? `<button class="btn small accent" data-nemo-install>NeMo-Speech.cpp installieren</button>` :
+          `<button class="btn small" data-model="${m.id}" data-use="normal" ${m.status.includes('nicht') || m.status.includes('verifiziert') ? 'disabled' : ''}>Normale Aufnahme wählen</button>
+           <button class="btn small" data-model="${m.id}" data-use="meeting" ${!m.streaming ? 'disabled' : ''}>Meeting wählen</button>`}
+        </div>`;
+      $('modelList').appendChild(card);
+    }
+    const settings = await invoke('get_asr_settings');
+    if ([...normal.options].some(o => o.value === (settings.default_transcription_model || 'whisper-small'))) normal.value = settings.default_transcription_model || 'whisper-small';
+    if ([...meeting.options].some(o => o.value === (settings.default_meeting_model || 'whisper-small'))) meeting.value = settings.default_meeting_model || 'whisper-small';
+  } catch (e) { console.error(e); }
+}
+async function saveAsrSettings() {
+  const old = await invoke('get_asr_settings');
+  await invoke('set_asr_settings', { settings: {
+    dir: old.dir,
+    default_transcription_model: $('normalModel').value,
+    default_meeting_model: $('meetingModel').value,
+    language: $('langSel').value,
+    preferred_compute_backend: 'auto',
+    model_download_directory: old.model_download_directory
+  }});
+}
+$('normalModel').onchange = async () => { await saveAsrSettings(); await refreshModels(); toast('Modell für normale Aufnahmen gewählt ✓'); };
+$('meetingModel').onchange = async () => { await saveAsrSettings(); await refreshModels(); toast('Modell für Meetings gewählt ✓'); };
+$('langSel').onchange = saveAsrSettings;
+$('modelList').onclick = async (e) => {
+  if (e.target.closest('[data-nemo-install]')) {
+    e.target.disabled = true;
+    try { await invoke('nemo_install'); toast('NeMo-Speech.cpp Installation gestartet/abgeschlossen ✓'); }
+    catch (err) { toast('NeMo-Speech.cpp Installation fehlgeschlagen: ' + err); }
+    e.target.disabled = false;
+    await refreshModels();
+    return;
+  }
+  const btn = e.target.closest('[data-model]');
+  if (!btn) return;
+  if (btn.dataset.use === 'normal') $('normalModel').value = btn.dataset.model;
+  if (btn.dataset.use === 'meeting') $('meetingModel').value = btn.dataset.model;
+  await saveAsrSettings();
+  await refreshModels();
+  toast('Modell-Auswahl gespeichert ✓');
+};
+
+async function listDevices() {
+  try {
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    for (const [sel, kind, label] of [[$('micSel'), 'audioinput', 'Mikrofon'], [$('camSel'), 'videoinput', 'Kamera']]) {
+      const cur = sel.value; sel.length = 1;
+      devs.filter(d => d.kind === kind && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications')
+          .forEach((d, i) => sel.add(new Option(d.label || `${label} ${i + 1}`, d.deviceId)));
+      sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
+    }
+  } catch {}
+}
+navigator.mediaDevices.addEventListener('devicechange', listDevices);
+
+/* ---------- Aufnahme ---------- */
+const getCam = () => navigator.mediaDevices.getUserMedia({ video: { deviceId: $('camSel').value ? { exact: $('camSel').value } : undefined, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+const getMic = () => navigator.mediaDevices.getUserMedia({ audio: { deviceId: $('micSel').value ? { exact: $('micSel').value } : undefined, echoCancellation: true, noiseSuppression: true } });
+
+async function start() {
+  if (busy || recorder) return;
+  if (!FORMATS.length) return setStatus('Aufnahme wird von dieser Windows-Version nicht unterstützt.', 'err');
+  busy = true; cancelled = false; streams = []; $('startBtn').disabled = true;
+  try {
+    let screen = null, cam = null, mic = null;
+    // 1) Bildschirm wählen (Windows-Auswahldialog)
+    if (mode !== 'cam') {
+      setStatus('Im Dialog: zuerst auf das VORSCHAUBILD klicken (blauer Rahmen), dann auf „Teilen".');
+      screen = await navigator.mediaDevices.getDisplayMedia({
+        video: { displaySurface: 'monitor', frameRate: 30, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: $('useSys').checked, systemAudio: 'include', selfBrowserSurface: 'exclude',
+      });
+      streams.push(screen);
+      screen.getVideoTracks()[0].addEventListener('ended', () => recorder && stop());
+    }
+    // 2) Kamera (nur im Kamera-Modus direkt aufnehmen) und Mikrofon – ohne Abfrage, ist in der App dauerhaft erlaubt
+    if (mode === 'cam') { cam = await getCam(); streams.push(cam); }
+    if ($('useMic').checked) {
+      try { mic = await getMic(); streams.push(mic); } catch { toast('Kein Mikrofon gefunden – Aufnahme ohne Mikro.'); }
+    }
+    listDevices();
+    setStatus('');
+
+    const videoTrack = (screen || cam).getVideoTracks()[0];
+    const audioSrcs = [mic, screen].filter(s => s && s.getAudioTracks().length);
+    let audioTracks = [];
+    if (audioSrcs.length === 1) audioTracks = audioSrcs[0].getAudioTracks();
+    else if (audioSrcs.length > 1) {
+      audioCtx = new AudioContext(); await audioCtx.resume();
+      const dest = audioCtx.createMediaStreamDestination();
+      audioSrcs.forEach(s => audioCtx.createMediaStreamSource(s).connect(dest));
+      audioTracks = dest.stream.getAudioTracks();
+    }
+
+    // 3) Countdown in der Steuerleiste, Hauptfenster geht aus dem Weg
+    await invoke('set_phase', { phase: 'countdown' });
+    if ($('useCd').checked) {
+      for (let n = 3; n > 0 && !cancelled; n--) { emitTo('bar', 'bar', { time: '00:00', countdown: n }); await new Promise(r => setTimeout(r, 1000)); }
+    }
+    if (cancelled) { cleanup(); await invoke('set_phase', { phase: 'idle' }); return; }
+
+    fmt = FORMATS[$('fmtSel').value || 0];
+    await invoke('rec_begin', { ext: extOf(fmt[0]) });
+    writeQueue = Promise.resolve();
+    recorder = new MediaRecorder(new MediaStream([videoTrack, ...audioTracks]), { mimeType: fmt[0], videoBitsPerSecond: 5_000_000 });
+    recorder.ondataavailable = (e) => {
+      if (!e.data.size) return;
+      writeQueue = writeQueue.then(async () => invoke('rec_chunk', new Uint8Array(await e.data.arrayBuffer()))).catch(err => console.error(err));
+    };
+    recorder.onstop = finish;
+    recorder.start(1000);
+    tStart = Date.now(); tPausedTotal = 0;
+    timerInt = setInterval(sendBar, 500); sendBar();
+    await invoke('set_phase', { phase: 'recording' });
+  } catch (e) {
+    cleanup();
+    await invoke('set_phase', { phase: 'idle' });
+    const msg = {
+      NotAllowedError: 'Teilen abgebrochen.',
+      NotFoundError: 'Keine Kamera bzw. kein Mikrofon gefunden. Wähle „Nur Bildschirm" oder schließe ein Gerät an.',
+      NotReadableError: 'Kamera/Mikrofon wird gerade von einer anderen App benutzt (z. B. Teams, Zoom). Schließe sie und versuche es erneut.',
+    }[e.name] || ('Fehler: ' + e.message);
+    setStatus(msg, e.name === 'NotAllowedError' ? 'warn' : 'err');
+  } finally {
+    busy = false; $('startBtn').disabled = false;
+  }
+}
+
+function elapsed() { return (recorder?.state === 'paused' ? tPauseAt : Date.now()) - tStart - tPausedTotal; }
+function sendBar() { emitTo('bar', 'bar', { time: fmtTime(elapsed()), paused: recorder?.state === 'paused' }); }
+
+function togglePause() {
+  if (!recorder) return;
+  if (recorder.state === 'recording') { recorder.pause(); tPauseAt = Date.now(); }
+  else if (recorder.state === 'paused') { recorder.resume(); tPausedTotal += Date.now() - tPauseAt; }
+  sendBar();
+}
+function stop() { if (recorder && recorder.state !== 'inactive') recorder.stop(); }
+function cancel() { cancelled = true; stop(); }
+
+function cleanup() {
+  clearInterval(timerInt);
+  // Kamera-Blase bleibt an; nur Aufnahme-Streams beenden
+  streams.forEach(s => s.getTracks().forEach(t => t.stop())); streams = [];
+  audioCtx?.close(); audioCtx = null;
+  recorder = null;
+}
+
+async function finish() {
+  cleanup();
+  await writeQueue;
+  await invoke('set_phase', { phase: 'idle' });
+  if (cancelled) { await invoke('rec_abort'); toast('Aufnahme verworfen.'); if (quitting) invoke('quit'); return; }
+  const name = 'Aufnahme ' + new Date().toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }).replace(/:/g, '.');
+  try {
+    current = await invoke('rec_end', { name, ext: extOf(fmt[0]) });
+    showResult(current);
+    renderLib();
+    toast('Gespeichert ✓');
+    if (!quitting && $('autoTr').checked && whisperReady) transcribeFile(current);
+  } catch (e) { setStatus('Speichern fehlgeschlagen: ' + e, 'err'); }
+  if (quitting) invoke('quit');
+}
+
+/* ---------- Speicherort ---------- */
+async function refreshDir() {
+  const d = await invoke('get_dir');
+  $('dirPath').textContent = d.path; $('dirPath').title = d.path;
+  $('dirReset').style.display = d.is_default ? 'none' : '';
+  return d;
+}
+$('dirBtn').onclick = async () => {
+  const cur = await invoke('get_dir');
+  const sel = await invoke('plugin:dialog|open', { options: { directory: true, title: 'Speicherort für Aufnahmen wählen', defaultPath: cur.path } });
+  if (!sel) return;
+  try { await invoke('set_dir', { path: sel }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Neuer Speicherort ✓ – neue Aufnahmen landen dort.'); }
+  catch (e) { setStatus(String(e), 'err'); }
+};
+$('dirReset').onclick = async () => { await invoke('set_dir', { path: null }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Speicherort: Videos\\QuickRec'); };
+
+/* ---------- Transkription (lokal mit whisper.cpp) ---------- */
+let whisperReady = false, trBusy = null;
+async function refreshWhisper() {
+  const s = await invoke('whisper_status');
+  whisperReady = s.installed;
+  $('whisperBox').classList.toggle('ok', whisperReady);
+  $('whisperText').textContent = whisperReady
+    ? '✓ Transkription bereit – läuft offline auf deinem PC.'
+    : 'Für Transkripte wird einmalig whisper.cpp (9 MB) und das Sprachmodell „small" (488 MB) geladen. Danach läuft alles offline.';
+  $('setupBtn').hidden = whisperReady;
+}
+$('setupBtn').onclick = async () => {
+  $('setupBtn').disabled = true; $('setupProg').hidden = false;
+  try { await invoke('whisper_setup'); toast('Transkription eingerichtet ✓'); }
+  catch (e) { setStatus('Einrichtung fehlgeschlagen: ' + e, 'err'); }
+  $('setupBtn').disabled = false; $('setupProg').hidden = true;
+  await refreshWhisper();
+  if (current) showResult(current);
+};
+listen('whisper-setup', ({ payload: p }) => {
+  const mb = (b) => Math.round(b / 1e6);
+  $('whisperText').textContent = `${p.step === 'programm' ? 'Programm' : 'Sprachmodell'} wird geladen … ${mb(p.done)} / ${mb(p.total)} MB`;
+  $('setupBar').style.width = (p.total ? (p.done / p.total) * 100 : 0) + '%';
+});
+listen('transcribe-progress', ({ payload: p }) => {
+  if (!current || p.path !== current.path) return;
+  $('trState').textContent = p.phase === 'audio' ? 'Ton wird gelesen …' : p.phase === 'text' ? `Sprache wird erkannt … ${p.pct}%` : 'Fertig';
+  $('trBar').style.width = (p.phase === 'audio' ? 3 : p.pct) + '%';
+});
+
+function trUi(state, text) {
+  // state: none | busy | done | error | other
+  $('trPanel').hidden = false;
+  $('trBtn').hidden = state === 'busy' || state === 'other';
+  $('trBtn').textContent = state === 'done' ? '↻ Neu erstellen' : 'Transkript erstellen';
+  $('trCopy').hidden = $('trOpen').hidden = state !== 'done';
+  $('trCancel').hidden = state !== 'busy';
+  $('trProg').hidden = state !== 'busy';
+  if (state === 'busy') $('trBar').style.width = '0%';
+  $('trText').textContent = state === 'done' ? text : '';
+  $('trState').textContent = {
+    none: whisperReady ? 'Noch kein Transkript.' : 'Erst links „Transkription einrichten".',
+    busy: 'Wird vorbereitet …', done: '', error: text, other: 'Eine andere Aufnahme wird gerade transkribiert …',
+  }[state];
+}
+
+// Ton der Aufnahme lesen und direkt auf 16 kHz Mono umrechnen (das braucht Whisper) → 16-Bit-PCM
+async function decodePcm16k(path) {
+  if (current?.path === path) { $('trState').textContent = 'Ton wird gelesen …'; $('trBar').style.width = '3%'; }
+  const data = await (await fetch(convertFileSrc(path))).arrayBuffer();
+  const ctx = new OfflineAudioContext(1, 16000, 16000);
+  let buf;
+  try { buf = await ctx.decodeAudioData(data); }
+  catch { throw 'Die Aufnahme hat keine lesbare Tonspur.'; }
+  const n = buf.length, ch = buf.numberOfChannels, out = new Int16Array(n);
+  const chans = Array.from({ length: ch }, (_, i) => buf.getChannelData(i));
+  for (let i = 0; i < n; i++) {
+    let s = 0; for (let c = 0; c < ch; c++) s += chans[c][i];
+    s = Math.max(-1, Math.min(1, s / ch));
+    out[i] = s * 32767;
+  }
+  return new Uint8Array(out.buffer);
+}
+
+async function transcribeFile(f) {
+  if (!whisperReady) { trUi('none'); return; }
+  if (trBusy) return;
+  trBusy = f.path;
+  if (current?.path === f.path) trUi('busy');
+  try {
+    const pcm = await decodePcm16k(f.path);
+    const text = await invoke('transcribe', pcm, { headers: { 'x-path': encodeURIComponent(f.path), 'x-lang': $('langSel').value } });
+    if (current?.path === f.path) trUi('done', text || '(Keine Sprache erkannt)');
+    toast('Transkript fertig ✓');
+  } catch (e) {
+    if (current?.path === f.path) trUi(String(e) === 'abgebrochen' ? 'none' : 'error', 'Fehler: ' + e);
+  }
+  trBusy = null;
+  renderLib();
+}
+$('trBtn').onclick = () => current && transcribeFile(current);
+$('trCancel').onclick = () => invoke('transcribe_cancel');
+$('trCopy').onclick = async () => { await navigator.clipboard.writeText($('trText').textContent); toast('Transkript kopiert ✓'); };
+$('trOpen').onclick = () => current && invoke('open_transcript', { path: current.path });
+
+/* ---------- Beenden: laufende Aufnahme erst speichern, dann App inkl. Kamera-Blase schließen ---------- */
+let quitting = false;
+async function quitApp() {
+  if (quitting) return;
+  quitting = true;
+  try { await invoke('transcribe_cancel'); } catch {}
+  if (recorder && recorder.state !== 'inactive') { recorder.stop(); return; } // finish() ruft danach quit auf
+  try { await invoke('bubble_set', { show: false }); } catch {}
+  invoke('quit');
+}
+
+async function showResult(f) {
+  const p = $('player'); p.src = convertFileSrc(f.path); p.style.display = ''; $('emptyMsg').style.display = 'none';
+  $('nameInput').value = f.name; $('result').classList.add('show');
+  if (trBusy) { trUi(trBusy === f.path ? 'busy' : 'other'); return; }
+  const text = await invoke('read_transcript', { path: f.path });
+  trUi(text != null ? 'done' : 'none', text);
+}
+
+/* ---------- Bibliothek ---------- */
+async function renderLib() {
+  const lib = $('lib'); lib.innerHTML = '';
+  const files = await invoke('list');
+  $('libEmpty').style.display = files.length ? 'none' : '';
+  for (const f of files) {
+    const el = document.createElement('div'); el.className = 'item';
+    el.innerHTML = `<video preload="metadata" muted></video>
+      <div class="meta"><b></b><small>${new Date(f.mtime).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })} · ${fmtSize(f.size)} · ${f.ext.toUpperCase()}</small></div>
+      <div class="acts"><button class="btn small" data-a="open">▶ Öffnen</button><button class="btn small" data-a="show">📂</button><button class="btn small" data-a="del">🗑</button></div>`;
+    el.querySelector('b').textContent = f.name;
+    if (f.transcript) el.querySelector('small').insertAdjacentHTML('beforeend', '<span class="badge" title="Transkript vorhanden">📝 Text</span>');
+    const v = el.querySelector('video'); v.src = convertFileSrc(f.path) + '#t=0.5';
+    const open = () => { current = f; showResult(f); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    v.onclick = open; el.querySelector('[data-a=open]').onclick = open;
+    el.querySelector('[data-a=show]').onclick = () => invoke('show_item', { path: f.path });
+    el.querySelector('[data-a=del]').onclick = async () => {
+      if (!confirm(`„${f.name}" in den Papierkorb verschieben?`)) return;
+      if (current?.path === f.path) { $('newBtn').click(); }
+      await invoke('trash_file', { path: f.path }); renderLib();
+    };
+    lib.appendChild(el);
+  }
+}
+
+/* ---------- Events ---------- */
+$('startBtn').onclick = start;
+$('showBtn').onclick = () => current && invoke('show_item', { path: current.path });
+$('folderBtn').onclick = () => invoke('open_folder');
+$('newBtn').onclick = () => { const p = $('player'); p.pause(); p.removeAttribute('src'); p.load(); p.style.display = 'none'; $('result').classList.remove('show'); $('trPanel').hidden = true; $('emptyMsg').style.display = ''; current = null; };
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('nameInput').onchange = async () => {
+  if (!current || !$('nameInput').value.trim()) return;
+  const p = $('player'), t = p.currentTime; p.pause(); p.removeAttribute('src'); p.load(); // Datei freigeben
+  try { current = await invoke('rename', { path: current.path, name: $('nameInput').value }); toast('Umbenannt ✓'); }
+  catch (e) { toast('Umbenennen fehlgeschlagen: ' + e); }
+  showResult(current); $('player').currentTime = t; renderLib();
+};
+listen('cmd', ({ payload: c }) => {
+  if (c === 'toggle') recorder ? stop() : start();
+  else if (c === 'stop') stop();
+  else if (c === 'pause') togglePause();
+  else if (c === 'cancel') cancel();
+  else if (c === 'quit') quitApp();
+});
+window.addEventListener('keydown', e => { if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) e.preventDefault(); });
+
+/* ---------- Meeting-Modus: lokale, abschnittsweise Whisper-Live-Transkription ---------- */
+let meetingStreams = [], meetingRecorder = null, meetingAudioContext = null, meetingQueue = Promise.resolve();
+let meetingRunning = false, meetingPaused = false, meetingText = '', meetingSegments = [], meetingStartedAt = 0;
+
+$('meetingOpen').onclick = () => $('meetingPanel').classList.add('show');
+$('meetingClose').onclick = () => { if (meetingRunning) return toast('Meeting zuerst beenden.'); $('meetingPanel').classList.remove('show'); };
+
+async function meetingDecodePcm(blob) {
+  const data = await blob.arrayBuffer();
+  const ctx = new OfflineAudioContext(1, 16000, 16000);
+  const buf = await ctx.decodeAudioData(data);
+  const n = buf.length, ch = buf.numberOfChannels, out = new Int16Array(n);
+  const chans = Array.from({length: ch}, (_, i) => buf.getChannelData(i));
+  for (let i = 0; i < n; i++) {
+    let s = 0; for (let c = 0; c < ch; c++) s += chans[c][i];
+    s = Math.max(-1, Math.min(1, s / ch));
+    out[i] = s * 32767;
+  }
+  return new Uint8Array(out.buffer);
+}
+function meetingElapsed() { return Math.floor((Date.now() - meetingStartedAt) / 1000); }
+function meetingStamp(s) {
+  const h = String(Math.floor(s / 3600)).padStart(2,'0');
+  const m = String(Math.floor((s % 3600) / 60)).padStart(2,'0');
+  const sec = String(s % 60).padStart(2,'0');
+  return `${h}:${m}:${sec},000`;
+}
+function refreshMeetingActions() {
+  const lines = meetingText.split(/\n+/).filter(Boolean);
+  const actions = lines.filter(l => /\b(please|please |bitte|todo|task|aufgabe|nächster schritt|next step|umsetzen|prüfen|send|senden)\b/i.test(l));
+  $('meetingActions').textContent = actions.length ? actions.join('\n') : 'Noch keine Aktionspunkte erkannt.';
+}
+$('meetingStart').onclick = async () => {
+  if (!whisperReady) return setStatus('Für den Meeting-Modus muss zuerst Whisper Small eingerichtet werden.', 'warn');
+  const source = $('meetingSource').value;
+  meetingRunning = true; meetingPaused = false; meetingText = ''; meetingSegments = [];
+  meetingStartedAt = Date.now();
+  $('meetingText').textContent = ''; $('meetingActions').textContent = 'Noch keine Aktionspunkte erkannt.';
+  try {
+    let mic = null, system = null;
+    if (source === 'mic' || source === 'both') mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:true, noiseSuppression:true } });
+    if (source === 'system' || source === 'both') system = await navigator.mediaDevices.getDisplayMedia({ video:true, audio:true, systemAudio:'include' });
+    meetingStreams = [mic, system].filter(Boolean);
+    const audioTracks = [];
+    if (source === 'both' && mic && system) {
+      meetingAudioContext = new AudioContext();
+      const dest = meetingAudioContext.createMediaStreamDestination();
+      meetingAudioContext.createMediaStreamSource(mic).connect(dest);
+      meetingAudioContext.createMediaStreamSource(system).connect(dest);
+      audioTracks.push(...dest.stream.getAudioTracks());
+    } else {
+      const stream = mic || system;
+      audioTracks.push(...stream.getAudioTracks());
+    }
+    if (!audioTracks.length) throw new Error('Keine Audioquelle verfügbar.');
+    meetingRecorder = new MediaRecorder(new MediaStream(audioTracks), { mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '' });
+    meetingRecorder.ondataavailable = e => {
+      if (!e.data.size || meetingPaused) return;
+      meetingQueue = meetingQueue.then(async () => {
+        try {
+          const pcm = await meetingDecodePcm(e.data);
+          const text = await invoke('transcribe_live_chunk', pcm, { headers:{ 'x-lang': $('langSel').value } });
+          const clean = (text || '').trim();
+          if (!clean) return;
+          const now = meetingElapsed();
+          meetingSegments.push({start: Math.max(0, now - 4), end: now, text: clean});
+          meetingText = meetingText ? meetingText + '\n' + clean : clean;
+          $('meetingText').textContent = meetingText;
+          refreshMeetingActions();
+          if ($('meetingScroll').checked) $('meetingText').scrollTop = $('meetingText').scrollHeight;
+        } catch (e) { $('meetingStatus').textContent = 'Segmentfehler: ' + e; }
+      });
+    };
+    meetingRecorder.start(4000);
+    $('meetingStart').disabled = true; $('meetingPause').disabled = false; $('meetingStop').disabled = false;
+    $('meetingStatus').textContent = 'Läuft · abschnittsweise Live';
+  } catch (e) {
+    meetingRunning = false;
+    $('meetingStatus').textContent = 'Konnte nicht starten: ' + e;
+  }
+};
+$('meetingPause').onclick = () => {
+  if (!meetingRecorder) return;
+  meetingPaused = !meetingPaused;
+  if (meetingPaused) meetingRecorder.pause(); else meetingRecorder.resume();
+  $('meetingPause').textContent = meetingPaused ? 'Fortsetzen' : 'Pause';
+  $('meetingStatus').textContent = meetingPaused ? 'Pausiert' : 'Läuft · abschnittsweise Live';
+};
+$('meetingStop').onclick = async () => {
+  if (meetingRecorder && meetingRecorder.state !== 'inactive') meetingRecorder.stop();
+  await meetingQueue;
+  meetingStreams.forEach(s => s.getTracks().forEach(t => t.stop()));
+  meetingStreams = [];
+  if (meetingAudioContext) await meetingAudioContext.close();
+  meetingAudioContext = null; meetingRecorder = null; meetingRunning = false;
+  $('meetingStart').disabled = false; $('meetingPause').disabled = true; $('meetingStop').disabled = true;
+  $('meetingStatus').textContent = 'Beendet';
+};
+$('meetingCopy').onclick = async () => { await navigator.clipboard.writeText(meetingText); toast('Meeting-Transkript kopiert ✓'); };
+$('meetingSave').onclick = async () => {
+  if (!meetingText.trim()) return toast('Noch kein Meeting-Text vorhanden.');
+  let srt = '';
+  meetingSegments.forEach((s, i) => { srt += `${i+1}\n${meetingStamp(s.start)} --> ${meetingStamp(s.end)}\n${s.text}\n\n`; });
+  try {
+    await invoke('save_meeting', { title: $('meetingTitle').value, txt: meetingText, srt });
+    toast('Meeting als TXT und SRT gespeichert ✓');
+  } catch (e) { toast('Speichern fehlgeschlagen: ' + e); }
+};
+
+(async () => {
+  await listDevices();
+  loadSettings();
+  await invoke('bubble_set', { show: false, aspect: SHAPES[shape] });
+  syncMode();
+  await refreshDir();
+  await refreshWhisper();
+  await refreshModels();
+  renderLib();
+  const st = await invoke('selftest_mode');
+  if (st) selftest(st);
+})();
+
+/* ---------- Selbsttest (nur wenn QR_SELFTEST gesetzt ist) ---------- */
+async function selftest(m) {
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const out = { modus: m };
+  if (m === 'transcribe' || m.startsWith('dir|')) return selftestExtra(m, out, sleep);
+  if (m === 'docs') return docsScreens(out, sleep);
+  try {
+    document.querySelector(`.mode[data-mode="${m === 'recclose' ? 'screencam' : m}"]`).click();
+    $('useCd').checked = true;
+    await sleep(2500);
+    out.vorStart = await invoke('selftest_window_state');
+    start();
+    await sleep(5500);
+    out.waehrend = await invoke('selftest_window_state');
+    out.recorder = recorder?.state;
+    await invoke('selftest_move_bubble', { dx: 300, dy: -200 });
+    await sleep(300);
+    out.nachVerschieben = (await invoke('selftest_window_state')).bubble?.pos;
+    await emitTo('main', 'cmd', 'pause'); await sleep(1000); out.pausiert = recorder?.state;
+    await emitTo('main', 'cmd', 'pause'); await sleep(2500);
+    await emitTo('main', 'cmd', 'stop'); await sleep(3500);
+    out.nachStopp = await invoke('selftest_window_state');
+    const files = await invoke('list');
+    const f = files[0];
+    if (!f) out.datei = 'KEINE DATEI';
+    else {
+      const v = document.createElement('video'); v.muted = true; v.src = convertFileSrc(f.path);
+      await new Promise(r => { v.onloadedmetadata = r; v.onerror = r; setTimeout(r, 5000); });
+      let peak;
+      try { const buf = await new AudioContext().decodeAudioData(await (await fetch(convertFileSrc(f.path))).arrayBuffer()); peak = buf.getChannelData(0).reduce((a, x) => Math.max(a, Math.abs(x)), 0).toFixed(3); }
+      catch (e) { peak = 'keine Tonspur (' + e.name + ')'; }
+      out.datei = { name: f.name, ext: f.ext, kb: Math.round(f.size / 1024), dauer: v.duration, aufl: v.videoWidth + 'x' + v.videoHeight, tonPegel: peak, fehler: v.error?.message || null };
+      out.anzeige = { player: $('player').style.display, result: $('result').className, bibliothek: document.querySelectorAll('.item').length };
+    }
+    out.status = $('status').textContent;
+    out.formen = {};
+    for (const s of ['wide', 'rect', 'rounded', 'circle']) {
+      setShape(s); await sleep(600);
+      out.formen[s] = (await invoke('selftest_window_state')).bubble.groesse;
+    }
+    if (m === 'recclose') { // Aufnahme läuft, während das Fenster geschlossen wird
+      start(); await sleep(5000); out.laeuftVorSchliessen = recorder?.state;
+    }
+  } catch (e) { out.FEHLER = String(e?.message || e); }
+  await invoke('selftest_done', { result: JSON.stringify(out, null, 1) });
+}
+
+// Doku-Modus: erzeugt Demo-Aufnahmen und stellt Fenster für Screenshots (tools/screenshots.ps1) hin
+async function docsScreens(out, sleep) {
+  const step = (name) => invoke('selftest_step', { name });
+  const M = { x: 40, y: 12, w: 1280, h: 940 };
+  try {
+    await invoke('selftest_set_bounds', { label: 'main', ...M });
+    $('useCd').checked = false; $('useMic').checked = true; $('langSel').value = 'de'; $('autoTr').checked = false;
+    document.querySelector('.mode[data-mode="cam"]').click(); await sleep(1500);
+    // Demo-Aufnahmen (Testbild-Kamera + gesprochener Satz)
+    const rec = async (sec, name) => { start(); await sleep(sec * 1000); stop(); await sleep(2500); return invoke('rename', { path: current.path, name }); };
+    await rec(5, 'Wochen-Update fürs Team');
+    await rec(6, 'Bug-Report Login-Seite');
+    const demo = await rec(15, 'Produkt-Demo QuickRec');
+    current = demo; await transcribeFile(demo);
+    await invoke('selftest_set_bounds', { label: 'main', ...M });
+    document.querySelector('.mode[data-mode="screencam"]').click(); setShape('circle'); await sleep(1000);
+    bubbleWanted = false; await invoke('bubble_set', { show: false });
+    await renderLib(); await showResult(demo); window.scrollTo(0, 0); $('player').currentTime = 2;
+    await sleep(1500); await step('main');
+    // Formen der Kamera-Blase – über dem App-Fenster (kein privater Desktop im Bild)
+    bubbleWanted = true; await updateBubble(true);
+    for (const s of ['circle', 'rounded', 'rect', 'wide']) {
+      setShape(s); await sleep(500);
+      await invoke('selftest_set_bounds', { label: 'bubble', x: M.x + 760, y: M.y + 120 });
+      await sleep(900); await step('bubble-' + s);
+    }
+    setShape('circle'); await sleep(400);
+    // Während der Aufnahme: Blase + Steuerleiste über dem App-Fenster
+    document.querySelector('.mode[data-mode="cam"]').click(); await sleep(800);
+    start(); await sleep(2500);
+    await invoke('selftest_set_bounds', { label: 'main', ...M });
+    await invoke('selftest_set_bounds', { label: 'bubble', x: M.x + M.w - 300, y: M.y + M.h - 330 });
+    await invoke('selftest_set_bounds', { label: 'bar', x: M.x + M.w / 2 - 190, y: M.y + M.h - 110 });
+    await sleep(1500); await step('bar'); await step('overview');
+    cancel(); await sleep(2000);
+    out.ok = true;
+  } catch (e) { out.FEHLER = String(e?.message || e); }
+  await invoke('selftest_done', { result: JSON.stringify(out, null, 1) });
+}
+
+// Speicherort wechseln + Transkript (echte Sprache über simuliertes Mikrofon)
+async function selftestExtra(m, out, sleep) {
+  let orig = null;
+  try {
+    document.querySelector('.mode[data-mode="cam"]').click();
+    $('useCd').checked = false; $('useMic').checked = true; $('autoTr').checked = true; $('langSel').value = 'de';
+    await sleep(1500);
+    if (m.startsWith('dir|')) {
+      orig = await invoke('get_dir');
+      out.vorher = orig.path;
+      out.nachher = (await invoke('set_dir', { path: m.slice(4) })).path;
+      out.anzeige = $('dirPath').textContent = (await refreshDir()).path;
+      out.standardKnopfSichtbar = $('dirReset').style.display !== 'none';
+      $('autoTr').checked = false;
+      start(); await sleep(4000); stop(); await sleep(3000);
+      const l = await invoke('list');
+      out.dateiImNeuenOrdner = l[0]?.path || 'KEINE';
+    } else {
+      if (!whisperReady) {
+        const t = Date.now();
+        await invoke('whisper_setup'); await refreshWhisper();
+        out.einrichtungSekunden = Math.round((Date.now() - t) / 1000);
+      }
+      out.whisperBereit = whisperReady;
+      start(); await sleep(13000); stop();
+      await sleep(2000);
+      const t = Date.now();
+      while ((trBusy || $('trProg').hidden === false) && Date.now() - t < 240000) await sleep(500);
+      out.transkriptSekunden = Math.round((Date.now() - t) / 1000);
+      out.transkript = $('trText').textContent;
+      out.panelStatus = $('trState').textContent;
+      const l = await invoke('list');
+      out.dateiMitBadge = l[0]?.transcript;
+      out.bibliothekBadge = !!document.querySelector('.item .badge');
+    }
+  } catch (e) { out.FEHLER = String(e?.message || e); }
+  if (orig) { await invoke('set_dir', { path: orig.is_default ? null : orig.path }); out.zurueckgesetzt = (await invoke('get_dir')).path; }
+  await invoke('selftest_done', { result: JSON.stringify(out, null, 1) });
+}
+</script>
+</body>
+</html>
