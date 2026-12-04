@@ -1,14 +1,22 @@
 ﻿# Automatischer End-to-End-Test der echten App (Kamera/Mikro simuliert, Bildschirm & Systemton echt).
-# Aufruf: powershell -File selftest.ps1 [-Exe pfad\zu\quickrec.exe] [-Mode screencam|cam|screen|recclose|transcribe|dir]
+# Aufruf: powershell -File selftest.ps1 [-Exe pfad\zu\quickrec.exe] [-Mode screencam|cam|screen|recclose|transcribe|dir|meetingblocked|meetingipc|meetingnemo|meetingsegments|settingswindow]
 #   transcribe: Windows spricht einen deutschen Satz (simuliertes Mikrofon) -> Aufnahme -> Transkript wird geprüft.
 #               Beim ersten Mal lädt die App whisper.cpp + Modell (~500 MB).
 #   dir:        Speicherort wird auf einen Testordner umgestellt, aufgenommen, geprüft und danach zurückgesetzt.
+#   meetingblocked: Prüft sichtbare Rückmeldungen bei fehlender NVIDIA-Runtime und fehlendem Whisper.
+#   meetingipc:     Prüft, dass binäre Live-Audio-IPC-Aufrufe keine separate lang-Argument-Angabe verlangen.
+#   meetingnemo:    Prüft Nemotron mit synthetischer Sprache über den vollständigen Live-Meeting-Pfad.
+#   meetingsegments: Prüft Sprechergruppen, Millisekundenzeiten und Umbenennung ohne installierte Modelle.
+#   settingswindow:  Prüft das separate Öffnen und Schließen des Einstellungsfensters.
 param(
   [string]$Exe = "$env:TEMP\qrtarget\debug\quickrec.exe",
-  [string]$Mode = 'screencam'
+  [string]$Mode = 'screencam',
+  [ValidatePattern('^[a-zA-Z0-9_-]*$')]
+  [string]$RunId = ''
 )
 $ErrorActionPreference = 'Stop'
-$out = Join-Path $env:TEMP 'qrtest-out'
+$outName = if ($RunId) { "qrtest-out-$RunId" } else { 'qrtest-out' }
+$out = Join-Path $env:TEMP $outName
 Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory "$out\rec" | Out-Null
 
@@ -16,7 +24,7 @@ $fakeArgs = '--use-fake-device-for-media-stream --use-fake-ui-for-media-stream -
 $env:QR_SELFTEST = $Mode
 $env:QR_DIR = "$out\rec"
 if ($Mode -eq 'dir') { $env:QR_SELFTEST = "dir|$out\neuer Ordner"; Remove-Item Env:QR_DIR }
-if ($Mode -eq 'transcribe') {
+if ($Mode -in 'transcribe', 'meetingnemo') {
   # Echte Sprache als Mikrofon: Windows-Sprachausgabe (deutsche Stimme) erzeugt eine WAV-Datei
   $wav = "$out\sprache.wav"
   Add-Type -AssemblyName System.Speech
@@ -66,7 +74,7 @@ Start-Sleep 1
 $restFenster = @(Get-Process quickrec -ErrorAction SilentlyContinue).Count
 
 $dateien = @(Get-ChildItem $out -Recurse -File -Include *.mp4, *.webm, *.txt, *.srt, *.part | Select-Object @{n = 'Name'; e = { $_.FullName.Substring($out.Length + 1) } }, @{n = 'KB'; e = { [math]::Round($_.Length / 1KB) } })
-if ($Mode -in 'transcribe', 'dir') {
+if ($Mode -in 'transcribe', 'dir', 'meetingblocked', 'meetingipc', 'meetingnemo', 'meetingsegments', 'settingswindow') {
   "--- Ergebnis aus der App ---"; Get-Content "$out\result.json" -Raw
   "--- Danach ---"
   "Hänger-Messungen: $haenger | Beendet nach X: $beendet nach $dauer s | Prozesse übrig: $restFenster"

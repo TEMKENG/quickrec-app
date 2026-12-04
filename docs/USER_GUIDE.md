@@ -1,0 +1,60 @@
+# QuickRec User Guide
+
+QuickRec records screen and camera video with microphone and optional system audio. Recordings are saved on your Windows PC. Whisper Small can create local transcripts and subtitle files.
+
+![QuickRec running on Windows](screenshots/hauptfenster.png)
+
+> Meeting Mode and NVIDIA Nemotron support are experimental. Check the [implementation report](IMPLEMENTATION_REPORT.md) for what has and has not been verified.
+
+## Requirements and installation
+
+- Windows 10 (version 2004 or later) or Windows 11
+- Microsoft Edge WebView2
+- Install QuickRec using the per-user Windows installer. Administrator access is not normally required.
+
+## Make a recording
+
+1. Select **Screen + Camera**, **Screen only**, or **Camera only**.
+2. Choose the microphone, camera, and audio options.
+3. Select **Start recording**.
+4. In the Windows sharing dialog, select a screen or window. Enable system audio there if you need it.
+5. Use the floating control bar to pause, resume, stop, or discard the recording.
+
+The saved video appears in the recording library. Rename it or open its location from the main window.
+
+## Transcripts
+
+QuickRec supports local transcription with Whisper Small, Whisper Large V3, and Whisper Large V3 Turbo:
+
+- Automatic transcription can run after a recording.
+- You can create a transcript later from the recording view.
+- TXT and SRT sidecar files are created beside the video.
+- Install models from **Settings → AI models & transcription → After recording**. Large V3 and Large V3 Turbo use Q5_0 quantized downloads (about 1.1 GB and 575 MB); downloads are SHA-256 verified.
+
+The first setup requires an Internet connection; transcription then runs locally. Meeting Mode can also use NVIDIA Nemotron 3.5 ASR Streaming after installing NeMo-Speech.cpp. Install the runtime and Nemotron model separately; QuickRec checks the local model cache before offering a download. Mic-only streaming has been tested with synthetic speech on this machine; system-audio diarization and other hardware configurations still need end-to-end validation.
+
+Open **Settings** to use the separate settings window. Switch between **After recording** and **Live meeting** to see only models relevant to that workflow. Choose a model from the dropdown to inspect its details; unavailable models remain selectable so their installation action can be shown. The language setting supports German, English, French, Spanish, Italian, and **Automatic / multiple languages**. For a conversation that switches languages, choose the automatic option: QuickRec transcribes the original spoken words and does not translate them into a single target language.
+
+## Local transcript analysis
+
+Open a completed video or meeting transcript to use **Auswerten & Fragen**. Quick actions provide a summary, key points, action items, or a cleaned-up transcript; you can also ask follow-up questions. Responses stream into the panel and can be copied. Cleanup produces a separate result and does not overwrite the source transcript.
+
+The first use downloads the Qwen2.5-0.5B-Instruct model (about 491 MB) and a local llama.cpp CPU runtime. If an NVIDIA GPU is detected, QuickRec also downloads its CUDA runtime (about 376 MB) and uses it automatically; if that runtime cannot start, the CPU runtime is used. An Internet connection is needed for setup, but transcript content and questions are processed locally. The model worker exits after five minutes without use. The current Windows build supports NVIDIA/CUDA acceleration; AMD/Vulkan and Apple/Metal are not supported.
+
+## Meeting Mode
+
+Open **Meeting starten**, select Whisper Small or NVIDIA Nemotron, then choose microphone, system audio, or both. Uninstalled models remain in the meeting dropdown; selecting Nemotron reveals the missing runtime/model installation action in **Models and speaker separation**. The diarization model is a separate, selectable add-on (not an ASR engine): choose **Nemotron 3 Diarization** there for system-audio meetings, then install it from the same panel if needed. Nemotron streams live audio through NeMo-Speech.cpp's local realtime service. Microphone and system audio use separate realtime streams: the microphone is labeled **Ich**, while system audio is diarized into speakers. Parakeet TDT V3 is batch-only and is not offered for live meetings.
+
+Whisper Small remains available as the established Meeting Mode alternative. Meeting audio is processed locally by the selected runtime, and the transcript can be saved as TXT/SRT. Live partial text displays an approximate local timestamp while speech is being recognized; finalized turns use word-level timestamps and are interleaved by time across microphone and system audio. Click a speaker badge to rename it for the current meeting. TXT uses local clock time and SRT uses elapsed meeting time. If the runtime omits word-level timing, QuickRec marks the fallback timestamp with `~`.
+
+Meeting transcript files use the local start time in `YYYYMMDD_HHMM_Aufnahme` format. Saved meeting transcripts appear in the recording library and can be reopened for local analysis.
+
+## Privacy
+
+QuickRec stores recordings, transcripts, and settings locally. Initial Whisper or Nemotron setup requires an Internet connection to download the runtime/model. Meeting participants should be informed and their required consent obtained before audio capture.
+
+New recording filenames use the local start date and time in `YYYYMMDD_HHMM_Aufnahme` format (for example, `20260512_1435_Aufnahme.mp4`). Seconds are omitted; QuickRec adds a counter if two recordings start in the same minute.
+
+## Help
+
+For detailed instructions and troubleshooting in German, see the [Anwenderhandbuch](ANWENDERHANDBUCH.md). For current feature availability, see the [implementation report](IMPLEMENTATION_REPORT.md).

@@ -7,8 +7,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $dest = Join-Path $root 'docs\screenshots'
 New-Item -ItemType Directory $dest -Force | Out-Null
-$out = Join-Path $env:TEMP 'QuickRec-Demo'
-Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue
+$out = Join-Path $env:TEMP ("QuickRec-Demo-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory "$out\Aufnahmen" | Out-Null
 
 Add-Type -AssemblyName System.Drawing, System.Speech
@@ -64,7 +63,11 @@ function Shot([IntPtr]$h, [string]$file, [int]$pad = 0) {
   $w = $r.R - $r.L + 2 * $pad; $hh = $r.B - $r.T + 2 * $pad
   # Datenschutz-Prüfung: nur speichern, wenn im ganzen Bereich ausschließlich QuickRec zu sehen ist
   $allowed = @([uint32]$p.Id) + @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -match 'app.quickrec.desktop' } | ForEach-Object { [uint32]$_.ProcessId })
-  $fremd = [Win]::Foreign($r.L - $pad, $r.T - $pad, $r.R + $pad, $r.B + $pad, [uint32]$p.Id, [uint32[]]$allowed)
+  $deadline = (Get-Date).AddSeconds(3)
+  do {
+    $fremd = [Win]::Foreign($r.L - $pad, $r.T - $pad, $r.R + $pad, $r.B + $pad, [uint32]$p.Id, [uint32[]]$allowed)
+    if ($fremd) { Start-Sleep -Milliseconds 200 }
+  } while ($fremd -and (Get-Date) -lt $deadline)
   if ($fremd) { Stop-Process -Id $p.Id -Force; throw "Abbruch: fremdes Fenster im Bildbereich ($fremd) – nichts gespeichert." }
   $bmp = New-Object System.Drawing.Bitmap $w, $hh
   $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -89,6 +92,7 @@ while (-not $p.HasExited -and -not (Test-Path "$out\result.json")) {
     'bubble-*' { Shot ([Win]::Find([uint32]$p.Id, 'QuickRec Kamera')) "$out\$step.png" 14 }
     'bar'      { Shot ([Win]::Find([uint32]$p.Id, 'QuickRec Steuerung')) "$dest\steuerleiste.png" 10 }
     'overview' { Shot $main "$dest\waehrend-der-aufnahme.png" }
+    'meeting'  { Shot $main "$dest\meeting-modus.png" }
   }
   Set-Content $ackFile $step -NoNewline
 }

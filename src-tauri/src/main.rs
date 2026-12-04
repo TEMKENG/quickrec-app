@@ -19,6 +19,7 @@ struct Rec(Mutex<Option<(PathBuf, File)>>);
 struct Bubble(Mutex<(f64, f64)>);
 
 mod transcribe;
+mod transcript_ai;
 
 #[derive(Serialize)]
 struct FileInfo { path: String, name: String, ext: String, size: u64, mtime: f64, transcript: bool }
@@ -96,20 +97,69 @@ async fn set_asr_settings(app: AppHandle, settings: Settings) -> Result<Settings
     let _ = fs::create_dir_all(f.parent().unwrap());
     fs::write(&f, serde_json::to_string_pretty(&s).unwrap()).map_err(|e| e.to_string())?;
     *app.state::<Cfg>().0.lock().unwrap() = s.clone();
+    app.emit("asr-settings-changed", ()).map_err(|e| format!("Einstellungen wurden gespeichert, andere Fenster konnten aber nicht aktualisiert werden: {e}"))?;
     Ok(s)
 }
 
 #[tauri::command]
-async fn save_meeting(app: AppHandle, title: String, txt: String, srt: String) -> Result<FileInfo, String> {
+async fn open_settings(app: AppHandle) -> Result<(), String> {
+    let window = app.get_webview_window("settings").ok_or("Einstellungsfenster wurde nicht gefunden.")?;
+    window.show().map_err(|e| format!("Einstellungsfenster konnte nicht geöffnet werden: {e}"))?;
+    window.set_focus().map_err(|e| format!("Einstellungsfenster konnte nicht fokussiert werden: {e}"))
+}
+
+#[tauri::command]
+async fn close_settings(window: WebviewWindow) -> Result<(), String> {
+    window.hide().map_err(|e| format!("Einstellungsfenster konnte nicht geschlossen werden: {e}"))
+}
+
+#[tauri::command]
+async fn save_meeting(app: AppHandle, title: String, started_at: String, txt: String, srt: String) -> Result<FileInfo, String> {
     let dir = rec_dir(&app);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let base = free_name(&dir, &title, "meeting-tmp", None);
-    let stem = base.file_stem().unwrap_or_default().to_string_lossy().to_string();
+    if !valid_meeting_stem(&started_at) {
+        return Err("Ungültiger Meeting-Zeitstempel. Erwartet wird YYYYMMDD_HHMM_Aufnahme.".into());
+    }
+    let stem = free_meeting_stem(&dir, &started_at);
     let txt_path = dir.join(format!("{stem}.txt"));
     let srt_path = dir.join(format!("{stem}.srt"));
-    fs::write(&txt_path, txt).map_err(|e| e.to_string())?;
+    let heading = clean(&title);
+    fs::write(&txt_path, format!("Meeting: {heading}\n\n{txt}")).map_err(|e| e.to_string())?;
     fs::write(&srt_path, srt).map_err(|e| e.to_string())?;
     info(&txt_path)
+}
+
+fn valid_meeting_stem(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() == 22
+        && bytes[..8].iter().all(u8::is_ascii_digit)
+        && bytes[8] == b'_'
+        && bytes[9..13].iter().all(u8::is_ascii_digit)
+        && bytes[13] == b'_'
+        && &value[14..] == "Aufnahme"
+}
+
+fn free_meeting_stem(dir: &Path, name: &str) -> String {
+    let base = clean(name);
+    let mut candidate = base.clone();
+    let mut index = 2;
+    while stem_exists(dir, &candidate, None) {
+        candidate = format!("{base} ({index})");
+        index += 1;
+    }
+    candidate
+}
+
+fn stem_exists(dir: &Path, stem: &str, except: Option<&Path>) -> bool {
+    if except.and_then(Path::file_stem).and_then(|value| value.to_str()) == Some(stem) {
+        return false;
+    }
+    ["mp4", "webm", "txt", "srt"]
+        .iter()
+        .any(|extension| {
+            let path = dir.join(format!("{stem}.{extension}"));
+            path.exists() && Some(path.as_path()) != except
+        })
 }
 
 fn info(p: &Path) -> Result<FileInfo, String> {
@@ -135,7 +185,10 @@ fn free_name(dir: &Path, name: &str, ext: &str, except: Option<&Path>) -> PathBu
     let base = clean(name);
     let mut p = dir.join(format!("{base}.{ext}"));
     let mut i = 2;
-    while p.exists() && Some(p.as_path()) != except { p = dir.join(format!("{base} ({i}).{ext}")); i += 1; }
+    while stem_exists(dir, p.file_stem().and_then(|value| value.to_str()).unwrap_or_default(), except) {
+        p = dir.join(format!("{base} ({i}).{ext}"));
+        i += 1;
+    }
     p
 }
 
@@ -178,11 +231,23 @@ async fn rec_abort(rec: State<'_, Rec>) -> Result<(), String> {
 /* ---------- Bibliothek ---------- */
 #[tauri::command]
 async fn list(app: AppHandle) -> Result<Vec<FileInfo>, String> {
-    let mut v: Vec<FileInfo> = fs::read_dir(rec_dir(&app)).into_iter().flatten().flatten()
-        .map(|e| e.path())
-        .filter(|p| matches!(p.extension().and_then(|e| e.to_str()).map(|e| e.to_lowercase()).as_deref(), Some("mp4") | Some("webm")))
-        .filter_map(|p| info(&p).ok())
-        .collect();
+    let dir = rec_dir(&app);
+    let entries = match fs::read_dir(&dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(format!("Aufnahmeordner konnte nicht gelesen werden: {error}")),
+    };
+    let mut paths = Vec::new();
+    for entry in entries {
+        let path = entry.map_err(|e| format!("Datei im Aufnahmeordner konnte nicht gelesen werden: {e}"))?.path();
+        let extension = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+        if matches!(extension.as_str(), "mp4" | "webm") {
+            paths.push(path);
+        } else if extension == "txt" && !path.with_extension("mp4").exists() && !path.with_extension("webm").exists() {
+            paths.push(path);
+        }
+    }
+    let mut v: Vec<FileInfo> = paths.into_iter().filter_map(|p| info(&p).ok()).collect();
     v.sort_by(|a, b| b.mtime.partial_cmp(&a.mtime).unwrap());
     Ok(v)
 }
@@ -195,9 +260,14 @@ async fn rename(app: AppHandle, path: String, name: String) -> Result<FileInfo, 
     let np = free_name(&rec_dir(&app), &name, &ext, Some(&p));
     if np != p {
         fs::rename(&p, &np).map_err(|e| e.to_string())?;
-        for side in ["txt", "srt"] { // Transkript-Dateien mit umbenennen
+        if ext.eq_ignore_ascii_case("txt") {
+            let srt = transcribe::sidecar(&p, "srt");
+            if srt.exists() { let _ = fs::rename(&srt, transcribe::sidecar(&np, "srt")); }
+        } else {
+            for side in ["txt", "srt"] {
             let s = transcribe::sidecar(&p, side);
             if s.exists() { let _ = fs::rename(&s, transcribe::sidecar(&np, side)); }
+            }
         }
     }
     info(&np)
@@ -207,9 +277,14 @@ async fn rename(app: AppHandle, path: String, name: String) -> Result<FileInfo, 
 async fn trash_file(app: AppHandle, path: String) -> Result<(), String> {
     let p = PathBuf::from(&path);
     if p.parent() != Some(rec_dir(&app).as_path()) { return Err("ungültiger Pfad".into()); }
-    for side in ["txt", "srt"] {
-        let s = transcribe::sidecar(&p, side);
-        if s.exists() { let _ = trash::delete(&s); }
+    if p.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("txt")) {
+        let srt = transcribe::sidecar(&p, "srt");
+        if srt.exists() { trash::delete(&srt).map_err(|e| e.to_string())?; }
+    } else {
+        for side in ["txt", "srt"] {
+            let s = transcribe::sidecar(&p, side);
+            if s.exists() { trash::delete(&s).map_err(|e| e.to_string())?; }
+        }
     }
     trash::delete(&p).map_err(|e| e.to_string()) // in den Papierkorb, nicht endgültig
 }
@@ -278,6 +353,12 @@ fn apply_bubble_size(b: &WebviewWindow, w: f64, aspect: f64) {
 
 /// Sauber beenden: alle Fenster (auch Kamera-Blase und Leiste) schließen, Prozess beenden
 fn shutdown(app: &AppHandle) {
+    if let Some(server) = app.try_state::<transcribe::NemoServer>() {
+        let _ = transcribe::stop_nemo_server(&server);
+    }
+    if let Some(worker) = app.try_state::<transcript_ai::Worker>() {
+        let _ = worker.stop();
+    }
     for l in ["bubble", "bar", "main"] {
         if let Some(w) = app.get_webview_window(l) { let _ = w.hide(); }
     }
@@ -393,14 +474,17 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Rec::default())
         .manage(transcribe::Job::default())
+        .manage(transcribe::NemoServer::default())
+        .manage(transcript_ai::Worker::default())
         .manage(Bubble(Mutex::new((220.0, 1.0))))
         .setup(|app| {
+            app.state::<transcript_ai::Worker>().start_idle_reaper();
             // Gespeicherten Speicherort laden und für die Vorschau freigeben
             let h = app.handle().clone();
             let s: Settings = fs::read_to_string(settings_file(&h)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
             app.manage(Cfg(Mutex::new(s)));
             allow_preview(&h, &rec_dir(&h));
-            for l in ["main", "bubble", "bar"] { if let Some(w) = app.get_webview_window(l) { auto_allow_media(&w); } }
+            for l in ["main", "settings", "bubble", "bar"] { if let Some(w) = app.get_webview_window(l) { auto_allow_media(&w); } }
             // Startpositionen: Blase unten links, Leiste unten mittig (Arbeitsbereich des Hauptmonitors)
             if let (Some(b), Some(bar), Some(m)) = (app.get_webview_window("bubble"), app.get_webview_window("bar"), app.primary_monitor().ok().flatten()) {
                 let sf = m.scale_factor();
@@ -432,13 +516,46 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             rec_begin, rec_chunk, rec_end, rec_abort, list, rename, trash_file, open_folder, show_item,
             save_meeting,
-            set_phase, bubble_set, bubble_resize, quit, get_dir, set_dir,
+            transcript_ai::transcript_ai_status, transcript_ai::transcript_ai_install,
+            transcript_ai::ask_transcript_ai, transcript_ai::cleanup_transcript,
+            set_phase, bubble_set, bubble_resize, quit, get_dir, set_dir, open_settings, close_settings,
             get_asr_settings, set_asr_settings,
-            transcribe::whisper_status, transcribe::whisper_setup, transcribe::transcribe, transcribe::transcribe_cancel,
+            transcribe::whisper_status, transcribe::whisper_model_status, transcribe::whisper_model_install,
+            transcribe::whisper_setup, transcribe::transcribe, transcribe::transcribe_cancel,
             transcribe::read_transcript, transcribe::open_transcript,
-            transcribe::model_catalog, transcribe::nemo_status, transcribe::nemo_install, transcribe::transcribe_live_chunk,
+            transcribe::model_catalog, transcribe::nemo_status, transcribe::nemo_install,
+            transcribe::nemo_model_status, transcribe::nemo_model_install,
+            transcribe::nemo_live_start, transcribe::nemo_live_stop, transcribe::transcribe_live_chunk,
             selftest_mode, selftest_window_state, selftest_move_bubble, selftest_done, selftest_set_bounds, selftest_step
         ])
         .run(tauri::generate_context!())
         .expect("QuickRec konnte nicht starten");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{free_meeting_stem, free_name, valid_meeting_stem};
+    use std::fs;
+    use std::path::PathBuf;
+
+    #[test]
+    fn meeting_stem_requires_the_requested_timestamp_format() {
+        assert!(valid_meeting_stem("20260512_1435_Aufnahme"));
+        assert!(!valid_meeting_stem("20260512_1435"));
+        assert!(!valid_meeting_stem("../20260512_1435_Aufnahme"));
+        assert!(!valid_meeting_stem("2026051ä_1435_Aufnahme"));
+    }
+
+    #[test]
+    fn recordings_and_meeting_transcripts_do_not_claim_the_same_stem() {
+        let dir = std::env::temp_dir().join(format!("quickrec-name-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let base = "20260512_1435_Aufnahme";
+        fs::write(dir.join(format!("{base}.txt")), "meeting").unwrap();
+        assert_eq!(free_name(&dir, base, "mp4", None).file_stem().unwrap(), "20260512_1435_Aufnahme (2)");
+        fs::remove_file(dir.join(format!("{base}.txt"))).unwrap();
+        fs::write(dir.join(format!("{base}.mp4")), "recording").unwrap();
+        assert_eq!(free_meeting_stem(&dir, base), "20260512_1435_Aufnahme (2)");
+        fs::remove_dir_all(PathBuf::from(dir)).unwrap();
+    }
 }
