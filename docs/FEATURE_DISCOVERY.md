@@ -1,5 +1,7 @@
 # Futuristik-Feature-Discovery
 
+> Historischer Auswahlbeleg (L4). Aktiver Einstieg für Agenten: [../agent.md](../agent.md) und [CONTEXT.md](CONTEXT.md).
+
 Die Innovationsrunde wurde als fünf getrennte Analyse-Durchläufe durchgeführt; sie verwendet keine Behauptung über parallele Subagenten.
 
 ## Runde 1: Kandidaten

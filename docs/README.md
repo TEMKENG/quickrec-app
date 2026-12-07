@@ -1,25 +1,16 @@
-# QuickRec documentation
+# QuickRec Documentation Index
 
-Choose documentation by audience:
+- **For coding agents (ICM entry):** Start at [../AGENTS.md](../AGENTS.md) → [../agent.md](../agent.md) → [CONTEXT.md](CONTEXT.md). Do not load every file in `docs/`.
 
-| Document | Audience | Purpose |
+| Document | Layer / Audience | Purpose |
 |---|---|---|
-| [User Guide](USER_GUIDE.md) | English-speaking users | Short overview of installing and using QuickRec |
-| [Anwenderhandbuch](ANWENDERHANDBUCH.md) | Deutschsprachige Anwender | Ausführliche Bedienung, Einstellungen und Fehlerhilfe |
-| [Developer Guide](DEVELOPER_GUIDE.md) | Developers and maintainers | Architecture, build, tests, settings, and contribution workflow |
-| [Changelog](../CHANGELOG.md) | Users and maintainers | Release history and planned changes using Semantic Versioning |
-| [Implementation report](IMPLEMENTATION_REPORT.md) | Project stakeholders | Current implementation status and known limitations |
-| [Feature discovery](FEATURE_DISCOVERY.md) | Project stakeholders | Innovation candidates and selected feature |
-| [ASR benchmark](performance/ASR_MODEL_BENCHMARK.md) | Users and developers | Benchmark methodology and verified results |
+| [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) | L3 · Developers & agents | Native/IPC/ASR/AI contracts, pinned hashes, UI tokens, tests, release rules |
+| [USER_GUIDE.md](USER_GUIDE.md) | User manual (EN) | Concise English installation and usage overview |
+| [ANWENDERHANDBUCH.md](ANWENDERHANDBUCH.md) | User manual (DE) | Detailed German operational guide and troubleshooting |
+| [../CHANGELOG.md](../CHANGELOG.md) | Release log | SemVer history and `Unreleased` changes |
+| [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md) | L4 · Historical report | ASR, Meeting Mode, and local AI implementation status & boundaries |
+| [UI_UX_REDESIGN_REPORT.md](UI_UX_REDESIGN_REPORT.md) | L4 · Historical report | Graphite Studio redesign verification, screenshots, and limits ([audit](UI_UX_AUDIT.md)) |
+| [FEATURE_DISCOVERY.md](FEATURE_DISCOVERY.md) | L4 · Historical decision | Feature discovery matrix for local meeting action items |
+| [performance/ASR_MODEL_BENCHMARK.md](performance/ASR_MODEL_BENCHMARK.md) | L4 · Benchmark spec | Planned ASR hardware benchmark protocol (no measured values yet) |
 
-## User documentation versus Anwenderdokumentation
-
-These are separate audience-facing documents, not two names for the same file:
-
-- The English **User Guide** is a concise start page for English-speaking users.
-- The German **Anwenderhandbuch** is the detailed practical guide for operating the Windows application.
-- Technical implementation details belong in the **Developer Guide**, not in either user-facing manual.
-
-When behavior changes, update the developer guide and the relevant user-facing manual. Do not document planned or experimental behavior as generally available; use the changelog and implementation report to flag work in progress.
-
-Current application screenshots are stored in [screenshots/](screenshots/). They are captured from the running QuickRec app by `tools/screenshots.ps1`; review them before publishing documentation.
+ English (`USER_GUIDE.md`) and German (`ANWENDERHANDBUCH.md`) manuals serve separate audiences; keep technical internals in `DEVELOPER_GUIDE.md` and flag experimental limits honestly. Application screenshots live in `screenshots/` (captured via `tools/screenshots.ps1`).

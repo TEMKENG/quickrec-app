@@ -1,5 +1,7 @@
 # ASR-Model-Benchmark
 
+> Geplantes Messprotokoll ohne erhobene Hardwarewerte (L4). Aktiver Einstieg: [../../agent.md](../../agent.md) und [../CONTEXT.md](../CONTEXT.md).
+
 ## Status
 
 Der reale Hardware-Benchmark ist noch nicht abgeschlossen. Diese Datei enthält keine erfundenen Messwerte.
