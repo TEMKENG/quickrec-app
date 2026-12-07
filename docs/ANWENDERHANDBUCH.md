@@ -18,7 +18,7 @@ Für die Installation sind normalerweise keine Administratorrechte erforderlich.
 
 ## Erste Aufnahme
 
-Die wichtigsten Aktionen bleiben direkt sichtbar. **Einstellungen** öffnet ein eigenes Fenster für Aufnahmeart, Geräte, Speicherort und Transkriptionsoptionen.
+Die Ansicht **Aufnehmen** zeigt Modus, Mikrofon und Kamera direkt neben der Ergebnisvorschau. **Aufnahme verfeinern** öffnet Kameraform, Countdown und Format. **Einstellungen** in der Seitenleiste öffnet ein eigenes Fenster mit den Kategorien Aufnahme & Geräte, Speicherort, Transkription, KI-Modelle sowie Darstellung & Kürzel.
 
 1. Im Hauptfenster einen Modus auswählen: **Bildschirm + Kamera**, **Nur Bildschirm** oder **Nur Kamera**.
 2. Mikrofon, Kamera und gewünschte Audioquellen festlegen.
@@ -42,14 +42,14 @@ Bei Bildschirm + Kamera ist die Kamera-Blase Teil der Bildschirmaufnahme, wenn d
 
 QuickRec unterstützt lokale Transkription mit **Whisper Small**, **Whisper Large V3** und **Whisper Large V3 Turbo**:
 
-1. Im Bereich **KI-Modelle & Transkription → Nach der Aufnahme** das gewünschte Modell installieren. Whisper Small lädt Runtime und Modell; Large V3 und Large V3 Turbo laden eine platzsparende Q5_0-Variante (etwa 1,1 GB bzw. 575 MB). Downloads werden per SHA-256 geprüft.
+1. Im Bereich **Einstellungen → KI-Modelle → Nach der Aufnahme** das gewünschte Modell installieren. Whisper Small lädt Runtime und Modell; Large V3 und Large V3 Turbo laden eine platzsparende Q5_0-Variante (etwa 1,1 GB bzw. 575 MB). Downloads werden per SHA-256 geprüft.
 2. Die Sprache auf Deutsch, Englisch oder automatische Erkennung setzen.
 3. Automatische Transkription nach einer Aufnahme aktivieren oder bei einer bestehenden Aufnahme **Transkript erstellen** wählen.
 4. TXT-Text kopieren oder öffnen. Eine SRT-Datei enthält Untertitelzeitmarken.
 
 Die Einrichtung benötigt einmalig Internet. Danach läuft die Whisper-Transkription lokal. Deutsch, Englisch, Französisch, Spanisch und Italienisch können einzeln gewählt werden. Für Gespräche mit mehreren Sprachen **Automatisch / mehrere Sprachen** wählen: QuickRec übergibt keinen festen Sprachhinweis und transkribiert den gesprochenen Wortlaut, statt ihn zu übersetzen. Für Meetings ist zusätzlich NVIDIA Nemotron 3.5 ASR Streaming verfügbar.
 
-Unter **KI-Modelle & Transkription** schalten die zwei Ansichten **Nach der Aufnahme** und **Live-Meeting** die Modellauswahl passend zum jeweiligen Anwendungsfall um. Ein Dropdown zeigt zunächst nur das gewählte Modell; nach Auswahl erscheinen Status, Beschreibung, Hardware, Lizenz und die passende Installationsaktion. Noch nicht installierte Modelle bleiben auswählbar.
+Unter **Einstellungen → KI-Modelle** schalten die zwei Ansichten **Nach der Aufnahme** und **Live-Meeting** die Modellauswahl passend zum jeweiligen Anwendungsfall um. Ein Dropdown zeigt zunächst nur das gewählte Modell; nach Auswahl erscheinen Status, Beschreibung, Hardware, Lizenz und die passende Installationsaktion. Noch nicht installierte Modelle bleiben auswählbar.
 
 ## Transkripte lokal auswerten
 
@@ -61,7 +61,7 @@ Gespeicherte Meeting-Transkripte erscheinen ebenfalls in der Aufnahmen-Bibliothe
 
 ## Meeting-Modus
 
-1. **Meeting starten** im Kopfbereich öffnen.
+1. **Meeting-Studio** in der Seitenleiste öffnen, Titel und Mikrofon festlegen.
 2. Whisper Small oder NVIDIA Nemotron auswählen und die gewünschte Audioquelle festlegen. Auch nicht installierte Modelle bleiben auswählbar; beim Auswählen wird direkt angezeigt, welche Runtime oder welches Modell noch fehlt.
 3. **Meeting starten** anklicken. Bei fehlender Runtime oder fehlendem Whisper-Modell zeigt QuickRec den Grund direkt im Meeting-Fenster und bietet einen Einrichtungsschritt an.
 4. Bei Systemaudio im Windows-Freigabedialog einen Bildschirm auswählen und **Systemaudio freigeben** aktivieren. Wenn eine Quelle nicht zugänglich ist, bleibt eine verständliche Fehlermeldung im Fenster stehen.
@@ -70,6 +70,26 @@ Gespeicherte Meeting-Transkripte erscheinen ebenfalls in der Aufnahmen-Bibliothe
 Nemotron verwendet NeMo-Speech.cpp über dessen lokale Realtime-Schnittstelle. Dabei bleiben Mikrofon und Systemaudio getrennt: Die eigene Stimme vom Mikrofon wird als **Ich** markiert; Systemaudio kann mit dem separat auswählbaren Modell **Nemotron 3 Diarization** in Sprecher aufgeteilt werden. Wähle das Diarisierungsmodell im Meeting-Fenster unter **Modelle und Sprechertrennung** aus und installiere es bei Bedarf direkt dort. Runtime, Nemotron-ASR und Diarisierungsmodell werden separat angezeigt und im lokalen Cache erkannt. Für Downloads ist Internet erforderlich. Für gemischtsprachige Meetings **Automatisch / mehrere Sprachen** einstellen. Parakeet TDT V3 ist ein Batch-Modell und wird deshalb nicht als Live-Meeting-Engine angeboten.
 
 Während gesprochen wird, erscheint der laufende Text mit einer ungefähren lokalen Zeitmarke (`~`). Sobald die Runtime den Sprecherturn abschließt, werden genaue Wortzeiten verwendet und Mikrofon-/Systemaudio-Turns chronologisch ineinander sortiert. Sprecherwechsel erscheinen als getrennte Blöcke. Klicke auf ein Sprecherlabel, um es für das laufende Meeting umzubenennen. Die TXT-Datei enthält die lokale Uhrzeit, die SRT-Datei die verstrichene Meetingzeit. Wenn keine Wortzeiten vom Runtime-Ereignis geliefert werden, kennzeichnet `~` eine ungefähre Segmentzeit. Der Mikrofon-Livepfad wurde auf diesem Rechner mit synthetischer Sprache getestet; die Systemaudio-Diarisierung benötigt noch einen Ende-zu-Ende-Test mit installiertem Diarisierungsmodell. Andere Runtime-/Hardwarekombinationen sind ebenfalls noch nicht validiert.
+
+## Navigation und Mediathek
+
+Über **Aufnehmen** gelangst du zum Studio, über **Mediathek** zur gesamten Sammlung. Im Studio stehen die letzten Aufnahmen direkt unter der Vorschau.
+
+- Suche nach Titeln, filtere Videos, Meetings oder Einträge mit Transkript und sortiere nach Datum oder Titel.
+- Große Sammlungen werden in Gruppen von 24 Einträgen angezeigt. **Weitere Aufnahmen anzeigen** lädt die nächsten Einträge; Videovorschauen werden erst in der Nähe des sichtbaren Bereichs geladen.
+- **Öffnen** zeigt das Video oder Meeting-Originaltranskript. Den Titel im Ergebnisfeld ändern und mit Enter bestätigen.
+- Das Ordnersymbol zeigt die Datei im Explorer. Das Papierkorbsymbol öffnet zuerst eine Bestätigung; die Dateien werden nicht endgültig gelöscht.
+- KI-Antworten sind ausdrücklich als abgeleitete Ergebnisse gekennzeichnet. Das Originaltranskript bleibt unabhängig davon erhalten.
+
+![Die neue Mediathek](screenshots/mediathek.png)
+
+## Darstellung und barrierearme Bedienung
+
+Unter **Einstellungen → Darstellung & Kürzel** kannst du Animationen reduzieren und den Kontrast erhöhen. Die Windows-Vorgabe für reduzierte Bewegung wird immer beachtet. Beide Optionen werden lokal gespeichert und zwischen allen Fenstern synchronisiert.
+
+Tab und Umschalt+Tab bewegen den Fokus. Das Meeting-Studio hält den Tastaturfokus im geöffneten Arbeitsbereich; Escape schließt es nach dem Beenden. Sprecherumbenennung und Papierkorb-Bestätigung sind echte Tastaturdialoge. Die Kameraaktionen sind auch ohne Hover sichtbar und bei Tastaturfokus vollständig hervorgehoben.
+
+Die Aufnahmeleiste zeigt Aufnahme/Pause als Text, die Dauer sowie Mikrofon-/Systemaudioindikatoren der tatsächlich erfassten Streams. Der Meetingzähler zeigt die Sitzungsdauer einschließlich Pausen und bleibt beim Beenden stehen. **Zwischenstand speichern** sichert während des laufenden Meetings die bisher finalisierten Beiträge, ohne die Sitzung zu unterbrechen. Für die vollständige Endfassung zuerst beenden und anschließend TXT/SRT speichern.
 
 ## Speicherort und Aufnahmen
 

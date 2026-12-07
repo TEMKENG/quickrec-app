@@ -1,0 +1,142 @@
+{
+  "date": "2026-12-04T01:16:58.748Z",
+  "assertions": [
+    {
+      "name": "All DOM IDs are unique",
+      "passed": true
+    },
+    {
+      "name": "Startup has recording formats",
+      "passed": true
+    },
+    {
+      "name": "Essential setup is visible",
+      "passed": true
+    },
+    {
+      "name": "Start action fits standard viewport",
+      "passed": true
+    },
+    {
+      "name": "Mode screencam selected and accessible",
+      "passed": true
+    },
+    {
+      "name": "Mode screen selected and accessible",
+      "passed": true
+    },
+    {
+      "name": "Mode cam selected and accessible",
+      "passed": true
+    },
+    {
+      "name": "No horizontal overflow 720 @1",
+      "passed": true
+    },
+    {
+      "name": "No horizontal overflow 640 @1.25",
+      "passed": true
+    },
+    {
+      "name": "No horizontal overflow 1280 @1.5",
+      "passed": true
+    },
+    {
+      "name": "Settings group recording is exclusive",
+      "passed": true
+    },
+    {
+      "name": "Settings group storage is exclusive",
+      "passed": true
+    },
+    {
+      "name": "Settings group transcription is exclusive",
+      "passed": true
+    },
+    {
+      "name": "Settings group models is exclusive",
+      "passed": true
+    },
+    {
+      "name": "Settings group appearance is exclusive",
+      "passed": true
+    },
+    {
+      "name": "Appearance synchronizes across windows",
+      "passed": true
+    },
+    {
+      "name": "Model choice reveals real capabilities",
+      "passed": true
+    },
+    {
+      "name": "Meeting traps focus with inert background",
+      "passed": true
+    },
+    {
+      "name": "Real Whisper meeting starts",
+      "passed": true
+    },
+    {
+      "name": "Meeting pause works",
+      "passed": true
+    },
+    {
+      "name": "Meeting releases focus and inert state",
+      "passed": true
+    },
+    {
+      "name": "Real camera recording starts",
+      "passed": true
+    },
+    {
+      "name": "Recording pause works",
+      "passed": true
+    },
+    {
+      "name": "Recording saves and opens result",
+      "passed": true
+    },
+    {
+      "name": "Camera shape cycle advances once",
+      "passed": true
+    },
+    {
+      "name": "Transcript sidecar opens",
+      "passed": true
+    },
+    {
+      "name": "Local AI generates a real answer",
+      "passed": true
+    },
+    {
+      "name": "Recording rename persists",
+      "passed": true
+    },
+    {
+      "name": "Library search works",
+      "passed": true
+    },
+    {
+      "name": "Search empty state is visible",
+      "passed": true
+    },
+    {
+      "name": "Meeting filter excludes videos",
+      "passed": true
+    },
+    {
+      "name": "Discard leaves no active recorder",
+      "passed": true
+    },
+    {
+      "name": "All rendered buttons have accessible text or label",
+      "passed": true
+    },
+    {
+      "name": "No horizontal overflow final",
+      "passed": true
+    }
+  ],
+  "errors": []
+}

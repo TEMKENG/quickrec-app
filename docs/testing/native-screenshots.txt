@@ -1,0 +1,26 @@
+  ?? hauptfenster.png (1282 x 972)
+  ?? review-mode-screencam.png (1282 x 972)
+  ?? review-mode-screen.png (1282 x 972)
+  ?? review-mode-cam.png (1282 x 972)
+  ?? review-devices.png (1282 x 972)
+  ?? review-analysis.png (1282 x 972)
+  ?? review-library.png (1282 x 972)
+  ?? review-dialog.png (1282 x 972)
+  ?? review-notification.png (1282 x 972)
+  ?? settings-recording.png (962 x 832)
+  ?? settings-storage.png (962 x 832)
+  ?? settings-transcription.png (962 x 832)
+  ?? settings-models.png (962 x 832)
+  ?? settings-appearance.png (962 x 832)
+  ?? meeting-modus.png (1282 x 972)
+  ?? bubble-circle.png (248 x 248)
+  ?? bubble-rounded.png (248 x 248)
+  ?? bubble-rect.png (248 x 193)
+  ?? bubble-wide.png (248 x 152)
+  ?? steuerleiste.png (520 x 96)
+  ?? waehrend-der-aufnahme.png (1282 x 972)
+  ?? kamera-formen.png
+{
+ "modus": "docs",
+ "ok": true
+}

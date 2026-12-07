@@ -2,6 +2,18 @@
 
 QuickRec is a Windows desktop app for recording your screen, camera, microphone, and system audio. Recordings and transcripts are stored locally.
 
+## Graphite Studio redesign
+
+A focused recording workspace, searchable local media library, categorized settings, and a readable meeting studio share one desktop design system. The native recording and transcription pipelines remain unchanged.
+
+![QuickRec recording studio on Windows](docs/screenshots/hauptfenster.png)
+
+| Media library | Meeting studio |
+|---|---|
+| ![Local media library](docs/screenshots/mediathek.png) | ![Meeting studio](docs/screenshots/meeting-modus.png) |
+
+See the [UI/UX redesign report](docs/UI_UX_REDESIGN_REPORT.md) for before/after captures, interaction details, test evidence, and limitations.
+
 ## Documentation
 
 - [Documentation index](docs/README.md)

@@ -18,10 +18,17 @@ The repository was initialized without the app's historical Git tags. Version `1
 
 ### Added
 
+- Graphite Studio design system shared by the main window, categorized settings, Meeting Studio, camera bubble, recording toolbar, dialogs, and transcript analysis.
+- Direct recording mode/device setup, progressive advanced options, actual device preflight, and adaptive layouts down to a 640-pixel window.
+- Search, type/transcript filters, sorting, lazy thumbnails, and 24-item paging in the local media library.
+- Higher-contrast and reduced-motion preferences, keyboard focus management, semantic recording/audio states, and a consistent Recycle Bin confirmation dialog.
+- Genuine WebView2 screenshot/interaction checks and a native regression-suite wrapper, without frontend dependencies.
+
+
 - Added on-demand local Qwen2.5-0.5B transcript analysis for saved recording and meeting transcripts, including token-streamed questions, summaries, key points, tasks, and cleanup.
 - Added SHA-256-pinned llama.cpp CPU inference with optional NVIDIA CUDA acceleration, CPU fallback, and five-minute idle unloading.
 - Meeting transcript TXT/SRT files now use the local start-time `YYYYMMDD_HHMM_Aufnahme` stem and appear in the recording library for reopening.
-- Added a collapsible settings section so recording setup remains uncluttered while the start action stays prominent.
+- Grouped advanced recording options behind a disclosure while keeping everyday modes and sources visible.
 - Added clear Meeting Mode start diagnostics, explicit unavailable-model handling, and a direct Whisper setup action when the model is missing.
 - Added a version-aware installer build script that copies NSIS output into `installer/`.
 - Added installable Whisper Large V3 and Large V3 Turbo Q5_0 models with pinned SHA-256 verification.
@@ -39,7 +46,7 @@ The repository was initialized without the app's historical Git tags. Version `1
 
 ### Changed
 
-- Replaced the always-visible recording settings with a compact quick-start card and collapsible settings.
+- Organized the recording workflow into a direct studio setup, advanced recording disclosure, and separate categorized preferences.
 - Meeting audio is captured as PCM through Web Audio instead of trying to decode isolated MediaRecorder fragments.
 - Whisper live transcription now reads its language from the request headers, matching Tauri's raw binary IPC payload contract.
 - NeMo-Speech.cpp starts on loopback with bounded startup diagnostics and is stopped with the meeting or app; the runtime installer uses checksum-verified binary releases.

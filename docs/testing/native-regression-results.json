@@ -1,0 +1,733 @@
+[
+    {
+        "result":  {
+                       "modus":  "meetingipc",
+                       "ipcReachedCommand":  true,
+                       "rawPcmIpcAccepted":  true
+                   },
+        "mode":  "meetingipc",
+        "unfinishedFiles":  0
+    },
+    {
+        "result":  {
+                       "modus":  "meetingblocked",
+                       "uninstalledNemoSelectable":  true,
+                       "diarizationSelectable":  true,
+                       "missingNemoRuntimeMessage":  "Die NVIDIA-Runtime ist noch nicht installiert. Installiere NeMo-Speech.cpp in den Einstellungen, bevor du das Meeting startest.",
+                       "missingNemoRuntimeVisible":  true,
+                       "nemoSetupOffered":  true,
+                       "installedDiarizationSelectable":  true,
+                       "missingDiarizationMessage":  "FÃ¼r die Sprechertrennung im Systemaudio-Stream fehlt das Nemotron-Diarisierungsmodell. Installiere es zuerst.",
+                       "diarizationSetupOffered":  true,
+                       "missingModelMessage":  "Whisper Small ist noch nicht eingerichtet. Ohne das installierte Modell kann QuickRec das Meeting nicht transkribieren.",
+                       "setupOffered":  true
+                   },
+        "mode":  "meetingblocked",
+        "unfinishedFiles":  0
+    },
+    {
+        "result":  {
+                       "modus":  "meetingsegments",
+                       "segmentCount":  2,
+                       "firstSpeaker":  "system:speaker_0",
+                       "firstLabel":  "Sprecher 1",
+                       "firstStartMs":  123,
+                       "secondSpeaker":  "system:speaker_1",
+                       "millisecondSrt":  "00:00:01,234",
+                       "renamedLabel":  "Anna",
+                       "transcript":  "23:13:20.123  Anna: Hello there.\n23:13:20.560  Sprecher 2: Bonjour",
+                       "livePartialHasTimestamp":  true,
+                       "crossStreamOrder":  [
+                                                "Ich",
+                                                "Sprecher 1",
+                                                "Ich"
+                                            ],
+                       "crossStreamAligned":  true,
+                       "valid":  true,
+                       "meetingFilenameHasTimestamp":  true,
+                       "meetingFilenameCollisionHandled":  true,
+                       "standaloneMeetingListed":  true,
+                       "savedMeetingCanReopen":  true,
+                       "transcriptAiActions":  true
+                   },
+        "mode":  "meetingsegments",
+        "unfinishedFiles":  0
+    },
+    {
+        "result":  {
+                       "modus":  "settingswindow",
+                       "gearOpened":  true,
+                       "settingsButtonOpened":  true,
+                       "closed":  true
+                   },
+        "mode":  "settingswindow",
+        "unfinishedFiles":  0
+    },
+    {
+        "result":  {
+                       "modus":  "cam",
+                       "vorStart":  {
+                                        "bar":  {
+                                                    "groesse":  [
+                                                                    500,
+                                                                    76
+                                                                ],
+                                                    "minimiert":  false,
+                                                    "pos":  [
+                                                                710,
+                                                                1052
+                                                            ],
+                                                    "sichtbar":  false
+                                                },
+                                        "bubble":  {
+                                                       "groesse":  [
+                                                                       220,
+                                                                       220
+                                                                   ],
+                                                       "minimiert":  false,
+                                                       "pos":  [
+                                                                   30,
+                                                                   902
+                                                               ],
+                                                       "sichtbar":  true
+                                                   },
+                                        "main":  {
+                                                     "groesse":  [
+                                                                     1256,
+                                                                     939
+                                                                 ],
+                                                     "minimiert":  false,
+                                                     "pos":  [
+                                                                 332,
+                                                                 110
+                                                             ],
+                                                     "sichtbar":  true
+                                                 }
+                                    },
+                       "waehrend":  {
+                                        "bar":  {
+                                                    "groesse":  [
+                                                                    500,
+                                                                    76
+                                                                ],
+                                                    "minimiert":  false,
+                                                    "pos":  [
+                                                                710,
+                                                                1052
+                                                            ],
+                                                    "sichtbar":  true
+                                                },
+                                        "bubble":  {
+                                                       "groesse":  [
+                                                                       220,
+                                                                       220
+                                                                   ],
+                                                       "minimiert":  false,
+                                                       "pos":  [
+                                                                   30,
+                                                                   902
+                                                               ],
+                                                       "sichtbar":  true
+                                                   },
+                                        "main":  {
+                                                     "groesse":  [
+                                                                     160,
+                                                                     28
+                                                                 ],
+                                                     "minimiert":  true,
+                                                     "pos":  [
+                                                                 -32000,
+                                                                 -32000
+                                                             ],
+                                                     "sichtbar":  true
+                                                 }
+                                    },
+                       "recorder":  "recording",
+                       "nachVerschieben":  [
+                                               330,
+                                               702
+                                           ],
+                       "pausiert":  "paused",
+                       "nachStopp":  {
+                                         "bar":  {
+                                                     "groesse":  [
+                                                                     500,
+                                                                     76
+                                                                 ],
+                                                     "minimiert":  false,
+                                                     "pos":  [
+                                                                 710,
+                                                                 1052
+                                                             ],
+                                                     "sichtbar":  false
+                                                 },
+                                         "bubble":  {
+                                                        "groesse":  [
+                                                                        220,
+                                                                        220
+                                                                    ],
+                                                        "minimiert":  false,
+                                                        "pos":  [
+                                                                    330,
+                                                                    702
+                                                                ],
+                                                        "sichtbar":  true
+                                                    },
+                                         "main":  {
+                                                      "groesse":  [
+                                                                      1256,
+                                                                      939
+                                                                  ],
+                                                      "minimiert":  false,
+                                                      "pos":  [
+                                                                  332,
+                                                                  110
+                                                              ],
+                                                      "sichtbar":  true
+                                                  }
+                                     },
+                       "datei":  {
+                                     "name":  "20261204_0205_Aufnahme",
+                                     "ext":  "mp4",
+                                     "kb":  290,
+                                     "dauer":  5.2832,
+                                     "aufl":  "1280x720",
+                                     "tonPegel":  "1.002",
+                                     "fehler":  null
+                                 },
+                       "anzeige":  {
+                                       "player":  "",
+                                       "result":  "result show",
+                                       "bibliothek":  1
+                                   },
+                       "status":  "",
+                       "formen":  {
+                                      "wide":  [
+                                                   220,
+                                                   124
+                                               ],
+                                      "rect":  [
+                                                   220,
+                                                   165
+                                               ],
+                                      "rounded":  [
+                                                      220,
+                                                      220
+                                                  ],
+                                      "circle":  [
+                                                     220,
+                                                     220
+                                                 ]
+                                  }
+                   },
+        "mode":  "cam",
+        "unfinishedFiles":  0
+    },
+    {
+        "result":  {
+                       "modus":  "screen",
+                       "vorStart":  {
+                                        "bar":  {
+                                                    "groesse":  [
+                                                                    500,
+                                                                    76
+                                                                ],
+                                                    "minimiert":  false,
+                                                    "pos":  [
+                                                                710,
+                                                                1052
+                                                            ],
+                                                    "sichtbar":  false
+                                                },
+                                        "bubble":  {
+                                                       "groesse":  [
+                                                                       220,
+                                                                       220
+                                                                   ],
+                                                       "minimiert":  false,
+                                                       "pos":  [
+                                                                   30,
+                                                                   902
+                                                               ],
+                                                       "sichtbar":  false
+                                                   },
+                                        "main":  {
+                                                     "groesse":  [
+                                                                     1256,
+                                                                     939
+                                                                 ],
+                                                     "minimiert":  false,
+                                                     "pos":  [
+                                                                 332,
+                                                                 110
+                                                             ],
+                                                     "sichtbar":  true
+                                                 }
+                                    },
+                       "waehrend":  {
+                                        "bar":  {
+                                                    "groesse":  [
+                                                                    500,
+                                                                    76
+                                                                ],
+                                                    "minimiert":  false,
+                                                    "pos":  [
+                                                                710,
+                                                                1052
+                                                            ],
+                                                    "sichtbar":  true
+                                                },
+                                        "bubble":  {
+                                                       "groesse":  [
+                                                                       220,
+                                                                       220
+                                                                   ],
+                                                       "minimiert":  false,
+                                                       "pos":  [
+                                                                   30,
+                                                                   902
+                                                               ],
+                                                       "sichtbar":  false
+                                                   },
+                                        "main":  {
+                                                     "groesse":  [
+                                                                     160,
+                                                                     28
+                                                                 ],
+                                                     "minimiert":  true,
+                                                     "pos":  [
+                                                                 -32000,
+                                                                 -32000
+                                                             ],
+                                                     "sichtbar":  true
+                                                 }
+                                    },
+                       "recorder":  "recording",
+                       "nachVerschieben":  [
+                                               330,
+                                               702
+                                           ],
+                       "pausiert":  "paused",
+                       "nachStopp":  {
+                                         "bar":  {
+                                                     "groesse":  [
+                                                                     500,
+                                                                     76
+                                                                 ],
+                                                     "minimiert":  false,
+                                                     "pos":  [
+                                                                 710,
+                                                                 1052
+                                                             ],
+                                                     "sichtbar":  false
+                                                 },
+                                         "bubble":  {
+                                                        "groesse":  [
+                                                                        220,
+                                                                        220
+                                                                    ],
+                                                        "minimiert":  false,
+                                                        "pos":  [
+                                                                    330,
+                                                                    702
+                                                                ],
+                                                        "sichtbar":  false
+                                                    },
+                                         "main":  {
+                                                      "groesse":  [
+                                                                      1256,
+                                                                      939
+                                                                  ],
+                                                      "minimiert":  false,
+                                                      "pos":  [
+                                                                  332,
+                                                                  110
+                                                              ],
+                                                      "sichtbar":  true
+                                                  }
+                                     },
+                       "datei":  {
+                                     "name":  "20261204_0205_Aufnahme",
+                                     "ext":  "mp4",
+                                     "kb":  387,
+                                     "dauer":  5.180875,
+                                     "aufl":  "1920x1080",
+                                     "tonPegel":  "1.034",
+                                     "fehler":  null
+                                 },
+                       "anzeige":  {
+                                       "player":  "",
+                                       "result":  "result show",
+                                       "bibliothek":  1
+                                   },
+                       "status":  "",
+                       "formen":  {
+                                      "wide":  [
+                                                   220,
+                                                   124
+                                               ],
+                                      "rect":  [
+                                                   220,
+                                                   165
+                                               ],
+                                      "rounded":  [
+                                                      220,
+                                                      220
+                                                  ],
+                                      "circle":  [
+                                                     220,
+                                                     220
+                                                 ]
+                                  }
+                   },
+        "mode":  "screen",
+        "unfinishedFiles":  0
+    },
+    {
+        "result":  {
+                       "modus":  "screencam",
+                       "vorStart":  {
+                                        "bar":  {
+                                                    "groesse":  [
+                                                                    500,
+                                                                    76
+                                                                ],
+                                                    "minimiert":  false,
+                                                    "pos":  [
+                                                                710,
+                                                                1052
+                                                            ],
+                                                    "sichtbar":  false
+                                                },
+                                        "bubble":  {
+                                                       "groesse":  [
+                                                                       220,
+                                                                       220
+                                                                   ],
+                                                       "minimiert":  false,
+                                                       "pos":  [
+                                                                   30,
+                                                                   902
+                                                               ],
+                                                       "sichtbar":  true
+                                                   },
+                                        "main":  {
+                                                     "groesse":  [
+                                                                     1256,
+                                                                     939
+                                                                 ],
+                                                     "minimiert":  false,
+                                                     "pos":  [
+                                                                 332,
+                                                                 110
+                                                             ],
+                                                     "sichtbar":  true
+                                                 }
+                                    },
+                       "waehrend":  {
+                                        "bar":  {
+                                                    "groesse":  [
+                                                                    500,
+                                                                    76
+                                                                ],
+                                                    "minimiert":  false,
+                                                    "pos":  [
+                                                                710,
+                                                                1052
+                                                            ],
+                                                    "sichtbar":  true
+                                                },
+                                        "bubble":  {
+                                                       "groesse":  [
+                                                                       220,
+                                                                       220
+                                                                   ],
+                                                       "minimiert":  false,
+                                                       "pos":  [
+                                                                   30,
+                                                                   902
+                                                               ],
+                                                       "sichtbar":  true
+                                                   },
+                                        "main":  {
+                                                     "groesse":  [
+                                                                     160,
+                                                                     28
+                                                                 ],
+                                                     "minimiert":  true,
+                                                     "pos":  [
+                                                                 -32000,
+                                                                 -32000
+                                                             ],
+                                                     "sichtbar":  true
+                                                 }
+                                    },
+                       "recorder":  "recording",
+                       "nachVerschieben":  [
+                                               330,
+                                               702
+                                           ],
+                       "pausiert":  "paused",
+                       "nachStopp":  {
+                                         "bar":  {
+                                                     "groesse":  [
+                                                                     500,
+                                                                     76
+                                                                 ],
+                                                     "minimiert":  false,
+                                                     "pos":  [
+                                                                 710,
+                                                                 1052
+                                                             ],
+                                                     "sichtbar":  false
+                                                 },
+                                         "bubble":  {
+                                                        "groesse":  [
+                                                                        220,
+                                                                        220
+                                                                    ],
+                                                        "minimiert":  false,
+                                                        "pos":  [
+                                                                    330,
+                                                                    702
+                                                                ],
+                                                        "sichtbar":  true
+                                                    },
+                                         "main":  {
+                                                      "groesse":  [
+                                                                      1256,
+                                                                      939
+                                                                  ],
+                                                      "minimiert":  false,
+                                                      "pos":  [
+                                                                  332,
+                                                                  110
+                                                              ],
+                                                      "sichtbar":  true
+                                                  }
+                                     },
+                       "datei":  {
+                                     "name":  "20261204_0205_Aufnahme",
+                                     "ext":  "mp4",
+                                     "kb":  388,
+                                     "dauer":  5.1397,
+                                     "aufl":  "1920x1080",
+                                     "tonPegel":  "1.015",
+                                     "fehler":  null
+                                 },
+                       "anzeige":  {
+                                       "player":  "",
+                                       "result":  "result show",
+                                       "bibliothek":  1
+                                   },
+                       "status":  "",
+                       "formen":  {
+                                      "wide":  [
+                                                   220,
+                                                   124
+                                               ],
+                                      "rect":  [
+                                                   220,
+                                                   165
+                                               ],
+                                      "rounded":  [
+                                                      220,
+                                                      220
+                                                  ],
+                                      "circle":  [
+                                                     220,
+                                                     220
+                                                 ]
+                                  }
+                   },
+        "mode":  "screencam",
+        "unfinishedFiles":  0
+    },
+    {
+        "result":  {
+                       "modus":  "recclose",
+                       "vorStart":  {
+                                        "bar":  {
+                                                    "groesse":  [
+                                                                    500,
+                                                                    76
+                                                                ],
+                                                    "minimiert":  false,
+                                                    "pos":  [
+                                                                710,
+                                                                1052
+                                                            ],
+                                                    "sichtbar":  false
+                                                },
+                                        "bubble":  {
+                                                       "groesse":  [
+                                                                       220,
+                                                                       220
+                                                                   ],
+                                                       "minimiert":  false,
+                                                       "pos":  [
+                                                                   30,
+                                                                   902
+                                                               ],
+                                                       "sichtbar":  true
+                                                   },
+                                        "main":  {
+                                                     "groesse":  [
+                                                                     1256,
+                                                                     939
+                                                                 ],
+                                                     "minimiert":  false,
+                                                     "pos":  [
+                                                                 332,
+                                                                 110
+                                                             ],
+                                                     "sichtbar":  true
+                                                 }
+                                    },
+                       "waehrend":  {
+                                        "bar":  {
+                                                    "groesse":  [
+                                                                    500,
+                                                                    76
+                                                                ],
+                                                    "minimiert":  false,
+                                                    "pos":  [
+                                                                710,
+                                                                1052
+                                                            ],
+                                                    "sichtbar":  true
+                                                },
+                                        "bubble":  {
+                                                       "groesse":  [
+                                                                       220,
+                                                                       220
+                                                                   ],
+                                                       "minimiert":  false,
+                                                       "pos":  [
+                                                                   30,
+                                                                   902
+                                                               ],
+                                                       "sichtbar":  true
+                                                   },
+                                        "main":  {
+                                                     "groesse":  [
+                                                                     160,
+                                                                     28
+                                                                 ],
+                                                     "minimiert":  true,
+                                                     "pos":  [
+                                                                 -32000,
+                                                                 -32000
+                                                             ],
+                                                     "sichtbar":  true
+                                                 }
+                                    },
+                       "recorder":  "recording",
+                       "nachVerschieben":  [
+                                               330,
+                                               702
+                                           ],
+                       "pausiert":  "paused",
+                       "nachStopp":  {
+                                         "bar":  {
+                                                     "groesse":  [
+                                                                     500,
+                                                                     76
+                                                                 ],
+                                                     "minimiert":  false,
+                                                     "pos":  [
+                                                                 710,
+                                                                 1052
+                                                             ],
+                                                     "sichtbar":  false
+                                                 },
+                                         "bubble":  {
+                                                        "groesse":  [
+                                                                        220,
+                                                                        220
+                                                                    ],
+                                                        "minimiert":  false,
+                                                        "pos":  [
+                                                                    330,
+                                                                    702
+                                                                ],
+                                                        "sichtbar":  true
+                                                    },
+                                         "main":  {
+                                                      "groesse":  [
+                                                                      1256,
+                                                                      939
+                                                                  ],
+                                                      "minimiert":  false,
+                                                      "pos":  [
+                                                                  332,
+                                                                  110
+                                                              ],
+                                                      "sichtbar":  true
+                                                  }
+                                     },
+                       "datei":  {
+                                     "name":  "20261204_0206_Aufnahme",
+                                     "ext":  "mp4",
+                                     "kb":  384,
+                                     "dauer":  5.13635,
+                                     "aufl":  "1920x1080",
+                                     "tonPegel":  "1.017",
+                                     "fehler":  null
+                                 },
+                       "anzeige":  {
+                                       "player":  "",
+                                       "result":  "result show",
+                                       "bibliothek":  1
+                                   },
+                       "status":  "",
+                       "formen":  {
+                                      "wide":  [
+                                                   220,
+                                                   124
+                                               ],
+                                      "rect":  [
+                                                   220,
+                                                   165
+                                               ],
+                                      "rounded":  [
+                                                      220,
+                                                      220
+                                                  ],
+                                      "circle":  [
+                                                     220,
+                                                     220
+                                                 ]
+                                  },
+                       "laeuftVorSchliessen":  "recording"
+                   },
+        "mode":  "recclose",
+        "unfinishedFiles":  0
+    },
+    {
+        "result":  {
+                       "modus":  "dir|%TEMP%\\qrtest-out-premium-dir\\neuer Ordner",
+                       "vorher":  "%USERPROFILE%\\Downloads\\mull\\QuickRec",
+                       "nachher":  "%TEMP%\\qrtest-out-premium-dir\\neuer Ordner",
+                       "anzeige":  "%TEMP%\\qrtest-out-premium-dir\\neuer Ordner",
+                       "standardKnopfSichtbar":  true,
+                       "dateiImNeuenOrdner":  "%TEMP%\\qrtest-out-premium-dir\\neuer Ordner\\20261204_0206_Aufnahme.mp4",
+                       "zurueckgesetzt":  "%USERPROFILE%\\Downloads\\mull\\QuickRec"
+                   },
+        "mode":  "dir",
+        "unfinishedFiles":  0
+    },
+    {
+        "result":  {
+                       "modus":  "transcribe",
+                       "whisperBereit":  true,
+                       "transkriptSekunden":  5,
+                       "transkript":  "Hallo zusammen!\nDas ist ein Test der Aufnahme-App QuickRig.\nHeute zeige ich euch, wie die Transkription funktioniert.\nHallo zusammen!",
+                       "panelStatus":  "",
+                       "dateiMitBadge":  true,
+                       "bibliothekBadge":  true
+                   },
+        "mode":  "transcribe",
+        "unfinishedFiles":  0
+    }
+]

@@ -1,0 +1,19 @@
+   Compiling quickrec v1.2.0 (C:\GitHub\quickrec-app\src-tauri)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 17.15s
+
+
+Modus               : recclose
+Datei               : @{name=20261204_0202_Aufnahme; ext=mp4; kb=388; dauer=5,1841; aufl=1920x1080; tonPegel=1.029; 
+                      fehler=}
+Pausiert            : paused
+BlaseVerschoben     : 330,702
+Formen              : wide=220x124  rect=220x165  rounded=220x220  circle=220x220
+LaeuftVorSchliessen : recording
+HaengerMessungen    : 0
+BeendetNachX        : True nach 0.6 s
+ProzesseUebrig      : 0
+GespeicherteDateien : rec\20261204_0202_Aufnahme.mp4 (388 KB) | rec\20261204_0203_Aufnahme.mp4 (187 KB)
+Fehler              : 
+
+
+

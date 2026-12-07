@@ -1,0 +1,21 @@
+--- Ergebnis aus der App ---
+{
+ "modus": "meetingnemo",
+ "started": true,
+ "startStatus": "LÃ¤uft Â· NVIDIA Nemotron transkribiert live Â· Sprecher: Ich",
+ "liveTranscriptBeforeStop": "~02:10:11.780  Ich (live): Wie die Transkription funktioniert. Hallo zusammen Das ist ein Test der Aufnahme epp quickri",
+ "liveTimestampBeforeStop": true,
+ "livePartialBeforeStop": true,
+ "transcript": "02:10:11.709  Ich: Wie die Transkription funktioniert.\n02:10:14.829  Ich: Hallo zusammen\n02:10:16.909  Ich: Das ist ein Test der Aufnahme epp quickrig",
+ "transcriptReceived": true,
+ "structuredSegmentCount": 3,
+ "firstSegment": {
+  "speakerId": "mic",
+  "startOffsetMs": 1918,
+  "endOffsetMs": 3678
+ },
+ "stopStatus": "Meeting beendet."
+}
+--- Danach ---
+Hänger-Messungen: 0 | Beendet nach X: True nach 0.4 s | Prozesse übrig: 0
+Dateien: 

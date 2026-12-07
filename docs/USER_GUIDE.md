@@ -22,6 +22,16 @@ QuickRec records screen and camera video with microphone and optional system aud
 
 The saved video appears in the recording library. Rename it or open its location from the main window.
 
+## Your workspace
+
+- **Aufnehmen** keeps all three recording modes and the microphone/camera selectors visible. **Aufnahme verfeinern** expands camera shape, countdown, and format options.
+- The preflight message distinguishes selected sources from verified device access; permissions are requested when capture starts. Screen sharing and system audio still use the real Windows chooser.
+- **Mediathek** opens your full collection. Search by title, filter videos/meetings/items with transcripts, and sort by date or title. Large libraries load in groups of 24, with video previews loaded only near the viewport.
+- Open an item to play it or read its transcript. Edit its title and press Enter to rename it. The folder action shows its location; the delete action confirms before sending the file and sidecars to the Windows Recycle Bin.
+- Settings under **Darstellung & Kürzel** provide reduced animation and higher contrast. Windows' reduced-motion preference is always honored. Appearance preferences synchronize across all windows.
+
+![Searchable library](screenshots/mediathek.png)
+
 ## Transcripts
 
 QuickRec supports local transcription with Whisper Small, Whisper Large V3, and Whisper Large V3 Turbo:
@@ -29,11 +39,11 @@ QuickRec supports local transcription with Whisper Small, Whisper Large V3, and 
 - Automatic transcription can run after a recording.
 - You can create a transcript later from the recording view.
 - TXT and SRT sidecar files are created beside the video.
-- Install models from **Settings → AI models & transcription → After recording**. Large V3 and Large V3 Turbo use Q5_0 quantized downloads (about 1.1 GB and 575 MB); downloads are SHA-256 verified.
+- Install models from **Einstellungen → KI-Modelle → Nach der Aufnahme**. Large V3 and Large V3 Turbo use Q5_0 quantized downloads (about 1.1 GB and 575 MB); downloads are SHA-256 verified.
 
 The first setup requires an Internet connection; transcription then runs locally. Meeting Mode can also use NVIDIA Nemotron 3.5 ASR Streaming after installing NeMo-Speech.cpp. Install the runtime and Nemotron model separately; QuickRec checks the local model cache before offering a download. Mic-only streaming has been tested with synthetic speech on this machine; system-audio diarization and other hardware configurations still need end-to-end validation.
 
-Open **Settings** to use the separate settings window. Switch between **After recording** and **Live meeting** to see only models relevant to that workflow. Choose a model from the dropdown to inspect its details; unavailable models remain selectable so their installation action can be shown. The language setting supports German, English, French, Spanish, Italian, and **Automatic / multiple languages**. For a conversation that switches languages, choose the automatic option: QuickRec transcribes the original spoken words and does not translate them into a single target language.
+Open **Einstellungen** in the sidebar to use the separate settings window. Choose **Aufnahme & Geräte**, **Speicherort**, **Transkription**, **KI-Modelle**, or **Darstellung & Kürzel** in its category navigation. Switch between **After recording** and **Live meeting** to see only models relevant to that workflow. Choose a model from the dropdown to inspect its details; unavailable models remain selectable so their installation action can be shown. The language setting supports German, English, French, Spanish, Italian, and **Automatic / multiple languages**. For a conversation that switches languages, choose the automatic option: QuickRec transcribes the original spoken words and does not translate them into a single target language.
 
 ## Local transcript analysis
 
@@ -43,7 +53,7 @@ The first use downloads the Qwen2.5-0.5B-Instruct model (about 491 MB) and a loc
 
 ## Meeting Mode
 
-Open **Meeting starten**, select Whisper Small or NVIDIA Nemotron, then choose microphone, system audio, or both. Uninstalled models remain in the meeting dropdown; selecting Nemotron reveals the missing runtime/model installation action in **Models and speaker separation**. The diarization model is a separate, selectable add-on (not an ASR engine): choose **Nemotron 3 Diarization** there for system-audio meetings, then install it from the same panel if needed. Nemotron streams live audio through NeMo-Speech.cpp's local realtime service. Microphone and system audio use separate realtime streams: the microphone is labeled **Ich**, while system audio is diarized into speakers. Parakeet TDT V3 is batch-only and is not offered for live meetings.
+Open **Meeting-Studio**, give the meeting a title, select a microphone, then select Whisper Small or NVIDIA Nemotron, then choose microphone, system audio, or both. Uninstalled models remain in the meeting dropdown; selecting Nemotron reveals the missing runtime/model installation action in **Models and speaker separation**. The diarization model is a separate, selectable add-on (not an ASR engine): choose **Nemotron 3 Diarization** there for system-audio meetings, then install it from the same panel if needed. Nemotron streams live audio through NeMo-Speech.cpp's local realtime service. Microphone and system audio use separate realtime streams: the microphone is labeled **Ich**, while system audio is diarized into speakers. Parakeet TDT V3 is batch-only and is not offered for live meetings.
 
 Whisper Small remains available as the established Meeting Mode alternative. Meeting audio is processed locally by the selected runtime, and the transcript can be saved as TXT/SRT. Live partial text displays an approximate local timestamp while speech is being recognized; finalized turns use word-level timestamps and are interleaved by time across microphone and system audio. Click a speaker badge to rename it for the current meeting. TXT uses local clock time and SRT uses elapsed meeting time. If the runtime omits word-level timing, QuickRec marks the fallback timestamp with `~`.
 
@@ -58,3 +68,11 @@ New recording filenames use the local start date and time in `YYYYMMDD_HHMM_Aufn
 ## Help
 
 For detailed instructions and troubleshooting in German, see the [Anwenderhandbuch](ANWENDERHANDBUCH.md). For current feature availability, see the [implementation report](IMPLEMENTATION_REPORT.md).
+
+## Recording controls and keyboard access
+
+The floating toolbar displays a text recording/paused status, elapsed time, and indicators for the audio streams actually captured. Use Pause, Stop (save), or Discard. Camera controls remain visible at rest and also reveal fully on keyboard focus; cycle among circle, rounded square, 4:3 and 16:9, resize, or hide directly on the bubble.
+
+Use Tab/Shift+Tab to reach controls. Meeting Studio keeps focus inside its workspace while open; Escape closes it only after the meeting has ended. Speaker renaming and deletion use keyboard-accessible dialogs. During a live meeting, **Zwischenstand speichern** saves the finalized turns so far without interrupting capture. Stop the meeting before saving the complete final TXT/SRT transcript. Live draft text is visually distinct from finalized speaker turns. The timer displays session duration, including pauses, and stops when the meeting ends.
+
+The app's current interface is German; English labels in this guide describe the corresponding German controls. This redesign does not introduce an interface language selector, online transcription, meeting audio persistence, or new model capabilities.

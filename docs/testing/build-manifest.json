@@ -1,0 +1,18 @@
+{
+  "recordedAtUtc": "2026-12-04T01:16:51.572037+00:00",
+  "branch": "feat/premium-ui-ux-redesign",
+  "frontendDependenciesAdded": false,
+  "files": {
+    "ui/app.css": "28c274e5944d1387c894baf5b5f88b3702d07d12becf51370af87da7a8da47fa",
+    "ui/app.js": "8250277f7902d23f1dd65c972952c643def3da5518dc9b177ca2138c7b7d3dd5",
+    "ui/bubble.html": "f64b53f9cb31e050f128ad28e576ca9bbeca199d53832ae348973f65aa7960c9",
+    "ui/design-system.css": "9fbcce2b0e9a4eca3f833f785583726ce6e5a40a110e625f5aae75c7ac67542e",
+    "ui/icons.js": "424f22d4fe95e274f125a11a1052810ef8942a67963141ee773e43d3294eea41",
+    "ui/index.html": "163dbb029d8438df9d78a5e353557b225f2d0fe6e5e376f4abc103b7c73e2dbf",
+    "ui/studio.js": "1834da8412301246cb93b07daedb6ee9a73bff7750f083f44559ee8c07645e28",
+    "ui/toolbar.html": "75dfe46745ce0dfe08ce91c2944a972adcf4d4bd1cb78b2ca4ba591b72e590c4",
+    "src-tauri/tauri.conf.json": "2510ed2301d9ff37f0f6e01ff683369a98b12df5242bce2afd7568fa4b805c52",
+    "src-tauri/src/main.rs": "13e693669a1c3e6af64b84b739ebcc08b569647af4f08989baf824dd1143b32f"
+  },
+  "windowsDebugBinarySha256": "298beb8a162d0835730e8fd2a8180bcae1ef0e4ebc92a64b1abf4ff561aed626"
+}

@@ -490,8 +490,25 @@ fn main() {
                 let sf = m.scale_factor();
                 let wa = m.work_area();
                 let (x, y, w, h) = (wa.position.x as f64 / sf, wa.position.y as f64 / sf, wa.size.width as f64 / sf, wa.size.height as f64 / sf);
+                // Keep initial content within the work area at Windows display scaling levels.
+                // The responsive frontend scrolls below this size; never resize a capture surface.
+                for (label, min_w, min_h) in [("main", 640.0_f64, 540.0_f64), ("settings", 680.0, 560.0)] {
+                    if let Some(window) = app.get_webview_window(label) {
+                        if let Ok(size) = window.inner_size() {
+                            let scale = window.scale_factor().unwrap_or(sf);
+                            let requested_w = size.width as f64 / scale;
+                            let requested_h = size.height as f64 / scale;
+                            let fit_w = requested_w.min((w - 32.0).max(min_w));
+                            let fit_h = requested_h.min((h - 64.0).max(min_h));
+                            if fit_w < requested_w || fit_h < requested_h {
+                                let _ = window.set_size(LogicalSize::new(fit_w, fit_h));
+                                let _ = window.center();
+                            }
+                        }
+                    }
+                }
                 let _ = b.set_position(LogicalPosition::new(x + 30.0, y + h - 250.0));
-                let _ = bar.set_position(LogicalPosition::new(x + w / 2.0 - 190.0, y + h - 90.0));
+                let _ = bar.set_position(LogicalPosition::new(x + w / 2.0 - 250.0, y + h - 100.0));
             }
             // Steuerleiste nie im Video – außer im Doku-Modus (QR_DOCS), damit sie fotografiert werden kann
             if let Some(bar) = app.get_webview_window("bar") { let _ = bar.set_content_protected(std::env::var("QR_DOCS").is_err()); }

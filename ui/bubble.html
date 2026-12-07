@@ -3,21 +3,22 @@
 <head>
 <meta charset="utf-8">
 <title>QuickRec Kamera</title>
-<style>
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="design-system.css"><style>
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
   #wrap { position: absolute; inset: 6px; border-radius: 50%; overflow: hidden; background: #1d2029;
-          border: 4px solid rgba(255,255,255,.95); box-shadow: 0 6px 22px rgba(0,0,0,.45); cursor: grab; transition: border-radius .15s; }
+          border: 3px solid rgba(243,241,239,.92); box-shadow: 0 6px 22px rgba(0,0,0,.45); cursor: grab; transition: border-radius var(--normal) var(--ease), border-color var(--normal); }
   body.rounded #wrap { border-radius: 26%; }
   body.rect #wrap, body.wide #wrap { border-radius: 16px; }
   video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); pointer-events: none; display: block; }
   #msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
          color: #aab; font: 13px system-ui, sans-serif; padding: 20px; pointer-events: none; }
   .ctl { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 4px;
-         opacity: 0; transition: opacity .15s; }
-  body:hover .ctl { opacity: 1; }
-  .ctl button { width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(15,17,21,.8); color: #fff;
-                font: 15px system-ui; cursor: pointer; }
-  .ctl button:hover { background: #6c5ce7; }
+         opacity: .65; transition: opacity var(--normal); }
+  body:hover .ctl, body:focus-within .ctl { opacity: 1; }
+  #wrap:active { cursor: grabbing; border-color: var(--rec); }
+  .ctl button { width: 25px; height: 25px; border-radius: 50%; border: 0; background: rgba(15,17,21,.8); color: #fff;
+                font: 14px var(--font); padding:0; display:grid; place-items:center; cursor: pointer; }
+  .ctl button:hover { background: var(--accent-solid); }
 </style>
 </head>
 <body>
@@ -26,10 +27,10 @@
   <div id="msg">Kamera startet …</div>
 </div>
 <div class="ctl">
-  <button id="shape" title="Form wechseln (Kreis / abgerundet / Rechteck / Breitbild)">◐</button>
-  <button id="minus" title="Kleiner">−</button>
-  <button id="plus" title="Größer">+</button>
-  <button id="close" title="Kamera ausblenden">✕</button>
+  <button id="shape" aria-label="Kameraform wechseln" title="Form wechseln (Kreis / abgerundet / Rechteck / Breitbild)">◐</button>
+  <button id="minus" aria-label="Kamera verkleinern" title="Kleiner">−</button>
+  <button id="plus" aria-label="Kamera vergrößern" title="Größer">+</button>
+  <button id="close" aria-label="Kamera ausblenden" title="Kamera ausblenden">✕</button>
 </div>
 <script>
 const { invoke } = window.__TAURI__.core;
@@ -49,13 +50,14 @@ async function setCam(on, deviceId) {
   try {
     msg.textContent = 'Kamera startet …'; msg.style.display = '';
     stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: deviceId ? { exact: deviceId } : undefined, width: { ideal: 640 }, height: { ideal: 640 } }, audio: false });
-    curId = deviceId; v.srcObject = stream; await v.play(); msg.style.display = 'none';
+    curId = deviceId; v.srcObject = stream; await v.play(); msg.style.display = 'none'; emitTo('main','bubble:status',{error:''});
   } catch (e) {
-    msg.textContent = e.name === 'NotReadableError' ? 'Kamera wird von einer anderen App benutzt' : 'Keine Kamera gefunden';
+    msg.textContent = e.name === 'NotReadableError' ? 'Kamera wird von einer anderen App benutzt' : 'Keine Kamera gefunden'; emitTo('main','bubble:status',{error:msg.textContent});
   }
 }
 listen('bubble:cfg', (e) => {
   document.body.className = e.payload.shape || 'circle';
+  document.getElementById('shape').title = 'Form: ' + ({circle:'Kreis',rounded:'Abgerundet',rect:'4:3',wide:'16:9'}[e.payload.shape]||'Kreis') + ' · Form wechseln';
   setCam(e.payload.on, e.payload.deviceId || '');
 });
 document.getElementById('shape').onclick = () => emitTo('main', 'shapeCycle');
@@ -63,6 +65,7 @@ document.getElementById('minus').onclick = () => invoke('bubble_resize', { delta
 document.getElementById('plus').onclick = () => invoke('bubble_resize', { delta: 40 });
 document.getElementById('close').onclick = async () => { await invoke('bubble_set', { show: false }); setCam(false); emitTo('main', 'bubbleHidden'); };
 for (const id of ['shape', 'minus', 'plus', 'close']) document.getElementById(id).addEventListener('mousedown', e => e.stopPropagation());
+function appearance(){let p={};try{p=JSON.parse(localStorage.getItem('quickrecAppearance')||'{}');}catch{}document.documentElement.dataset.motion=p.reduceMotion?'reduced':'system';document.documentElement.dataset.contrast=p.highContrast?'high':'normal';}window.addEventListener('storage',appearance);appearance();
 </script>
 </body>
 </html>

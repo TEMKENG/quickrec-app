@@ -1,0 +1,10 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+for(const file of ['app.js','studio.js','icons.js'])new vm.Script(fs.readFileSync(`ui/${file}`,'utf8'),{filename:file});
+for(const file of ['bubble.html','toolbar.html'])for(const [,script]of fs.readFileSync(`ui/${file}`,'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(script,{filename:file});
+const html=fs.readFileSync('ui/index.html','utf8');const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+if(ids.length!==new Set(ids).size)throw new Error('Duplicate DOM IDs');
+for(const [,file]of html.matchAll(/(?:src|href)="((?:app|studio|icons|design-system)[^"#]+)"/g))if(!fs.existsSync(`ui/${file}`))throw new Error(`Missing ${file}`);
+const config=JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json','utf8'));
+if(config.app.windows.find(w=>w.label==='main').minWidth!==640)throw new Error('Unexpected responsive minimum');
+console.log('PASS: all frontend scripts parse; IDs are unique; local assets and native layout configuration are valid.');

@@ -78,14 +78,17 @@ function Shot([IntPtr]$h, [string]$file, [int]$pad = 0) {
 
 $stepFile = "$out\result.json.step"; $ackFile = "$out\result.json.ack"
 $seen = @{}
+$deadlineAll = (Get-Date).AddMinutes(10)
 while (-not $p.HasExited -and -not (Test-Path "$out\result.json")) {
+  if ((Get-Date) -gt $deadlineAll) { Stop-Process -Id $p.Id -Force; throw 'Screenshot-Lauf hat das Zeitlimit überschritten.' }
   Start-Sleep -Milliseconds 200
   if (-not (Test-Path $stepFile)) { continue }
   $step = (Get-Content $stepFile -Raw).Trim()
   if ($seen[$step]) { continue }
   $seen[$step] = $true
   $main = [Win]::Find([uint32]$p.Id, 'QuickRec')
-  [Win]::SetForegroundWindow($main) | Out-Null
+  $foreground = if ($step -like 'settings-*') { [Win]::Find([uint32]$p.Id, 'QuickRec – Einstellungen') } else { $main }
+  [Win]::SetForegroundWindow($foreground) | Out-Null
   Start-Sleep -Milliseconds 700
   switch -Wildcard ($step) {
     'main'     { Shot $main "$dest\hauptfenster.png" }
@@ -93,6 +96,8 @@ while (-not $p.HasExited -and -not (Test-Path "$out\result.json")) {
     'bar'      { Shot ([Win]::Find([uint32]$p.Id, 'QuickRec Steuerung')) "$dest\steuerleiste.png" 10 }
     'overview' { Shot $main "$dest\waehrend-der-aufnahme.png" }
     'meeting'  { Shot $main "$dest\meeting-modus.png" }
+    'settings-*' { Shot ([Win]::Find([uint32]$p.Id, 'QuickRec – Einstellungen')) "$dest\$step.png" }
+    'review-*' { Shot $main "$dest\$step.png" }
   }
   Set-Content $ackFile $step -NoNewline
 }

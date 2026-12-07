@@ -1,0 +1,14 @@
+Windows MSVC / cargo test --offline
+Console output (PowerShell stderr wrapper omitted):
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 14.30s
+     Running unittests src\main.rs 
+(%TEMP%\qrtarget\debug\deps\quickrec-430b656617946785.exe)
+
+running 4 tests
+test tests::meeting_stem_requires_the_requested_timestamp_format ... ok
+test transcribe::tests::live_language_is_read_from_the_raw_request_header ... ok
+test transcript_ai::tests::cleanup_chunks_preserve_all_text_and_respect_limit ... ok
+test tests::recordings_and_meeting_transcripts_do_not_claim_the_same_stem ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
