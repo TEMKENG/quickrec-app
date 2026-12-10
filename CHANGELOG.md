@@ -16,6 +16,8 @@ The repository was initialized without the app's historical Git tags. Version `1
 
 ## [Unreleased]
 
+- NeMo-Transkription aufteilen und betroffene Rust-Tests gezielt auswählen.
+
 - Frontend-Quellteile, reproduzierbarer Build und gezielte Agentenprüfungen ergänzen.
 
 ### Added
