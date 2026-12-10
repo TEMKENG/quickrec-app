@@ -21,6 +21,10 @@ Lokales Windows-Desktop-Aufnahmestudio (Tauri v2, Rust 2021 MSVC, WebView2, bund
 - **Dateinamen & Persistenz:** Aufnahmen/Meetings starten mit `YYYYMMDD_HHMM_Aufnahme` (Kollisionsschutz über Rust `free_name`, TXT/SRT-Sidecars synchron umbenennen/löschen). Einstellungen: `%APPDATA%\app.quickrec.desktop\settings.json` + Browser-`localStorage` (`quickrec`, `quickrecAppearance`).
 - **Bewusst NICHT implementiert (`ghost` – niemals als vorhanden ausgeben):** Native WASAPI-Loopback-Aufnahme (Systemton nutzt `getDisplayMedia`), Meeting-Audiopersistenz, Crash-Recovery, Parakeet-Live-Streaming, AMD-Vulkan-/Apple-Metal-GPU-Beschleunigung.
 
+## Dokumentation veröffentlichen
+
+`mkdocs.yml` und `docs/index.md` steuern die GitHub Pages; Pushes auf main und develop veröffentlichen die zuletzt gebaute Dokumentation. Lokal: `python -m pip install -r requirements-docs.txt` und `python -m mkdocs build --strict`.
+
 ## Build und gezielte Prüfung
 
 `npm run build` erzeugt das Bündel und den Index; `npm run build:check` prüft beide. `npm run test:affected` gibt einen ausführbaren Prüfbefehl aus und wählt Rust-Tests nach Modul; gemeinsame Konfiguration löst die gesamte Rust-Suite aus. Hook aktivieren: `git config core.hooksPath .githooks`. Große Rust-Dateien nur gezielt durchsuchen und ausschnittweise lesen.

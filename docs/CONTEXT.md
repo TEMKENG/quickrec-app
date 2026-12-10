@@ -16,5 +16,8 @@ Do NOT load: [USER_GUIDE.md](USER_GUIDE.md), [ANWENDERHANDBUCH.md](ANWENDERHANDB
 ## Outputs
 - Gezielte Pflege von `DEVELOPER_GUIDE.md` und `../agent.md` (sowie bei Funktionsänderungen Handbücher & `../CHANGELOG.md`).
 
+GitHub Pages wird aus `mkdocs.yml` gebaut und nach Pushes auf main und develop veröffentlicht.
+
 ## Check
+`python -m mkdocs build --strict` prüft den Website-Build.
 `python scripts/check_docs.py` prüft alle relativen Markdown-Links, `#Anker`, `@Pointer`, `## Inputs`-Pfade und das Verbot vergänglicher Arbeitsbranch-Referenzen.

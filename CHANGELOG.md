@@ -16,6 +16,8 @@ The repository was initialized without the app's historical Git tags. Version `1
 
 ## [Unreleased]
 
+- Node 26 und automatisierte GitHub-Pages-Dokumentation einrichten.
+
 - NeMo-Transkription aufteilen und betroffene Rust-Tests gezielt auswählen.
 
 - Frontend-Quellteile, reproduzierbarer Build und gezielte Agentenprüfungen ergänzen.

@@ -16,6 +16,8 @@ See the [UI/UX redesign report](docs/UI_UX_REDESIGN_REPORT.md) for before/after 
 
 ## Documentation
 
+- [Published documentation](https://temkeng.github.io/quickrec-app/) (updated after pushes to main or develop)
+
 - [Documentation index](docs/README.md)
 - [User documentation (English)](docs/USER_GUIDE.md)
 - [Anwenderhandbuch (Deutsch)](docs/ANWENDERHANDBUCH.md)
