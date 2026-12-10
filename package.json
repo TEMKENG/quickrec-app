@@ -4,7 +4,11 @@
   "version": "1.2.0",
   "scripts": {
     "tauri": "tauri",
-    "build:installer": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-installer.ps1"
+    "build:installer": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-installer.ps1",
+    "build": "node scripts/build-bundles.mjs",
+    "build:check": "node scripts/build-bundles.mjs --check",
+    "test:smoke": "node tools/check-ui.mjs",
+    "test:affected": "node scripts/affected-tests.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0"

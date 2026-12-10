@@ -1,0 +1,7 @@
+# Bei Konflikten Quellteile lösen und Bündel neu bauen.
+ui/app.js -diff linguist-generated=true
+src/INDEX.md -diff linguist-generated=true
+.githooks/* text eol=lf
+src/app/*.js text eol=lf
+ui/app.js text eol=lf
+src/INDEX.md text eol=lf

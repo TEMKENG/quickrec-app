@@ -1,0 +1,160 @@
+/* ---------- Beenden: laufende Aufnahme erst speichern, dann App inkl. Kamera-Blase schließen ---------- */
+let quitting = false;
+let finishing = false;
+async function quitApp() {
+  if (quitting) return;
+  quitting = true;
+  try { await invoke('transcribe_cancel'); } catch {}
+  // An inactive recorder can still have a queued stop event; never exit before its save handler.
+  if (recorder) { if (recorder.state !== 'inactive') recorder.stop(); return; }
+  if (finishing) return; // finish() owns shutdown while queued chunks are being saved
+  try { await invoke('bubble_set', { show: false }); } catch {}
+  invoke('quit');
+}
+
+async function showResult(f) {
+  document.body.classList.add('has-result');
+  const isTranscriptOnly = f.ext?.toLowerCase() === 'txt';
+  const p = $('player');
+  if (isTranscriptOnly) {
+    p.pause(); p.removeAttribute('src'); p.load(); p.style.display = 'none';
+    $('emptyMsg').textContent = 'Gespeichertes Meeting-Transkript · lokale KI-Auswertung verfügbar';
+    $('emptyMsg').style.display = '';
+  } else {
+    p.src = convertFileSrc(f.path); p.style.display = ''; $('emptyMsg').style.display = 'none';
+  }
+  $('nameInput').value = f.name; $('result').classList.add('show');
+  if (trBusy) {
+    trUi(trBusy === f.path ? 'busy' : 'other');
+    $('trBtn').hidden = isTranscriptOnly;
+    setAiTranscript(transcriptAiMain, '', 'recording', f.path, false);
+    return;
+  }
+  const text = await invoke('read_transcript', { path: f.path });
+  trUi(text != null ? 'done' : 'none', text);
+  $('trBtn').hidden = isTranscriptOnly;
+  setAiTranscript(transcriptAiMain, text || '', 'recording', f.path);
+}
+
+/* ---------- Bibliothek ---------- */
+let libraryFiles = [], libraryLimit = 24, libraryRequest = 0;
+const libraryObserver = new IntersectionObserver(entries => {
+  for (const entry of entries) if (entry.isIntersecting) {
+    const video = entry.target;
+    if (video.dataset.src) { video.src = video.dataset.src; delete video.dataset.src; }
+    libraryObserver.unobserve(video);
+  }
+}, {rootMargin:'150px'});
+async function renderLib() {
+  const request = ++libraryRequest;
+  try {
+    const files = await invoke('list');
+    if (request !== libraryRequest) return;
+    libraryFiles = files;
+    paintLibrary();
+  } catch (error) {
+    $('libEmpty').style.display = '';
+    $('libEmpty').textContent = `Aufnahmen konnten nicht geladen werden: ${error?.message || error}`;
+  }
+}
+function paintLibrary() {
+  libraryObserver.disconnect();
+  const lib = $('lib'); lib.replaceChildren();
+  const query = $('librarySearch').value.trim().toLocaleLowerCase('de');
+  const filter = $('libraryFilter').value;
+  const files = libraryFiles.filter(file => file.name.toLocaleLowerCase('de').includes(query)
+    && (filter === 'all' || filter === 'meeting' && file.ext === 'txt' || filter === 'video' && file.ext !== 'txt' || filter === 'transcript' && file.transcript));
+  files.sort((a,b) => $('librarySort').value === 'name' ? a.name.localeCompare(b.name, 'de')
+    : $('librarySort').value === 'oldest' ? a.mtime-b.mtime : b.mtime-a.mtime);
+  $('libraryCount').textContent = libraryFiles.length;
+  $('libraryTotal').textContent = files.length;
+  $('libEmpty').style.display = files.length ? 'none' : '';
+  $('libEmpty').innerHTML = icon('library') + (libraryFiles.length
+    ? '<h3>Keine passenden Aufnahmen.</h3><p>Versuche einen anderen Titel oder Filter.</p>'
+    : '<h3>Deine Sammlung beginnt hier.</h3><p>Deine Aufnahmen und gespeicherten Meetings erscheinen hier.</p>');
+  $('libraryMore').hidden = files.length <= libraryLimit;
+  for (const f of files.slice(0,libraryLimit)) {
+    const transcriptOnly = f.ext?.toLowerCase() === 'txt';
+    const el = document.createElement('article'); el.className = 'item';
+    el.classList.toggle('selected', current?.path === f.path);
+    const preview = document.createElement('button'); preview.className = 'item-preview';
+    preview.setAttribute('aria-label', `${f.name} öffnen`);
+    if (!transcriptOnly) {
+      const video = document.createElement('video');
+      video.preload = 'metadata'; video.muted = true; video.tabIndex = -1;
+      video.setAttribute('aria-hidden','true'); video.dataset.src = convertFileSrc(f.path) + '#t=0.5';
+      preview.appendChild(video); libraryObserver.observe(video);
+    } else preview.innerHTML = icon('text');
+    const type = document.createElement('span'); type.className = 'item-type';
+    type.textContent = transcriptOnly ? 'MEETING / TXT' : f.ext.toUpperCase(); preview.appendChild(type);
+    el.appendChild(preview);
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const title = document.createElement('b'); title.textContent = f.name; title.title = f.name;
+    const small = document.createElement('small');
+    small.textContent = `${new Date(f.mtime).toLocaleString('de-DE', {dateStyle:'short',timeStyle:'short'})} · ${fmtSize(f.size)}`;
+    if (f.transcript) {
+      const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = 'Transkript'; small.appendChild(badge);
+    }
+    meta.append(title,small); el.appendChild(meta);
+    const acts = document.createElement('div'); acts.className = 'acts';
+    acts.innerHTML = `<button class="btn small" data-a="open">${icon('play')} Öffnen</button><button class="btn small" data-a="show" title="Im Ordner zeigen" aria-label="Im Ordner zeigen">${icon('folder')}</button><button class="btn small" data-a="del" title="In den Papierkorb" aria-label="Aufnahme in den Papierkorb verschieben">${icon('trash')}</button>`;
+    el.appendChild(acts);
+    const open = async () => {
+      current = f; await showResult(f); paintLibrary();
+      document.querySelector('.review-area').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',block:'start'});
+      $('nameInput').focus({preventScroll:true});
+    };
+    preview.onclick = el.querySelector('[data-a=open]').onclick = open;
+    el.querySelector('[data-a=show]').onclick = () => invoke('show_item',{path:f.path}).catch(error => toast(String(error)));
+    el.querySelector('[data-a=del]').onclick = async () => {
+      if (!await confirmTrash(f.name)) return;
+      try {
+        if (current?.path === f.path) $('newBtn').click();
+        await invoke('trash_file',{path:f.path}); await renderLib(); toast('In den Papierkorb verschoben.');
+      } catch(error) { toast(`Löschen fehlgeschlagen: ${error}`); }
+    };
+    lib.appendChild(el);
+  }
+}
+function confirmTrash(name) {
+  const dialog = $('confirmDialog');
+  $('confirmMessage').textContent = `„${name}“ entfernen?`;
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'delete'), {once:true});
+    dialog.returnValue = 'cancel'; dialog.showModal();
+  });
+}
+for (const id of ['librarySearch','libraryFilter','librarySort']) $(id).addEventListener(id === 'librarySearch' ? 'input' : 'change', () => {libraryLimit=24;paintLibrary();});
+$('libraryMore').onclick = () => {libraryLimit+=24;paintLibrary();};
+
+/* ---------- Events ---------- */
+$('startBtn').onclick = start;
+$('showBtn').onclick = () => current && invoke('show_item', { path: current.path });
+$('folderBtn').onclick = () => invoke('open_folder');
+$('newBtn').onclick = () => {
+  const p = $('player'); p.pause(); p.removeAttribute('src'); p.load(); p.style.display = 'none';
+  document.body.classList.remove('has-result');
+  $('result').classList.remove('show'); $('trPanel').hidden = true;
+  $('emptyMsg').textContent = 'Hier erscheint deine letzte Aufnahme.';
+  $('emptyMsg').style.display = ''; current = null;
+  setAiTranscript(transcriptAiMain, '', '', '');
+};
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+$('nameInput').onchange = async () => {
+  if (!current || !$('nameInput').value.trim()) return;
+  const p = $('player'), t = p.currentTime; p.pause(); p.removeAttribute('src'); p.load(); // Datei freigeben
+  try { current = await invoke('rename', { path: current.path, name: $('nameInput').value }); toast('Umbenannt ✓'); }
+  catch (e) { toast('Umbenennen fehlgeschlagen: ' + e); }
+  await showResult(current); $('player').currentTime = t; await renderLib();
+};
+listen('cmd', ({ payload: c }) => {
+  // Settings reuses this document but must never own recording or app shutdown.
+  if (isSettingsWindow) return;
+  if (c === 'toggle') recorder ? stop() : start();
+  else if (c === 'stop') stop();
+  else if (c === 'pause') togglePause();
+  else if (c === 'cancel') cancel();
+  else if (c === 'quit') quitApp();
+});
+window.addEventListener('keydown', e => { if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) e.preventDefault(); });
+

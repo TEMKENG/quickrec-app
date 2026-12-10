@@ -16,6 +16,8 @@ The repository was initialized without the app's historical Git tags. Version `1
 
 ## [Unreleased]
 
+- Frontend-Quellteile, reproduzierbarer Build und gezielte Agentenprüfungen ergänzen.
+
 ### Added
 
 - Graphite Studio design system shared by the main window, categorized settings, Meeting Studio, camera bubble, recording toolbar, dialogs, and transcript analysis.

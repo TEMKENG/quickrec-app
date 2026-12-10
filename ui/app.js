@@ -1,3 +1,4 @@
+// GENERIERT aus src/app/*.js – nicht bearbeiten; npm run build ausführen.
 
 const { invoke, convertFileSrc } = window.__TAURI__.core;
 const { listen, emitTo } = window.__TAURI__.event;
