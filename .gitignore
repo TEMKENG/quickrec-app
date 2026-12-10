@@ -9,3 +9,10 @@ installer/
 
 # Test-/Doku-Reste
 *.part
+
+# Generierte Dokumentation
+site/
+
+# Python-Cache
+__pycache__/
+*.pyc

@@ -1,0 +1,16 @@
+site_name: QuickRec Dokumentation
+site_url: https://temkeng.github.io/quickrec-app/
+repo_url: https://github.com/TEMKENG/quickrec-app
+repo_name: TEMKENG/quickrec-app
+docs_dir: docs
+site_dir: site
+nav:
+  - Start: index.md
+  - Deutsch: ANWENDERHANDBUCH.md
+  - English: USER_GUIDE.md
+  - Entwicklung: DEVELOPER_GUIDE.md
+  - Implementierung: IMPLEMENTATION_REPORT.md
+exclude_docs: |
+  README.md
+hooks:
+  - scripts/mkdocs_hooks.py
