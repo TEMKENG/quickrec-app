@@ -3,8 +3,8 @@
 One job: Agenten direkt in die aktive Entwicklerreferenz (`DEVELOPER_GUIDE.md`) leiten und umfangreiche historische Berichte, Screenshots sowie Endanwender-Handbücher aus dem Standard-Kontext fernhalten.
 
 ## Inputs
-- Reference (every run): `../AGENTS.md`
-- Reference (every run): `../agent.md`
+- Reference (bei Bedarf): `../AGENTS.md`
+- Reference (bei Bedarf): `../agent.md`
 
 Do NOT load: [USER_GUIDE.md](USER_GUIDE.md), [ANWENDERHANDBUCH.md](ANWENDERHANDBUCH.md), [UI_UX_REDESIGN_REPORT.md](UI_UX_REDESIGN_REPORT.md), [UI_UX_AUDIT.md](UI_UX_AUDIT.md), [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md), [FEATURE_DISCOVERY.md](FEATURE_DISCOVERY.md), [performance/ASR_MODEL_BENCHMARK.md](performance/ASR_MODEL_BENCHMARK.md), `screenshots/` oder `testing/`, sofern die Aufgabe nicht ausdrücklich Anwendertexte oder historische Prüfbelege betrifft.
 
