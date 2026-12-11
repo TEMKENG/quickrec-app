@@ -104,10 +104,10 @@ async function runTranscriptAi(panel, question, cleanup = false) {
   answer.appendChild(output);
   const copy = document.createElement('button');
   copy.className = 'btn small ai-copy';
-  copy.textContent = '📋 Antwort kopieren';
+  copy.textContent = 'Antwort kopieren';
   copy.hidden = true;
   copy.onclick = async () => {
-    try { await navigator.clipboard.writeText(output.textContent); toast('KI-Antwort kopiert ✓'); }
+    try { await navigator.clipboard.writeText(output.textContent); toast('KI-Antwort kopiert'); }
     catch (error) { toast(`Kopieren fehlgeschlagen: ${error?.message || String(error)}`); }
   };
   transcriptAiRequests.set(requestId, { answer:output, content:'' });
@@ -152,7 +152,7 @@ document.addEventListener('click', async event => {
     try {
       await transcriptAiInstallPromise;
       await Promise.all([refreshAiStatus(transcriptAiMain), refreshAiStatus(transcriptAiMeeting)]);
-      toast('Lokale Transkript-KI ist bereit ✓');
+      toast('Lokale Transkript-KI ist bereit');
     } catch (error) {
       for (const aiPanel of [transcriptAiMain, transcriptAiMeeting]) {
         aiPanel.querySelector('[data-ai-status]').textContent = `Installation fehlgeschlagen: ${error?.message || String(error)}`;
@@ -343,11 +343,11 @@ function renderModelDetails() {
   } else if (model.id === 'nemotron-3.5') {
     if (!nemoRuntimeInstalled) addButton('NeMo-Speech.cpp installieren', {'nemo-install':''});
     else if (!nemoModelInstalled) addButton('Nemotron-ASR installieren', {'nemo-model':model.id});
-    else addButton(selected ? 'Ausgewählt ✓' : 'Als Meeting-Modell wählen', {model:model.id, use:'meeting'}, selected);
+    else addButton(selected ? 'Ausgewählt' : 'Als Meeting-Modell wählen', {model:model.id, use:'meeting'}, selected);
   } else if (!installedWhisper) {
     addButton('Modell installieren', {'whisper-install':model.id});
   } else {
-    addButton(selected ? 'Ausgewählt ✓' : 'Als Standard wählen', {model:model.id, use:modelScope}, selected);
+    addButton(selected ? 'Ausgewählt' : 'Als Standard wählen', {model:model.id, use:modelScope}, selected);
   }
   details.append(title, status, description, facts, metadata, actions);
   root.appendChild(details);
@@ -484,7 +484,7 @@ async function saveAsrSettings() {
     throw error;
   }
 }
-$('normalModel').onchange = async () => { await saveAsrSettings(); await refreshModels(); toast('Modell für normale Aufnahmen gewählt ✓'); };
+$('normalModel').onchange = async () => { await saveAsrSettings(); await refreshModels(); toast('Modell für normale Aufnahmen gewählt'); };
 $('meetingModel').onchange = async () => { await saveAsrSettings(); updateMeetingEngine(); await refreshModels(); toast('Meeting-Modell-Auswahl gespeichert'); };
 $('meetingEngine').onchange = async () => {
   $('meetingModel').value = $('meetingEngine').value;
@@ -517,7 +517,7 @@ $('modelList').onclick = async (e) => {
     await saveAsrSettings();
     updateMeetingModelControls();
     await refreshModels();
-    toast('Nemotron-Sprechertrennung für Meetings ausgewählt ✓');
+    toast('Nemotron-Sprechertrennung für Meetings ausgewählt');
     return;
   }
   const modelButton = e.target.closest('[data-nemo-model]');
@@ -536,7 +536,7 @@ $('modelList').onclick = async (e) => {
   if (btn.dataset.use === 'meeting') $('meetingModel').value = btn.dataset.model;
   await saveAsrSettings();
   await refreshModels();
-  toast('Modell-Auswahl gespeichert ✓');
+  toast('Modell-Auswahl gespeichert');
 };
 async function installNemo(button) {
   button.disabled = true;
@@ -549,7 +549,7 @@ async function installNemo(button) {
       button.hidden = false;
     }
     setMeetingStatus('NeMo-Speech.cpp ist installiert. Lade jetzt das Nemotron-Modell herunter.');
-    toast('NeMo-Speech.cpp installiert ✓');
+    toast('NeMo-Speech.cpp installiert');
   } catch (error) {
     setMeetingStatus(`NeMo-Speech.cpp Installation fehlgeschlagen: ${error?.message || String(error)}`, true);
     toast('NeMo-Speech.cpp Installation fehlgeschlagen: ' + error);
@@ -565,7 +565,7 @@ async function installNemoModel(button, model) {
     setMeetingStatus(model === 'nemotron-3-diarization'
       ? 'Nemotron-Sprechererkennung ist installiert. Systemaudio-Meetings können jetzt Sprecher trennen.'
       : 'NVIDIA Nemotron ist lokal installiert und bereit für Live-Meetings.');
-    toast(model === 'nemotron-3-diarization' ? 'Sprechererkennung installiert ✓' : 'NVIDIA Nemotron installiert ✓');
+    toast(model === 'nemotron-3-diarization' ? 'Sprechererkennung installiert' : 'NVIDIA Nemotron installiert');
   } catch (error) {
     setMeetingStatus(`NVIDIA-Modell konnte nicht installiert werden: ${error?.message || String(error)}`, true);
     toast('NVIDIA-Modellinstallation fehlgeschlagen: ' + error);
@@ -577,7 +577,7 @@ async function installWhisperModel(button, model) {
   $('whisperText').textContent = `${model} wird heruntergeladen und die Prüfsumme geprüft …`;
   try {
     await invoke('whisper_model_install', {model});
-    toast('Whisper-Modell installiert ✓');
+    toast('Whisper-Modell installiert');
     await refreshModels();
   } catch (error) {
     setStatus(`Whisper-Modell konnte nicht installiert werden: ${error?.message || String(error)}`, 'err');
@@ -733,7 +733,7 @@ async function finish() {
     current = await invoke('rec_end', { name, ext: extOf(fmt[0]) });
     showResult(current);
     renderLib();
-    toast('Gespeichert ✓');
+    toast('Gespeichert');
     if (!quitting && $('autoTr').checked && whisperReady) transcribeFile(current);
   } catch (e) { setStatus('Speichern fehlgeschlagen: ' + e, 'err'); }
   finishing = false;
@@ -752,7 +752,7 @@ $('dirBtn').onclick = async () => {
   const cur = await invoke('get_dir');
   const sel = await invoke('plugin:dialog|open', { options: { directory: true, title: 'Speicherort für Aufnahmen wählen', defaultPath: cur.path } });
   if (!sel) return;
-  try { await invoke('set_dir', { path: sel }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Neuer Speicherort ✓ – neue Aufnahmen landen dort.'); }
+  try { await invoke('set_dir', { path: sel }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Neuer Speicherort – neue Aufnahmen landen dort.'); }
   catch (e) { setStatus(String(e), 'err'); }
 };
 $('dirReset').onclick = async () => { await invoke('set_dir', { path: null }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Speicherort: Videos\\QuickRec'); };
@@ -769,13 +769,13 @@ async function refreshWhisper() {
   whisperSmallReady = selectedModel === 'whisper-small' ? whisperReady : small.cli_installed && small.installed;
   $('whisperBox').classList.toggle('ok', whisperReady);
   $('whisperText').textContent = whisperReady
-    ? `✓ ${selectedModel} bereit – Transkription läuft offline auf deinem PC.`
+    ? `${selectedModel} bereit – Transkription läuft offline auf deinem PC.`
     : !selected.cli_installed
       ? 'whisper.cpp und das gewählte Sprachmodell werden einmalig heruntergeladen.'
       : `Das gewählte Modell ${selectedModel} ist noch nicht installiert. Lade es einmalig über „Whisper-Modell installieren“ herunter.`;
   $('setupBtn').textContent = selectedModel === 'whisper-small'
-    ? '⬇ Transkription einrichten (whisper.cpp + Whisper Small)'
-    : `⬇ ${selectedModel} installieren`;
+    ? 'Transkription einrichten (whisper.cpp + Whisper Small)'
+    : `${selectedModel} installieren`;
   $('setupBtn').hidden = whisperReady;
 }
 $('setupBtn').onclick = async () => {
@@ -784,7 +784,7 @@ $('setupBtn').onclick = async () => {
     const model = $('normalModel').value || 'whisper-small';
     if (model === 'whisper-small') await invoke('whisper_setup');
     else await invoke('whisper_model_install', {model});
-    toast('Transkription eingerichtet ✓');
+    toast('Transkription eingerichtet');
   }
   catch (e) { setStatus('Einrichtung fehlgeschlagen: ' + e, 'err'); }
   $('setupBtn').disabled = false; $('setupProg').hidden = true;
@@ -806,7 +806,7 @@ function trUi(state, text) {
   // state: none | busy | done | error | other
   $('trPanel').hidden = false;
   $('trBtn').hidden = state === 'busy' || state === 'other';
-  $('trBtn').textContent = state === 'done' ? '↻ Neu erstellen' : 'Transkript erstellen';
+  $('trBtn').textContent = state === 'done' ? 'Neu erstellen' : 'Transkript erstellen';
   $('trCopy').hidden = $('trOpen').hidden = state !== 'done';
   $('trCancel').hidden = state !== 'busy';
   $('trProg').hidden = state !== 'busy';
@@ -852,7 +852,7 @@ async function transcribeFile(f) {
       trUi('done', text || '(Keine Sprache erkannt)');
       setAiTranscript(transcriptAiMain, text || '', 'recording', f.path);
     }
-    toast('Transkript fertig ✓');
+    toast('Transkript fertig');
   } catch (e) {
     if (current?.path === f.path) trUi(String(e) === 'abgebrochen' ? 'none' : 'error', 'Fehler: ' + e);
   }
@@ -861,7 +861,7 @@ async function transcribeFile(f) {
 }
 $('trBtn').onclick = () => current && transcribeFile(current);
 $('trCancel').onclick = () => invoke('transcribe_cancel');
-$('trCopy').onclick = async () => { await navigator.clipboard.writeText($('trText').textContent); toast('Transkript kopiert ✓'); };
+$('trCopy').onclick = async () => { await navigator.clipboard.writeText($('trText').textContent); toast('Transkript kopiert'); };
 $('trOpen').onclick = () => current && invoke('open_transcript', { path: current.path });
 
 /* ---------- Beenden: laufende Aufnahme erst speichern, dann App inkl. Kamera-Blase schließen ---------- */
@@ -1009,7 +1009,7 @@ $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') e.targe
 $('nameInput').onchange = async () => {
   if (!current || !$('nameInput').value.trim()) return;
   const p = $('player'), t = p.currentTime; p.pause(); p.removeAttribute('src'); p.load(); // Datei freigeben
-  try { current = await invoke('rename', { path: current.path, name: $('nameInput').value }); toast('Umbenannt ✓'); }
+  try { current = await invoke('rename', { path: current.path, name: $('nameInput').value }); toast('Umbenannt'); }
   catch (e) { toast('Umbenennen fehlgeschlagen: ' + e); }
   await showResult(current); $('player').currentTime = t; await renderLib();
 };
@@ -1112,7 +1112,7 @@ function meetingFilenameStem(epochMs) {
   return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}_Aufnahme`;
 }
 function meetingSpeakerColor(speakerId) {
-  const colors = ['#b2a7ff','#63d7e8','#ffbd69','#7bed9f','#ff7b86','#ffd080','#80aaff','#cf88ff'];
+  const colors = ['#f0c070','#8fd0ff','#a8e07a','#ff9f85','#d2b4ff','#7fdcc4','#ffd36b','#a9b8ff'];
   let index = meetingSpeakerOrder.indexOf(speakerId);
   if (index < 0) { meetingSpeakerOrder.push(speakerId); index = meetingSpeakerOrder.length - 1; }
   return colors[index % colors.length];
@@ -1655,7 +1655,7 @@ $('meetingSetupWhisper').onclick = async () => {
     setMeetingStatus(`Whisper-Installation fehlgeschlagen: ${error?.message || String(error)}`, true);
   } finally { $('meetingSetupWhisper').disabled = false; }
 };
-$('meetingCopy').onclick = async () => { await navigator.clipboard.writeText(meetingText); toast('Meeting-Transkript kopiert ✓'); };
+$('meetingCopy').onclick = async () => { await navigator.clipboard.writeText(meetingText); toast('Meeting-Transkript kopiert'); };
 $('meetingText').addEventListener('click', event => {
   const badge = event.target.closest('button[data-speaker-id]');
   if (!badge) return;
@@ -1688,7 +1688,7 @@ $('meetingSave').onclick = async () => {
     const startedAt = meetingFilenameStem(meetingStartedAt);
     await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt });
     await renderLib();
-    toast('Meeting als TXT und SRT gespeichert ✓');
+    toast('Meeting als TXT und SRT gespeichert');
   } catch (e) { toast('Speichern fehlgeschlagen: ' + e); }
 };
 

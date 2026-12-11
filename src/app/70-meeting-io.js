@@ -361,7 +361,7 @@ $('meetingSetupWhisper').onclick = async () => {
     setMeetingStatus(`Whisper-Installation fehlgeschlagen: ${error?.message || String(error)}`, true);
   } finally { $('meetingSetupWhisper').disabled = false; }
 };
-$('meetingCopy').onclick = async () => { await navigator.clipboard.writeText(meetingText); toast('Meeting-Transkript kopiert ✓'); };
+$('meetingCopy').onclick = async () => { await navigator.clipboard.writeText(meetingText); toast('Meeting-Transkript kopiert'); };
 $('meetingText').addEventListener('click', event => {
   const badge = event.target.closest('button[data-speaker-id]');
   if (!badge) return;
@@ -394,7 +394,7 @@ $('meetingSave').onclick = async () => {
     const startedAt = meetingFilenameStem(meetingStartedAt);
     await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt });
     await renderLib();
-    toast('Meeting als TXT und SRT gespeichert ✓');
+    toast('Meeting als TXT und SRT gespeichert');
   } catch (e) { toast('Speichern fehlgeschlagen: ' + e); }
 };
 

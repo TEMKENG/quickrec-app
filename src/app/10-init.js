@@ -103,10 +103,10 @@ async function runTranscriptAi(panel, question, cleanup = false) {
   answer.appendChild(output);
   const copy = document.createElement('button');
   copy.className = 'btn small ai-copy';
-  copy.textContent = '📋 Antwort kopieren';
+  copy.textContent = 'Antwort kopieren';
   copy.hidden = true;
   copy.onclick = async () => {
-    try { await navigator.clipboard.writeText(output.textContent); toast('KI-Antwort kopiert ✓'); }
+    try { await navigator.clipboard.writeText(output.textContent); toast('KI-Antwort kopiert'); }
     catch (error) { toast(`Kopieren fehlgeschlagen: ${error?.message || String(error)}`); }
   };
   transcriptAiRequests.set(requestId, { answer:output, content:'' });
@@ -151,7 +151,7 @@ document.addEventListener('click', async event => {
     try {
       await transcriptAiInstallPromise;
       await Promise.all([refreshAiStatus(transcriptAiMain), refreshAiStatus(transcriptAiMeeting)]);
-      toast('Lokale Transkript-KI ist bereit ✓');
+      toast('Lokale Transkript-KI ist bereit');
     } catch (error) {
       for (const aiPanel of [transcriptAiMain, transcriptAiMeeting]) {
         aiPanel.querySelector('[data-ai-status]').textContent = `Installation fehlgeschlagen: ${error?.message || String(error)}`;

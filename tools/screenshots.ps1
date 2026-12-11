@@ -112,9 +112,9 @@ foreach ($im in $imgs) { $W += $im.Width; if ($im.Height -gt $maxH) { $maxH = $i
 $H = $maxH + $lab + 2 * $gap
 $bmp = New-Object System.Drawing.Bitmap $W, $H
 $g = [System.Drawing.Graphics]::FromImage($bmp); $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'ClearTypeGridFit'
-$g.Clear([System.Drawing.Color]::FromArgb(15, 17, 21))
+$g.Clear([System.Drawing.Color]::FromArgb(11, 11, 10))
 $font = New-Object System.Drawing.Font('Segoe UI', 13, [System.Drawing.FontStyle]::Bold)
-$brush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(232, 234, 240))
+$brush = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(242, 237, 228))
 $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = 'Center'
 $x = $gap
 for ($i = 0; $i -lt $imgs.Count; $i++) {

@@ -16,6 +16,8 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
+- Oberfläche grundlegend neu gestaltet („Sucher“): Kamera-Sucher mit Szenen-Vorschau und Live-Zeitcode, Deck „Szene → Quellen → Aufnahme“ mit Stopp/Pause im Hauptfenster, Mediathek mit Liste und Detailansicht, eigener Meeting-Raum, neue Einstellungen, Steuerleiste und Kamera-Blase.
+
 ## [0.0.2] - 2026-12-11
 
 - Node 26 und automatisierte GitHub-Pages-Dokumentation einrichten.

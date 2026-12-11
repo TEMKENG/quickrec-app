@@ -1,61 +1,118 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>QuickRec</title><link rel="stylesheet" href="design-system.css"><link rel="stylesheet" href="app.css"></head>
-<body data-view="studio">
+<body data-view="studio" data-scene="screencam" data-phase="idle">
 <a class="skip-link" href="#workspace">Zum Inhalt springen</a>
-<aside class="app-sidebar"><a class="brand" href="#studio" aria-label="QuickRec Aufnahmestudio"><span class="brand-mark"><i></i></span><span>QuickRec<small>DEIN LOKALES STUDIO</small></span></a>
-<div class="sidebar-label">WORKSPACE</div><nav class="main-nav" aria-label="Hauptnavigation">
-<button class="nav-item active" data-view-target="studio" aria-current="page"><span data-icon="record"></span>Aufnehmen</button>
-<button class="nav-item" data-view-target="library"><span data-icon="library"></span>Mediathek<span class="nav-count" id="libraryCount">0</span></button>
-<button class="nav-item" id="meetingOpen"><span data-icon="wave"></span>Meeting-Studio</button>
-</nav>
-<nav class="settings-nav" aria-label="Einstellungskategorien"><div class="sidebar-label">EINSTELLUNGEN</div><button class="nav-item active" data-settings-target="recording">Aufnahme &amp; Geräte</button><button class="nav-item" data-settings-target="storage">Speicherort</button><button class="nav-item" data-settings-target="transcription">Transkription</button><button class="nav-item" data-settings-target="models">KI-Modelle</button><button class="nav-item" data-settings-target="appearance">Darstellung &amp; Kürzel</button></nav>
-<div class="sidebar-bottom"><div class="privacy-card"><span data-icon="shield"></span><b>Dein PC. Dein Studio.</b><p>Aufnahmen und KI-Verarbeitung bleiben lokal.</p></div><button class="nav-item" id="settingsToggle" aria-label="Einstellungsfenster öffnen"><span data-icon="settings"></span>Einstellungen</button><span class="sidebar-foot">QUICKREC / WINDOWS</span></div></aside>
-<header class="app-header"><div class="breadcrumb">Workspace <span>/</span> <b id="viewBreadcrumb">Aufnahmestudio</b></div><span class="app-readiness" id="appReadiness"><i></i> Bereit zum Aufnehmen</span><button class="btn small" id="settingsWindowClose">Schließen</button></header>
-<div class="workspace-heading"><div><div class="eyebrow" id="viewEyebrow">DEIN MOMENT. KLAR FESTGEHALTEN.</div><h1 id="viewTitle">Zeig, was du meinst<span>.</span></h1><p id="viewDescription">Eine Idee, eine Demo, ein Update. Mach eine Aufnahme daraus.</p></div><span class="heading-symbol" data-icon="wave" aria-hidden="true"></span></div>
-<main id="workspace" tabindex="-1"><section class="card capture-card"><div class="quick-start"><h2>Neue Aufnahme</h2><span class="badge">Studio</span></div><section class="settings-group recording-group" data-settings-group="recording"><div class="section-label">01 / AUFNAHMEMODUS</div>
-    <div class="modes" role="group" aria-label="Aufnahmemodus">
-      <button class="mode active" data-mode="screencam"><span class="mode-art" data-icon="screencam"></span><strong>Bildschirm + Kamera</strong><small>Zeigen und erklären</small></button>
-      <button class="mode" data-mode="screen"><span class="mode-art" data-icon="screen"></span><strong>Nur Bildschirm</strong><small>Inhalte im Fokus</small></button>
-      <button class="mode" data-mode="cam"><span class="mode-art" data-icon="camera"></span><strong>Nur Kamera</strong><small>Persönlich aufnehmen</small></button>
-    </div>
-<div class="section-label devices-label">02 / QUELLEN</div>
-    <label class="row">Mikrofon <input type="checkbox" id="useMic" checked></label>
-    <label class="row">Mikro-Quelle <select id="micSel"><option value="">Standard</option></select></label>
-    <label class="row" id="camRow">Kamera <select id="camSel"><option value="">Standard</option></select></label>
-    <label class="row" id="sysRow">Systemton mitschneiden <input type="checkbox" id="useSys" checked></label>
-<details class="advanced"><summary>Aufnahme verfeinern <span>Form, Countdown, Format</span></summary>    <div class="row shapes" id="shapeRow">Kamera-Form
-      <div class="shape-pick">
-        <button class="shape active" data-shape="circle" title="Kreis"><i style="border-radius:50%"></i></button>
-        <button class="shape" data-shape="rounded" title="Abgerundetes Quadrat"><i style="border-radius:28%"></i></button>
-        <button class="shape" data-shape="rect" title="Rechteck 4:3"><i style="width:24px;height:18px;border-radius:3px"></i></button>
-        <button class="shape" data-shape="wide" title="Breitbild 16:9"><i style="width:26px;height:15px;border-radius:3px"></i></button>
-      </div>
-    </div>
-    <label class="row">3-Sek.-Countdown <input type="checkbox" id="useCd" checked></label>
-    <label class="row">Format <select id="fmtSel"></select></label>
 
-</details></section><div class="start-area"><p class="preflight" id="preflight" role="status">Quellen werden geprüft …</p><button class="btn primary" id="startBtn"><span class="record-symbol"></span>Aufnahme starten<span class="button-arrow">↗</span></button><p class="start-caption" id="startCaption">Bildschirm + Kamera · Auswahl im Windows-Dialog</p></div>
-<details class="settings" id="settingsDisclosure"><summary>Einstellungen öffnen</summary><div class="settings-window-head"><h1>Einstellungen</h1></div><div class="settings-content">    <section class="settings-group" data-settings-group="storage"><div class="section-label">DEIN ARBEITSBEREICH</div><h2>Aufnahmen speichern</h2><p class="group-description">Deine Dateien bleiben auf deinem PC. Ein neuer Ordner verschiebt keine bestehenden Aufnahmen.</p>
+<header class="topbar">
+  <a class="brand" href="#studio" aria-label="QuickRec – Aufnehmen"><span class="brand-mark" aria-hidden="true"><i></i></span><span class="brand-name">QuickRec</span></a>
+  <span class="topbar-title" id="viewBreadcrumb">Aufnehmen</span>
+  <nav class="main-nav" aria-label="Hauptnavigation">
+    <button class="nav-item active" data-view-target="studio" aria-current="page"><span data-icon="record"></span><span class="nav-label">Aufnehmen</span></button>
+    <button class="nav-item" data-view-target="library"><span data-icon="library"></span><span class="nav-label">Mediathek</span><span class="nav-count" id="libraryCount">0</span></button>
+    <button class="nav-item" id="meetingOpen" aria-haspopup="dialog"><span data-icon="meeting"></span><span class="nav-label">Meeting</span></button>
+  </nav>
+  <div class="topbar-end">
+    <span class="app-readiness" id="appReadiness" role="status"><i></i> Bereit zum Aufnehmen</span>
+    <button class="icon-btn" id="settingsToggle" title="Einstellungen öffnen" aria-label="Einstellungen öffnen"><span data-icon="settings"></span></button>
+    <button class="btn small" id="settingsWindowClose">Fertig</button>
+  </div>
+</header>
+
+<nav class="settings-nav" aria-label="Einstellungskategorien">
+  <button class="nav-item active" data-settings-target="recording"><span data-icon="screencam"></span>Aufnahme &amp; Geräte</button>
+  <button class="nav-item" data-settings-target="storage"><span data-icon="folder"></span>Speicherort</button>
+  <button class="nav-item" data-settings-target="transcription"><span data-icon="text"></span>Transkription</button>
+  <button class="nav-item" data-settings-target="models"><span data-icon="chip"></span>KI-Modelle</button>
+  <button class="nav-item" data-settings-target="appearance"><span data-icon="contrast"></span>Darstellung &amp; Kürzel</button>
+  <p class="settings-privacy"><span data-icon="lock"></span>Aufnahmen, Transkripte und KI bleiben auf diesem PC.</p>
+</nav>
+
+<div class="view-head"><div class="eyebrow" id="viewEyebrow">Einstellungen</div><h1 id="viewTitle">Aufnahme &amp; Geräte</h1><p id="viewDescription">Alles bereit für deinen nächsten Take.</p></div>
+
+<main id="workspace" tabindex="-1">
+<section class="camera" aria-label="Neue Aufnahme">
+  <div class="viewfinder" id="viewfinder" aria-hidden="true">
+    <i class="corner c-tl"></i><i class="corner c-tr"></i><i class="corner c-bl"></i><i class="corner c-br"></i>
+    <div class="hud hud-top"><span class="vf-tally"><i></i><b id="vfState">Bereit</b></span><span class="vf-time" id="vfTime">00:00:00</span><span id="vfFormat">MP4</span></div>
+    <div class="scene-art"><div class="scene">
+      <div class="art-screen"><div class="art-bar"><i></i><i></i><i></i></div><div class="art-body"><span></span><span></span><span></span><span></span></div><em>Dein Bildschirm</em></div>
+      <div class="art-cam"><svg viewBox="0 0 100 100" focusable="false"><circle cx="50" cy="40" r="15"/><path d="M20 92c4-18 16-28 30-28s26 10 30 28"/></svg></div>
+    </div></div>
+    <div class="hud hud-bottom"><span id="vfSources">Mikrofon · Systemton · Kamera</span><span id="vfHint">Fenster oder Bildschirm wählst du nach dem Start</span></div>
+  </div>
+
+  <div class="deck">
+    <section class="settings-group recording-group" data-settings-group="recording">
+      <div class="zone zone-scene">
+        <div class="section-label">Szene</div>
+        <div class="modes" role="group" aria-label="Aufnahmemodus">
+          <button class="mode active" data-mode="screencam"><span class="mode-art" data-icon="screencam"></span><span class="mode-text"><strong>Bildschirm + Kamera</strong><small>Zeigen und erklären</small></span></button>
+          <button class="mode" data-mode="screen"><span class="mode-art" data-icon="screen"></span><span class="mode-text"><strong>Nur Bildschirm</strong><small>Inhalte im Fokus</small></span></button>
+          <button class="mode" data-mode="cam"><span class="mode-art" data-icon="camera"></span><span class="mode-text"><strong>Nur Kamera</strong><small>Persönlich sprechen</small></span></button>
+        </div>
+      </div>
+      <div class="zone zone-sources">
+        <div class="section-label devices-label">Quellen</div>
+        <div class="source" id="micRow"><span class="source-icon" data-icon="mic"></span><span class="source-name">Mikrofon</span><select id="micSel" aria-label="Mikrofon-Quelle"><option value="">Standard</option></select><input type="checkbox" id="useMic" checked aria-label="Mikrofon aufnehmen"></div>
+        <div class="source" id="camRow"><span class="source-icon" data-icon="camera"></span><label class="source-name" for="camSel">Kamera</label><select id="camSel"><option value="">Standard</option></select></div>
+        <div class="source" id="sysRow"><span class="source-icon" data-icon="audio"></span><label class="source-name" for="useSys">Systemton mitschneiden</label><input type="checkbox" id="useSys" checked></div>
+        <details class="advanced"><summary><span data-icon="tune"></span>Feinschliff <span>Kameraform · Countdown · Format</span></summary>
+          <div class="advanced-body">
+            <div class="row shapes" id="shapeRow"><span>Kameraform</span>
+              <div class="shape-pick">
+                <button class="shape active" data-shape="circle" title="Kreis"><i style="border-radius:50%"></i></button>
+                <button class="shape" data-shape="rounded" title="Abgerundetes Quadrat"><i style="border-radius:30%"></i></button>
+                <button class="shape" data-shape="rect" title="Rechteck 4:3"><i style="width:22px;height:16px;border-radius:3px"></i></button>
+                <button class="shape" data-shape="wide" title="Breitbild 16:9"><i style="width:26px;height:15px;border-radius:3px"></i></button>
+              </div>
+            </div>
+            <label class="row">3-Sekunden-Countdown <input type="checkbox" id="useCd" checked></label>
+            <label class="row">Format <select id="fmtSel"></select></label>
+          </div>
+        </details>
+      </div>
+    </section>
+    <div class="zone launch">
+      <button class="record-btn" id="startBtn"><span class="shutter" aria-hidden="true"><i></i></span><span class="record-label"><b>Aufnahme starten</b><small id="startCaption">Bildschirm + Kamera</small></span></button>
+      <div class="transport" role="group" aria-label="Laufende Aufnahme steuern">
+        <button class="btn" id="deckPause"><span data-icon="pause"></span><span>Pause</span></button>
+        <button class="btn stop-btn" id="deckStop"><span data-icon="stop"></span>Stoppen &amp; speichern</button>
+      </div>
+      <p class="preflight" id="preflight" role="status">Quellen werden geprüft …</p>
+      <p class="capture-hint"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>R</kbd> startet und stoppt überall</p>
+    </div>
+  </div>
+</section>
+
+<div class="status" id="status" role="status" aria-live="polite"></div>
+
+<details class="settings" id="settingsDisclosure"><summary>Einstellungen öffnen</summary><div class="settings-content">
+  <section class="settings-group" data-settings-group="storage">
+    <h2>Aufnahmen speichern</h2><p class="group-description">Deine Dateien bleiben auf deinem PC. Ein neuer Ordner verschiebt keine bestehenden Aufnahmen.</p>
     <div class="row col" id="dirRow">
       <span>Speicherort</span>
       <div class="dir"><span class="path" id="dirPath">…</span>
-        <span class="dir-btns"><button class="btn small" id="dirBtn">Ändern…</button><button class="btn small" id="dirReset" title="Zurück auf Videos\QuickRec">Standard</button></span></div>
+        <span class="dir-btns"><button class="btn small" id="dirBtn">Ändern …</button><button class="btn small ghost" id="dirReset" title="Zurück auf Videos\QuickRec">Standard</button></span></div>
     </div>
-</section><section class="settings-group" data-settings-group="transcription"><div class="section-label">SPRACHE ZU TEXT</div><h2>Sprache und Automatik</h2><p class="group-description">Automatisch nach der Aufnahme oder später in deiner Mediathek. Einmal einrichten, anschließend lokal arbeiten.</p>
-<label class="row">Transkript-Sprache
+  </section>
+  <section class="settings-group" data-settings-group="transcription">
+    <h2>Sprache und Automatik</h2><p class="group-description">Automatisch nach der Aufnahme oder später in der Mediathek. Einmal einrichten, danach vollständig lokal.</p>
+    <label class="row">Transkript-Sprache
       <select id="langSel">
         <option value="de">Deutsch</option><option value="en">Englisch</option><option value="fr">Französisch</option>
         <option value="es">Spanisch</option><option value="it">Italienisch</option><option value="auto">Automatisch / mehrere Sprachen</option>
       </select>
     </label>
     <p class="hint" id="languageHint">Für Gespräche mit Sprachwechsel „Automatisch / mehrere Sprachen“ wählen. QuickRec transkribiert im Original und übersetzt nicht.</p>
-    <label class="row">Nach Aufnahme automatisch transkribieren <input type="checkbox" id="autoTr" checked></label>
+    <label class="row">Nach der Aufnahme automatisch transkribieren <input type="checkbox" id="autoTr" checked></label>
     <div class="whisper" id="whisperBox">
       <div id="whisperText">Transkription wird geprüft …</div>
       <div class="progress" id="setupProg" hidden><i id="setupBar"></i></div>
-      <button class="btn small accent" id="setupBtn" hidden>⬇ Whisper-Modell installieren</button>
+      <button class="btn small accent" id="setupBtn" hidden>Whisper-Modell installieren</button>
     </div>
-</section><section class="settings-group" data-settings-group="models"><div class="section-label">LOKALE INTELLIGENZ</div><h2>Dein Modell. Dein Workflow.</h2><p class="group-description">Das passende Modell für deinen Workflow. Transkripte aus Dateien und echtes Live-Streaming bleiben klar getrennt.</p>
+  </section>
+  <section class="settings-group" data-settings-group="models">
+    <h2>Lokale Modelle</h2><p class="group-description">Transkripte aus gespeicherten Aufnahmen und echtes Live-Streaming im Meeting bleiben klar getrennt.</p>
     <div class="model-tabs" role="group" aria-label="Modelle nach Anwendungsfall">
       <button class="model-tab active" id="modelsAfterRecording" aria-pressed="true" data-model-scope="normal">Nach der Aufnahme</button>
       <button class="model-tab" id="modelsMeeting" aria-pressed="false" data-model-scope="meeting">Live-Meeting</button>
@@ -63,52 +120,87 @@
     <p class="model-scope-hint" id="modelScopeHint">Modelle für Transkripte aus gespeicherten Bildschirm- und Kameraaufnahmen.</p>
     <select id="normalModel" hidden aria-hidden="true"><option value="whisper-small">Whisper Small</option></select>
     <select id="meetingModel" hidden aria-hidden="true"><option value="whisper-small">Whisper Small</option></select>
-    <label class="row model-choice-row">Modell auswählen <select class="model-picker" id="modelChoice" aria-label="Modell auswählen"></select></label>
+    <label class="row model-choice-row">Modell <select class="model-picker" id="modelChoice" aria-label="Modell auswählen"></select></label>
     <div class="model-list" id="modelList" aria-live="polite"></div>
-</section><section class="settings-group" data-settings-group="appearance"><div class="section-label">DEIN WORKFLOW</div><h2>Konzentriert arbeiten</h2><p class="group-description">Für konzentriertes Arbeiten – auch ohne Maus.</p><label class="row">Bewegung reduzieren<input type="checkbox" id="reduceMotion"></label><p class="hint">Die Windows-Einstellung für reduzierte Animationen wird immer berücksichtigt.</p><label class="row">Höherer Kontrast<input type="checkbox" id="highContrast"></label><div class="shortcut-row"><span>Aufnahme starten / stoppen</span><span><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd></span></div><div class="shortcut-row"><span>Pause / Fortsetzen</span><span><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>P</kbd></span></div><p class="hint">Die Kürzel gelten systemweit für Videoaufnahmen. Meetings steuerst du im Meeting-Studio.</p></section></div></details><div class="status" id="status" role="status" aria-live="polite"></div><p class="hint capture-hint"><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> für Start / Stopp<br>Kamera-Blase frei verschieben und direkt anpassen.</p></section>
-<section class="review-area">    <div class="card preview-card"><div class="panel-heading"><span>AUFNAHMESTUDIO</span><span class="local-label">Lokal auf deinem PC</span></div>
-      <div class="stage">
-        <div class="empty" id="emptyMsg"><div class="empty-art" aria-hidden="true"><div class="art-window"><i></i><i></i><i></i><div class="art-play">▷</div></div><div class="art-camera" data-icon="camera"></div></div><h2>Raum für deine nächste Idee.</h2><p>Nimm auf, was du zeigen möchtest.<br>Dein fertiges Video erscheint hier.</p><span class="empty-chip">KEIN UPLOAD. DEINE DATEIEN.</span></div>
-        <video id="player" controls playsinline style="display:none"></video>
-      </div>
-      <div class="result" id="result">
-        <input id="nameInput" placeholder="Titel der Aufnahme" title="Umbenennen: Titel ändern und Enter drücken">
-        <button class="btn accent" id="showBtn"><span data-icon="folder"></span>Im Ordner zeigen</button>
-        <button class="btn" id="newBtn">＋ Neue Aufnahme</button>
-      </div>
-      <div class="tr" id="trPanel" hidden>
-        <div class="tr-head">
-          <b>Originaltranskript</b><span class="tr-state" id="trState"></span>
-          <span class="tr-btns">
-            <button class="btn small accent" id="trBtn">Transkript erstellen</button>
-            <button class="btn small" id="trCopy" hidden>Kopieren</button>
-            <button class="btn small" id="trOpen" hidden>Als Datei öffnen</button>
-            <button class="btn small" id="trCancel" hidden>Abbrechen</button>
-          </span>
-        </div>
-        <div class="progress" id="trProg" hidden><i id="trBar"></i></div>
-        <div class="tr-text" id="trText"></div>
+  </section>
+  <section class="settings-group" data-settings-group="appearance">
+    <h2>Darstellung</h2><p class="group-description">Ruhiger, klarer, auch ohne Maus.</p>
+    <label class="row">Bewegung reduzieren<input type="checkbox" id="reduceMotion"></label>
+    <p class="hint">Die Windows-Einstellung für reduzierte Animationen wird immer berücksichtigt.</p>
+    <label class="row">Höherer Kontrast<input type="checkbox" id="highContrast"></label>
+    <h2 class="sub">Tastenkürzel</h2>
+    <div class="shortcut-row"><span>Aufnahme starten / stoppen</span><span><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd></span></div>
+    <div class="shortcut-row"><span>Pause / Fortsetzen</span><span><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>P</kbd></span></div>
+    <p class="hint">Die Kürzel gelten systemweit für Videoaufnahmen. Meetings steuerst du im Meeting-Studio.</p>
+  </section>
+</div></details>
+
+<section class="review-area" aria-label="Aufnahme ansehen">
+  <div class="preview-card">
+    <div class="stage">
+      <p class="empty" id="emptyMsg">Hier erscheint deine letzte Aufnahme.</p>
+      <video id="player" controls playsinline style="display:none"></video>
+    </div>
+    <div class="result" id="result">
+      <input id="nameInput" placeholder="Titel der Aufnahme" title="Umbenennen: Titel ändern und Enter drücken">
+      <div class="result-actions">
+        <button class="btn small" id="showBtn"><span data-icon="folder"></span>Im Ordner zeigen</button>
+        <button class="btn small accent" id="newBtn"><span data-icon="record"></span>Neue Aufnahme</button>
       </div>
     </div>
-<section class="card lib"><div class="library-heading"><div><div class="section-label">DEINE SAMMLUNG</div><h2>Meine Aufnahmen <span id="libraryTotal" class="badge">0</span></h2></div><button class="btn small" id="folderBtn"><span data-icon="folder"></span>Ordner öffnen</button></div><div class="library-tools"><div class="search-field"><span data-icon="search"></span><input type="search" id="librarySearch" placeholder="Aufnahmen durchsuchen …" aria-label="Aufnahmen nach Titel suchen"></div><select id="libraryFilter" aria-label="Aufnahmetyp filtern"><option value="all">Alle Aufnahmen</option><option value="video">Videos</option><option value="meeting">Meetings</option><option value="transcript">Mit Transkript</option></select><select id="librarySort" aria-label="Aufnahmen sortieren"><option value="newest">Neueste zuerst</option><option value="oldest">Älteste zuerst</option><option value="name">Titel A–Z</option></select></div><div class="grid" id="lib"></div><div class="empty-lib" id="libEmpty"><span data-icon="library"></span><h3>Deine Sammlung beginnt hier.</h3><p>Aufnahmen und gespeicherte Meetings findest du an diesem Ort.</p></div><button class="btn small library-more" id="libraryMore" hidden>Weitere Aufnahmen anzeigen</button></section></section></main>
-<footer class="workspace-footer"><span><i></i> LOKAL AUFNEHMEN. MEHR FESTHALTEN.</span><span>Start / Stopp <kbd>Alt Shift R</kbd></span></footer>
+  </div>
+  <div class="tr" id="trPanel" hidden>
+    <div class="tr-head">
+      <b>Originaltranskript</b><span class="tr-state" id="trState"></span>
+      <span class="tr-btns">
+        <button class="btn small accent" id="trBtn">Transkript erstellen</button>
+        <button class="btn small" id="trCopy" hidden>Kopieren</button>
+        <button class="btn small" id="trOpen" hidden>Als Datei öffnen</button>
+        <button class="btn small" id="trCancel" hidden>Abbrechen</button>
+      </span>
+    </div>
+    <div class="progress" id="trProg" hidden><i id="trBar"></i></div>
+    <div class="tr-text" id="trText"></div>
+  </div>
+</section>
+
+<section class="lib" aria-labelledby="libraryHeading">
+  <div class="library-heading">
+    <h2 id="libraryHeading"><span class="lib-title-studio">Zuletzt aufgenommen</span><span class="lib-title-library">Mediathek</span> <span id="libraryTotal" class="badge">0</span></h2>
+    <button class="btn small ghost see-all" id="libraryAll">Alle anzeigen<span data-icon="arrow"></span></button>
+    <button class="btn small" id="folderBtn"><span data-icon="folder"></span>Ordner öffnen</button>
+  </div>
+  <div class="library-tools">
+    <div class="search-field"><span data-icon="search"></span><input type="search" id="librarySearch" placeholder="Aufnahmen durchsuchen …" aria-label="Aufnahmen nach Titel suchen"></div>
+    <select id="libraryFilter" aria-label="Aufnahmetyp filtern"><option value="all">Alle Aufnahmen</option><option value="video">Videos</option><option value="meeting">Meetings</option><option value="transcript">Mit Transkript</option></select>
+    <select id="librarySort" aria-label="Aufnahmen sortieren"><option value="newest">Neueste zuerst</option><option value="oldest">Älteste zuerst</option><option value="name">Titel A–Z</option></select>
+  </div>
+  <div class="grid" id="lib"></div>
+  <div class="empty-lib" id="libEmpty"><span data-icon="library"></span><h3>Deine Sammlung beginnt hier.</h3><p>Aufnahmen und gespeicherte Meetings findest du an diesem Ort.</p></div>
+  <button class="btn small library-more" id="libraryMore" hidden>Weitere Aufnahmen anzeigen</button>
+</section>
+</main>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<div class="meeting" id="meetingPanel" role="dialog" aria-modal="true" tabindex="-1" aria-label="Meeting-Modus">
-  <div class="meeting-main"><div class="meeting-kicker"><span class="section-label">MEETING-STUDIO</span><span class="badge">Experimentell · lokal</span><time id="meetingDuration">00:00</time></div>
+
+<div class="meeting" id="meetingPanel" role="dialog" aria-modal="true" tabindex="-1" aria-label="Meeting-Studio">
+  <header class="meeting-bar">
+    <span class="meeting-tally"><i></i><span class="section-label">Meeting</span></span>
     <input class="meeting-title" id="meetingTitle" value="Meeting" aria-label="Meeting-Titel">
-    <label class="meeting-device">Mikrofon <select id="meetingMic" aria-label="Mikrofon für das Meeting"></select></label>
-    <div class="meeting-controls">
-      <select id="meetingSource" aria-label="Audioquellen"><option value="mic">Nur Mikrofon</option><option value="system">Nur Systemaudio</option><option value="both">Mikrofon und Systemaudio</option></select>
-      <select id="meetingEngine" aria-label="Meeting-Transkriptionsmodell"><option value="whisper-small">Whisper Small – abschnittsweise</option></select>
-      <button class="btn accent small" id="meetingStart">Meeting starten</button>
-      <button class="btn small" id="meetingPause" disabled>Pause</button>
-      <button class="btn small" id="meetingStop" disabled>Beenden</button>
-      <span class="meeting-status" id="meetingStatus" role="status" aria-live="polite">Bereit</span>
+    <time id="meetingDuration">00:00</time>
+    <span class="badge meeting-badge">Experimentell · lokal</span>
+    <button class="btn small ghost" id="meetingClose"><span data-icon="close"></span>Schließen</button>
+  </header>
+  <div class="meeting-main">
+    <div class="meeting-setup">
+      <label class="field">Audioquelle <select id="meetingSource"><option value="mic">Nur Mikrofon</option><option value="system">Nur Systemaudio</option><option value="both">Mikrofon und Systemaudio</option></select></label>
+      <label class="field meeting-device">Mikrofon <select id="meetingMic"></select></label>
+      <label class="field">Transkription <select id="meetingEngine"><option value="whisper-small">Whisper Small – abschnittsweise</option></select></label>
     </div>
     <details class="meeting-model-settings" id="meetingModelSettings">
-      <summary>Modelle und Sprechertrennung</summary>
+      <summary><span data-icon="tune"></span>Modelle und Sprechertrennung</summary>
       <div>
-        <label class="row">Sprechertrennungsmodell
+        <label class="row">Sprechertrennung
           <select id="meetingDiarizationModel" aria-label="Sprechertrennungsmodell">
             <option value="none">Keine Sprechertrennung</option>
             <option value="nemotron-3-diarization" selected>Nemotron 3 Diarization</option>
@@ -119,25 +211,36 @@
         <button class="btn small accent" id="meetingSetupDiarization" hidden>Sprechererkennung installieren</button>
       </div>
     </details>
+    <div class="meeting-controls">
+      <button class="btn primary" id="meetingStart"><span class="dot"></span>Meeting starten</button>
+      <button class="btn" id="meetingPause" disabled>Pause</button>
+      <button class="btn" id="meetingStop" disabled>Beenden</button>
+      <span class="meeting-status" id="meetingStatus" role="status" aria-live="polite">Bereit</span>
+    </div>
     <div class="meeting-help" id="meetingHelp" role="alert" aria-live="assertive"></div>
     <button class="btn small accent" id="meetingSetupWhisper" hidden>Whisper Small jetzt einrichten</button>
     <div class="meeting-text" id="meetingText" role="log" aria-label="Live-Transkript" aria-live="off"></div>
   </div>
-  <aside class="meeting-side">
-    <h2>Dein Meeting</h2><p class="group-description">Gesprochenes festhalten.<br>Gemeinsam weiterdenken.</p>
-    <p class="hint">Hinweis: Bitte holt vor dem Meeting die Zustimmung aller Gesprächsteilnehmer ein. Die Transkription bleibt standardmäßig lokal.</p>
-    <label class="row">Auto-Scroll <input type="checkbox" id="meetingScroll" checked></label>
-    <label class="row" title="Dauerhafte Audioaufzeichnung ist noch nicht verfügbar">Audio speichern (noch nicht verfügbar) <input type="checkbox" disabled></label>
-    <h2 class="sub">Erkannte Aufgaben</h2><p class="hint">Lokale Stichwort-Erkennung, keine KI-Zusammenfassung.</p>
-    <div id="meetingActions" class="hint">Noch keine Aktionspunkte erkannt.</div>
-    <button class="btn small" id="meetingCopy">Kopieren</button>
-    <button class="btn small" id="meetingSave">TXT &amp; SRT speichern</button>
+  <aside class="meeting-side" aria-label="Meeting-Notizen">
+    <section class="side-block consent"><span data-icon="shield"></span><p>Holt vor dem Meeting die Zustimmung aller Teilnehmenden ein. Die Transkription bleibt lokal.</p></section>
+    <section class="side-block">
+      <h2>Erkannte Aufgaben</h2>
+      <div id="meetingActions" class="hint">Noch keine Aktionspunkte erkannt.</div>
+      <p class="hint fine">Lokale Stichwort-Erkennung, keine KI-Zusammenfassung.</p>
+    </section>
+    <section class="side-block">
+      <h2>Sichern</h2>
+      <div class="side-actions"><button class="btn small" id="meetingCopy"><span data-icon="copy"></span>Kopieren</button><button class="btn small" id="meetingSave"><span data-icon="download"></span>TXT &amp; SRT speichern</button></div>
+      <label class="row">Auto-Scroll <input type="checkbox" id="meetingScroll" checked></label>
+      <label class="row" title="Dauerhafte Audioaufzeichnung ist noch nicht verfügbar"><span>Audio speichern<small>Noch nicht verfügbar</small></span><input type="checkbox" disabled></label>
+    </section>
     <div id="meetingAiMount"></div>
-    <button class="btn small" id="meetingClose" style="margin-top:14px">Schließen</button>
   </aside>
 </div>
+
 <dialog class="speaker-dialog" id="speakerRenameDialog">
   <form id="speakerRenameForm">
+    <div class="section-label">Meeting</div>
     <h2>Sprecher umbenennen</h2>
     <label for="speakerRenameInput">Anzeigename</label>
     <input id="speakerRenameInput" maxlength="48" autocomplete="off">
@@ -146,8 +249,8 @@
 </dialog>
 <template id="transcriptAiTemplate">
   <section class="ai-panel" aria-label="Transkript mit lokaler KI auswerten">
-    <h3>Auswerten &amp; Fragen</h3>
-    <p class="ai-source-note">KI-Ergebnisse · dein Original bleibt unverändert</p><p class="ai-status" data-ai-status role="status" aria-live="polite">Lokale KI wird geprüft …</p>
+    <div class="ai-head"><h3>Auswerten &amp; fragen</h3><span class="badge">Lokal</span></div>
+    <p class="ai-source-note">Ergebnisse entstehen auf deinem PC. Das Original bleibt unverändert.</p><p class="ai-status" data-ai-status role="status" aria-live="polite">Lokale KI wird geprüft …</p>
     <button class="btn small accent" data-ai-install>Lokales Mini-Modell laden (~490 MB)</button>
     <div class="ai-download-progress" data-ai-progress hidden><i></i></div>
     <div class="ai-actions">
@@ -164,5 +267,5 @@
   </section>
 </template>
 
-<dialog class="speaker-dialog" id="confirmDialog"><form method="dialog"><div class="section-label">MEDIATHEK</div><h2>Aufnahme entfernen?</h2><p id="confirmMessage"></p><p class="hint">Video und zugehörige Transkripte werden in den Windows-Papierkorb verschoben.</p><div><button class="btn" value="cancel" autofocus>Behalten</button><button class="btn danger" value="delete">In den Papierkorb</button></div></form></dialog>
+<dialog class="speaker-dialog" id="confirmDialog"><form method="dialog"><div class="section-label">Mediathek</div><h2>Aufnahme entfernen?</h2><p id="confirmMessage"></p><p class="hint">Video und zugehörige Transkripte werden in den Windows-Papierkorb verschoben.</p><div><button class="btn" value="cancel" autofocus>Behalten</button><button class="btn danger" value="delete"><span data-icon="trash"></span>In den Papierkorb</button></div></form></dialog>
 <script src="icons.js"></script><script src="app.js"></script><script src="studio.js"></script></body></html>

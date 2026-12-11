@@ -143,7 +143,7 @@ $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') e.targe
 $('nameInput').onchange = async () => {
   if (!current || !$('nameInput').value.trim()) return;
   const p = $('player'), t = p.currentTime; p.pause(); p.removeAttribute('src'); p.load(); // Datei freigeben
-  try { current = await invoke('rename', { path: current.path, name: $('nameInput').value }); toast('Umbenannt ✓'); }
+  try { current = await invoke('rename', { path: current.path, name: $('nameInput').value }); toast('Umbenannt'); }
   catch (e) { toast('Umbenennen fehlgeschlagen: ' + e); }
   await showResult(current); $('player').currentTime = t; await renderLib();
 };

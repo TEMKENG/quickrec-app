@@ -18,13 +18,13 @@ Für die Installation sind normalerweise keine Administratorrechte erforderlich.
 
 ## Erste Aufnahme
 
-Die Ansicht **Aufnehmen** zeigt Modus, Mikrofon und Kamera direkt neben der Ergebnisvorschau. **Aufnahme verfeinern** öffnet Kameraform, Countdown und Format. **Einstellungen** in der Seitenleiste öffnet ein eigenes Fenster mit den Kategorien Aufnahme & Geräte, Speicherort, Transkription, KI-Modelle sowie Darstellung & Kürzel.
+Die Ansicht **Aufnehmen** funktioniert wie eine Kamera: Oben zeigt der **Sucher** die gewählte Szene samt Kameraform, darunter liest sich das Deck von links nach rechts – **Szene**, **Quellen**, **Aufnahme starten**. **Feinschliff** öffnet Kameraform, Countdown und Format. Das Einstellungssymbol oben rechts öffnet ein eigenes Fenster mit den Kategorien Aufnahme & Geräte, Speicherort, Transkription, KI-Modelle sowie Darstellung & Kürzel.
 
 1. Im Hauptfenster einen Modus auswählen: **Bildschirm + Kamera**, **Nur Bildschirm** oder **Nur Kamera**.
 2. Mikrofon, Kamera und gewünschte Audioquellen festlegen.
 3. **Aufnahme starten** wählen.
 4. Im Windows-Freigabedialog den gesamten Bildschirm oder ein Fenster auswählen. Für Systemton muss die Freigabe von Systemaudio im Dialog aktiviert sein.
-5. Die schwebende Steuerleiste verwenden:
+5. Während der Aufnahme zeigt der Sucher `REC` und die Laufzeit. **Stoppen & speichern** und **Pause** stehen direkt im Hauptfenster bereit. Zusätzlich gibt es die schwebende Steuerleiste:
    - **Pause/Weiter** pausiert oder setzt fort.
    - **Stopp** beendet und speichert.
    - **Verwerfen** verwirft die Aufnahme.
@@ -61,7 +61,7 @@ Gespeicherte Meeting-Transkripte erscheinen ebenfalls in der Aufnahmen-Bibliothe
 
 ## Meeting-Modus
 
-1. **Meeting-Studio** in der Seitenleiste öffnen, Titel und Mikrofon festlegen.
+1. **Meeting** in der oberen Navigation öffnen, Titel und Mikrofon festlegen.
 2. Whisper Small oder NVIDIA Nemotron auswählen und die gewünschte Audioquelle festlegen. Auch nicht installierte Modelle bleiben auswählbar; beim Auswählen wird direkt angezeigt, welche Runtime oder welches Modell noch fehlt.
 3. **Meeting starten** anklicken. Bei fehlender Runtime oder fehlendem Whisper-Modell zeigt QuickRec den Grund direkt im Meeting-Fenster und bietet einen Einrichtungsschritt an.
 4. Bei Systemaudio im Windows-Freigabedialog einen Bildschirm auswählen und **Systemaudio freigeben** aktivieren. Wenn eine Quelle nicht zugänglich ist, bleibt eine verständliche Fehlermeldung im Fenster stehen.
@@ -73,11 +73,11 @@ Während gesprochen wird, erscheint der laufende Text mit einer ungefähren loka
 
 ## Navigation und Mediathek
 
-Über **Aufnehmen** gelangst du zum Studio, über **Mediathek** zur gesamten Sammlung. Im Studio stehen die letzten Aufnahmen direkt unter der Vorschau.
+Über **Aufnehmen** gelangst du zum Studio, über **Mediathek** zur gesamten Sammlung. Im Studio stehen die letzten Aufnahmen unter dem Sucher; **Alle anzeigen** öffnet die Mediathek. Nach einer Aufnahme ersetzen Video, Transkript und Auswertung den Sucher, **Neue Aufnahme** oder der Reiter **Aufnehmen** führen zurück.
 
 - Suche nach Titeln, filtere Videos, Meetings oder Einträge mit Transkript und sortiere nach Datum oder Titel.
 - Große Sammlungen werden in Gruppen von 24 Einträgen angezeigt. **Weitere Aufnahmen anzeigen** lädt die nächsten Einträge; Videovorschauen werden erst in der Nähe des sichtbaren Bereichs geladen.
-- **Öffnen** zeigt das Video oder Meeting-Originaltranskript. Den Titel im Ergebnisfeld ändern und mit Enter bestätigen.
+- **Öffnen** zeigt das Video oder Meeting-Originaltranskript; die Mediathek wechselt dabei in eine Liste mit Detailansicht daneben. Den Titel im Ergebnisfeld ändern und mit Enter bestätigen.
 - Das Ordnersymbol zeigt die Datei im Explorer. Das Papierkorbsymbol öffnet zuerst eine Bestätigung; die Dateien werden nicht endgültig gelöscht.
 - KI-Antworten sind ausdrücklich als abgeleitete Ergebnisse gekennzeichnet. Das Originaltranskript bleibt unabhängig davon erhalten.
 
@@ -87,7 +87,7 @@ Während gesprochen wird, erscheint der laufende Text mit einer ungefähren loka
 
 Unter **Einstellungen → Darstellung & Kürzel** kannst du Animationen reduzieren und den Kontrast erhöhen. Die Windows-Vorgabe für reduzierte Bewegung wird immer beachtet. Beide Optionen werden lokal gespeichert und zwischen allen Fenstern synchronisiert.
 
-Tab und Umschalt+Tab bewegen den Fokus. Das Meeting-Studio hält den Tastaturfokus im geöffneten Arbeitsbereich; Escape schließt es nach dem Beenden. Sprecherumbenennung und Papierkorb-Bestätigung sind echte Tastaturdialoge. Die Kameraaktionen sind auch ohne Hover sichtbar und bei Tastaturfokus vollständig hervorgehoben.
+Tab und Umschalt+Tab bewegen den Fokus. Das Meeting-Studio hält den Tastaturfokus im geöffneten Arbeitsbereich; Escape schließt es nach dem Beenden. Sprecherumbenennung und Papierkorb-Bestätigung sind echte Tastaturdialoge. Die Steuerung der Kamera-Blase ist auch ohne Hover sichtbar und bei Mauszeiger oder Tastaturfokus vollständig hervorgehoben.
 
 Die Aufnahmeleiste zeigt Aufnahme/Pause als Text, die Dauer sowie Mikrofon-/Systemaudioindikatoren der tatsächlich erfassten Streams. Der Meetingzähler zeigt die Sitzungsdauer einschließlich Pausen und bleibt beim Beenden stehen. **Zwischenstand speichern** sichert während des laufenden Meetings die bisher finalisierten Beiträge, ohne die Sitzung zu unterbrechen. Für die vollständige Endfassung zuerst beenden und anschließend TXT/SRT speichern.
 

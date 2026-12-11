@@ -5,20 +5,24 @@
 <title>QuickRec Kamera</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="design-system.css"><style>
   html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
-  #wrap { position: absolute; inset: 6px; border-radius: 50%; overflow: hidden; background: #1d2029;
-          border: 3px solid rgba(243,241,239,.92); box-shadow: 0 6px 22px rgba(0,0,0,.45); cursor: grab; transition: border-radius var(--normal) var(--ease), border-color var(--normal); }
-  body.rounded #wrap { border-radius: 26%; }
-  body.rect #wrap, body.wide #wrap { border-radius: 16px; }
+  #wrap { position: absolute; inset: 6px; border-radius: 50%; overflow: hidden; background: var(--ink-2);
+          border: 2px solid var(--bone); box-shadow: 0 0 0 1px #0008, 0 10px 28px #000a; cursor: grab;
+          transition: border-radius var(--normal) var(--ease), border-color var(--fast); }
+  body.rounded #wrap { border-radius: 28%; }
+  body.rect #wrap, body.wide #wrap { border-radius: 14px; }
   video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); pointer-events: none; display: block; }
   #msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
-         color: #aab; font: 13px system-ui, sans-serif; padding: 20px; pointer-events: none; }
-  .ctl { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 4px;
-         opacity: .65; transition: opacity var(--normal); }
-  body:hover .ctl, body:focus-within .ctl { opacity: 1; }
-  #wrap:active { cursor: grabbing; border-color: var(--rec); }
-  .ctl button { width: 25px; height: 25px; border-radius: 50%; border: 0; background: rgba(15,17,21,.8); color: #fff;
-                font: 14px var(--font); padding:0; display:grid; place-items:center; cursor: pointer; }
-  .ctl button:hover { background: var(--accent-solid); }
+         color: var(--ash); font: 500 12px/1.4 var(--font); padding: 20px; pointer-events: none; }
+  .ctl { position: absolute; left: 50%; bottom: 12px; transform: translate(-50%, 4px); display: flex; gap: 2px; padding: 3px;
+         border-radius: var(--r-pill); background: #121211e6; border: 1px solid #ffffff1f; opacity: .72;
+         transition: opacity var(--normal), transform var(--normal) var(--ease); }
+  body:hover .ctl, body:focus-within .ctl { opacity: 1; transform: translate(-50%, 0); }
+  #wrap:active { cursor: grabbing; border-color: var(--tally); }
+  .ctl button { width: 26px; height: 26px; border-radius: 50%; border: 0; background: transparent; color: var(--bone);
+                padding: 0; display: grid; place-items: center; cursor: pointer; }
+  .ctl button .icon { width: 15px; height: 15px; }
+  .ctl button:hover { background: var(--bone); color: var(--ink-0); }
+  .ctl button:focus-visible { outline-offset: 0; }
 </style>
 </head>
 <body>
@@ -27,11 +31,12 @@
   <div id="msg">Kamera startet …</div>
 </div>
 <div class="ctl">
-  <button id="shape" aria-label="Kameraform wechseln" title="Form wechseln (Kreis / abgerundet / Rechteck / Breitbild)">◐</button>
-  <button id="minus" aria-label="Kamera verkleinern" title="Kleiner">−</button>
-  <button id="plus" aria-label="Kamera vergrößern" title="Größer">+</button>
-  <button id="close" aria-label="Kamera ausblenden" title="Kamera ausblenden">✕</button>
+  <button id="shape" aria-label="Kameraform wechseln" title="Form wechseln (Kreis / abgerundet / Rechteck / Breitbild)" data-icon="shape"></button>
+  <button id="minus" aria-label="Kamera verkleinern" title="Kleiner" data-icon="minus"></button>
+  <button id="plus" aria-label="Kamera vergrößern" title="Größer" data-icon="plus"></button>
+  <button id="close" aria-label="Kamera ausblenden" title="Kamera ausblenden" data-icon="close"></button>
 </div>
+<script src="icons.js"></script>
 <script>
 const { invoke } = window.__TAURI__.core;
 const { listen, emitTo } = window.__TAURI__.event;

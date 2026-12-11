@@ -9,6 +9,7 @@ nav:
   - Deutsch: ANWENDERHANDBUCH.md
   - English: USER_GUIDE.md
   - Entwicklung: DEVELOPER_GUIDE.md
+  - Design: UI_UX_DESIGN.md
   - Implementierung: IMPLEMENTATION_REPORT.md
 exclude_docs: |
   README.md

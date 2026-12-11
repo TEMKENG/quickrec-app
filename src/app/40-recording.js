@@ -112,7 +112,7 @@ async function finish() {
     current = await invoke('rec_end', { name, ext: extOf(fmt[0]) });
     showResult(current);
     renderLib();
-    toast('Gespeichert ✓');
+    toast('Gespeichert');
     if (!quitting && $('autoTr').checked && whisperReady) transcribeFile(current);
   } catch (e) { setStatus('Speichern fehlgeschlagen: ' + e, 'err'); }
   finishing = false;
@@ -131,7 +131,7 @@ $('dirBtn').onclick = async () => {
   const cur = await invoke('get_dir');
   const sel = await invoke('plugin:dialog|open', { options: { directory: true, title: 'Speicherort für Aufnahmen wählen', defaultPath: cur.path } });
   if (!sel) return;
-  try { await invoke('set_dir', { path: sel }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Neuer Speicherort ✓ – neue Aufnahmen landen dort.'); }
+  try { await invoke('set_dir', { path: sel }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Neuer Speicherort – neue Aufnahmen landen dort.'); }
   catch (e) { setStatus(String(e), 'err'); }
 };
 $('dirReset').onclick = async () => { await invoke('set_dir', { path: null }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Speicherort: Videos\\QuickRec'); };
@@ -148,13 +148,13 @@ async function refreshWhisper() {
   whisperSmallReady = selectedModel === 'whisper-small' ? whisperReady : small.cli_installed && small.installed;
   $('whisperBox').classList.toggle('ok', whisperReady);
   $('whisperText').textContent = whisperReady
-    ? `✓ ${selectedModel} bereit – Transkription läuft offline auf deinem PC.`
+    ? `${selectedModel} bereit – Transkription läuft offline auf deinem PC.`
     : !selected.cli_installed
       ? 'whisper.cpp und das gewählte Sprachmodell werden einmalig heruntergeladen.'
       : `Das gewählte Modell ${selectedModel} ist noch nicht installiert. Lade es einmalig über „Whisper-Modell installieren“ herunter.`;
   $('setupBtn').textContent = selectedModel === 'whisper-small'
-    ? '⬇ Transkription einrichten (whisper.cpp + Whisper Small)'
-    : `⬇ ${selectedModel} installieren`;
+    ? 'Transkription einrichten (whisper.cpp + Whisper Small)'
+    : `${selectedModel} installieren`;
   $('setupBtn').hidden = whisperReady;
 }
 $('setupBtn').onclick = async () => {
@@ -163,7 +163,7 @@ $('setupBtn').onclick = async () => {
     const model = $('normalModel').value || 'whisper-small';
     if (model === 'whisper-small') await invoke('whisper_setup');
     else await invoke('whisper_model_install', {model});
-    toast('Transkription eingerichtet ✓');
+    toast('Transkription eingerichtet');
   }
   catch (e) { setStatus('Einrichtung fehlgeschlagen: ' + e, 'err'); }
   $('setupBtn').disabled = false; $('setupProg').hidden = true;
@@ -185,7 +185,7 @@ function trUi(state, text) {
   // state: none | busy | done | error | other
   $('trPanel').hidden = false;
   $('trBtn').hidden = state === 'busy' || state === 'other';
-  $('trBtn').textContent = state === 'done' ? '↻ Neu erstellen' : 'Transkript erstellen';
+  $('trBtn').textContent = state === 'done' ? 'Neu erstellen' : 'Transkript erstellen';
   $('trCopy').hidden = $('trOpen').hidden = state !== 'done';
   $('trCancel').hidden = state !== 'busy';
   $('trProg').hidden = state !== 'busy';
@@ -231,7 +231,7 @@ async function transcribeFile(f) {
       trUi('done', text || '(Keine Sprache erkannt)');
       setAiTranscript(transcriptAiMain, text || '', 'recording', f.path);
     }
-    toast('Transkript fertig ✓');
+    toast('Transkript fertig');
   } catch (e) {
     if (current?.path === f.path) trUi(String(e) === 'abgebrochen' ? 'none' : 'error', 'Fehler: ' + e);
   }
@@ -240,6 +240,6 @@ async function transcribeFile(f) {
 }
 $('trBtn').onclick = () => current && transcribeFile(current);
 $('trCancel').onclick = () => invoke('transcribe_cancel');
-$('trCopy').onclick = async () => { await navigator.clipboard.writeText($('trText').textContent); toast('Transkript kopiert ✓'); };
+$('trCopy').onclick = async () => { await navigator.clipboard.writeText($('trText').textContent); toast('Transkript kopiert'); };
 $('trOpen').onclick = () => current && invoke('open_transcript', { path: current.path });
 

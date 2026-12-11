@@ -128,11 +128,11 @@ function renderModelDetails() {
   } else if (model.id === 'nemotron-3.5') {
     if (!nemoRuntimeInstalled) addButton('NeMo-Speech.cpp installieren', {'nemo-install':''});
     else if (!nemoModelInstalled) addButton('Nemotron-ASR installieren', {'nemo-model':model.id});
-    else addButton(selected ? 'Ausgewählt ✓' : 'Als Meeting-Modell wählen', {model:model.id, use:'meeting'}, selected);
+    else addButton(selected ? 'Ausgewählt' : 'Als Meeting-Modell wählen', {model:model.id, use:'meeting'}, selected);
   } else if (!installedWhisper) {
     addButton('Modell installieren', {'whisper-install':model.id});
   } else {
-    addButton(selected ? 'Ausgewählt ✓' : 'Als Standard wählen', {model:model.id, use:modelScope}, selected);
+    addButton(selected ? 'Ausgewählt' : 'Als Standard wählen', {model:model.id, use:modelScope}, selected);
   }
   details.append(title, status, description, facts, metadata, actions);
   root.appendChild(details);

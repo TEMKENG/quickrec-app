@@ -71,7 +71,7 @@ async function saveAsrSettings() {
     throw error;
   }
 }
-$('normalModel').onchange = async () => { await saveAsrSettings(); await refreshModels(); toast('Modell für normale Aufnahmen gewählt ✓'); };
+$('normalModel').onchange = async () => { await saveAsrSettings(); await refreshModels(); toast('Modell für normale Aufnahmen gewählt'); };
 $('meetingModel').onchange = async () => { await saveAsrSettings(); updateMeetingEngine(); await refreshModels(); toast('Meeting-Modell-Auswahl gespeichert'); };
 $('meetingEngine').onchange = async () => {
   $('meetingModel').value = $('meetingEngine').value;
@@ -104,7 +104,7 @@ $('modelList').onclick = async (e) => {
     await saveAsrSettings();
     updateMeetingModelControls();
     await refreshModels();
-    toast('Nemotron-Sprechertrennung für Meetings ausgewählt ✓');
+    toast('Nemotron-Sprechertrennung für Meetings ausgewählt');
     return;
   }
   const modelButton = e.target.closest('[data-nemo-model]');
@@ -123,7 +123,7 @@ $('modelList').onclick = async (e) => {
   if (btn.dataset.use === 'meeting') $('meetingModel').value = btn.dataset.model;
   await saveAsrSettings();
   await refreshModels();
-  toast('Modell-Auswahl gespeichert ✓');
+  toast('Modell-Auswahl gespeichert');
 };
 async function installNemo(button) {
   button.disabled = true;
@@ -136,7 +136,7 @@ async function installNemo(button) {
       button.hidden = false;
     }
     setMeetingStatus('NeMo-Speech.cpp ist installiert. Lade jetzt das Nemotron-Modell herunter.');
-    toast('NeMo-Speech.cpp installiert ✓');
+    toast('NeMo-Speech.cpp installiert');
   } catch (error) {
     setMeetingStatus(`NeMo-Speech.cpp Installation fehlgeschlagen: ${error?.message || String(error)}`, true);
     toast('NeMo-Speech.cpp Installation fehlgeschlagen: ' + error);
@@ -152,7 +152,7 @@ async function installNemoModel(button, model) {
     setMeetingStatus(model === 'nemotron-3-diarization'
       ? 'Nemotron-Sprechererkennung ist installiert. Systemaudio-Meetings können jetzt Sprecher trennen.'
       : 'NVIDIA Nemotron ist lokal installiert und bereit für Live-Meetings.');
-    toast(model === 'nemotron-3-diarization' ? 'Sprechererkennung installiert ✓' : 'NVIDIA Nemotron installiert ✓');
+    toast(model === 'nemotron-3-diarization' ? 'Sprechererkennung installiert' : 'NVIDIA Nemotron installiert');
   } catch (error) {
     setMeetingStatus(`NVIDIA-Modell konnte nicht installiert werden: ${error?.message || String(error)}`, true);
     toast('NVIDIA-Modellinstallation fehlgeschlagen: ' + error);
@@ -164,7 +164,7 @@ async function installWhisperModel(button, model) {
   $('whisperText').textContent = `${model} wird heruntergeladen und die Prüfsumme geprüft …`;
   try {
     await invoke('whisper_model_install', {model});
-    toast('Whisper-Modell installiert ✓');
+    toast('Whisper-Modell installiert');
     await refreshModels();
   } catch (error) {
     setStatus(`Whisper-Modell konnte nicht installiert werden: ${error?.message || String(error)}`, 'err');

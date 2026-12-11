@@ -27,9 +27,11 @@ QuickRec is MIT-licensed; Tauri, whisper.cpp, llama.cpp, and speech models carry
   - Optional GPU runtime (attempted when `nvidia-smi -L` succeeds, falls back visibly to CPU): CUDA 12.4, SHA-256 `a66111df88e53aef4cfb17309be34b5f368b8a072168efbf8764b49a7dff7aa2`. AMD/Vulkan and Apple/Metal are unsupported on this target.
 - **Lifecycle & Safety:** `llama-server` binds only to `127.0.0.1` and stops after 5 idle minutes or shutdown. `ask_transcript_ai` and `cleanup_transcript` emit request-ID-correlated token events; cleanup chunks at text boundaries and outputs a **separate** result without overwriting original transcripts.
 
-## 4. Graphite Studio Frontend (`ui/`)
+## 4. “Sucher” Frontend (`ui/`)
 
-- `ui/design-system.css` (color, typography, 4–32 px spacing, focus, reduced-motion, forced-colors, high-contrast tokens), `ui/app.css` (responsive studio/library/settings/meeting layout), `ui/icons.js` (local SVG line icons), `ui/app.js` (media/IPC/ASR/AI/self-tests), `ui/studio.js` (navigation, preflight, `inert` modal focus management).
+- Design concept and responsive rules: [UI_UX_DESIGN.md](UI_UX_DESIGN.md).
+- `ui/design-system.css` (ink/bone/tally tokens, 4 px spacing, focus, reduced-motion, forced-colors, high-contrast), `ui/app.css` (viewfinder + deck, review, library grid and list/detail, settings window, meeting room), `ui/icons.js` (local SVG line icons, also used by `bubble.html`/`toolbar.html`), `ui/app.js` (generated: media/IPC/ASR/AI/self-tests), `ui/studio.js` (views, viewfinder HUD, deck transport calling `stop()`/`togglePause()`, settings navigation, `inert` meeting modal).
+- `studio.js` mirrors app state onto `<body>`: `data-view` (`studio`/`library`), `data-phase` (`idle`/`preparing`/`recording`/`paused`/`saving` from `quickrec:phase`), `data-scene` and `data-shape`. CSS selects views from these plus `.has-result`; do not use `data-mode` on ancestors because `[data-mode=…]` selectors target the scene buttons.
 - Library caches `list` results, filters/sorts locally, paginates 24 items/page, disconnects its `IntersectionObserver` before rerender, and assigns video preview URLs lazily near the viewport. Confirm/rename dialogs build DOM via `textContent`.
 
 ## 5. Build, Validation, and Versioning

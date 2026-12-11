@@ -86,7 +86,7 @@ function meetingFilenameStem(epochMs) {
   return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}_Aufnahme`;
 }
 function meetingSpeakerColor(speakerId) {
-  const colors = ['#b2a7ff','#63d7e8','#ffbd69','#7bed9f','#ff7b86','#ffd080','#80aaff','#cf88ff'];
+  const colors = ['#f0c070','#8fd0ff','#a8e07a','#ff9f85','#d2b4ff','#7fdcc4','#ffd36b','#a9b8ff'];
   let index = meetingSpeakerOrder.indexOf(speakerId);
   if (index < 0) { meetingSpeakerOrder.push(speakerId); index = meetingSpeakerOrder.length - 1; }
   return colors[index % colors.length];
