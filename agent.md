@@ -1,6 +1,6 @@
 # QuickRec — Aufgaben- und Wirkungs-Landkarte (L1)
 
-Stand: 2026-12-07 · Regeln: [AGENTS.md](AGENTS.md) · Doku-Katalog: [docs/CONTEXT.md](docs/CONTEXT.md).
+Regeln und projektspezifische Skills: [AGENTS.md](AGENTS.md) · Doku-Katalog: [docs/CONTEXT.md](docs/CONTEXT.md).
 Lokales Windows-Desktop-Aufnahmestudio (Tauri v2, Rust 2021 MSVC, WebView2, bundlerfreies HTML/CSS/JS unter `ui/`). Nur die passende Zeile und direkte Zielquellen öffnen; keine Arbeitsbranch-Namen in Dokumenten hinterlassen.
 
 ## Aufgaben-Routing und Wirkungskette (Hits)

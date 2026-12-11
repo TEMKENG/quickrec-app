@@ -11,4 +11,6 @@ Gilt für dieses gesamte Repository (`QuickRec`).
 
 **Build:** `src/app/*.js` bearbeiten, `npm run build` erzeugt `ui/app.js` und `src/INDEX.md`. `npm run build:check` und `npm run test:affected` ausführen. Hook: `git config core.hooksPath .githooks`. Bei generierten Konflikten Teile lösen und neu bauen.
 
-Abläufe: [Änderung](.claude/skills/quickrec-aenderung/SKILL.md), [Release](.claude/skills/quickrec-release/SKILL.md). Conventional Commits; Git-Identität der Nutzerin/des Nutzers, keine KI-Trailer. Neue Aufgabe = neue Sitzung.
+Passenden Skill befolgen: [Änderung](skills/quickrec-aenderung/SKILL.md), [Dokumentation](skills/quickrec-doku/SKILL.md), [Selbsttest](skills/quickrec-selbsttest/SKILL.md), [Modellupdate](skills/quickrec-modellupdate/SKILL.md), [Release](skills/quickrec-release/SKILL.md). Conventional Commits; Git-Identität der Nutzerin/des Nutzers, keine KI-Trailer. Neue Aufgabe = neue Sitzung.
+
+Arbeitsbranch aus `develop` erstellen. Vor dem PR auf Konflikte mit dem Zielbranch prüfen. Große Quellen per `rg -n` und Zeilenfenster lesen. Modellgröße der Aufgabe anpassen, nur benötigte Konnektoren aktivieren und Testausgaben kurz halten.

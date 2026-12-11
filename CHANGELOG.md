@@ -12,9 +12,11 @@ QuickRec versions use `MAJOR.MINOR.PATCH`:
 
 Release versions must stay aligned in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.lock`. Do not assign a release version or date until the release is actually prepared. Keep unreleased work under `Unreleased`.
 
-The repository was initialized without the app's historical Git tags. Version `1.2.0` is the current configured application version, but its original release date and complete historical change list are not verifiable from this repository.
+The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
+
+## [0.1.2] - 2026-12-11
 
 - Node 26 und automatisierte GitHub-Pages-Dokumentation einrichten.
 
@@ -73,9 +75,9 @@ The repository was initialized without the app's historical Git tags. Version `1
 - Meeting audio persistence and crash recovery are not complete.
 - No real cross-model hardware benchmark results are available yet.
 
-## [1.2.0] - Existing configured baseline
+## [0.0.1] - Baseline
 
-The application configuration reports version 1.2.0. Original release date and full baseline change notes are not present in the repository history.
+Original release date and full baseline change notes are not present in the repository history.
 
 ### Existing capabilities
 
