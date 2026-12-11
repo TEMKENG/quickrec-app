@@ -28,7 +28,7 @@ See the [UI/UX redesign report](docs/UI_UX_REDESIGN_REPORT.md) for before/after 
 
 ## Project status
 
-The current configured app version is **0.1.2**. Meeting Mode supports Whisper Small and experimental NVIDIA Nemotron streaming, including separate microphone/system-audio tracks and live speaker labels. Mic-only Nemotron streaming has been exercised with synthetic speech; system-audio diarization still needs an end-to-end run with the diarization model installed. See the [changelog](CHANGELOG.md) and [implementation report](docs/IMPLEMENTATION_REPORT.md) for precise status and limitations.
+The current configured app version is **0.0.2**. Meeting Mode supports Whisper Small and experimental NVIDIA Nemotron streaming, including separate microphone/system-audio tracks and live speaker labels. Mic-only Nemotron streaming has been exercised with synthetic speech; system-audio diarization still needs an end-to-end run with the diarization model installed. See the [changelog](CHANGELOG.md) and [implementation report](docs/IMPLEMENTATION_REPORT.md) for precise status and limitations.
 
 ## Build
 
