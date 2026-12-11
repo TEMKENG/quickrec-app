@@ -19,7 +19,7 @@ QuickRec ist eine Kamera. Das Hauptfenster zeigt deshalb keinen Dashboard-Raster
 | **Während der Aufnahme** | HUD zeigt `REC` und den Zeitcode, die Sucherecken werden rot. Der Startknopf wird zu **Stoppen & speichern** und **Pause/Fortsetzen**; die schwebende Leiste bleibt zusätzlich verfügbar. | Stoppen & speichern |
 | **Nach der Aufnahme** | Das fertige Video ersetzt den Sucher, darunter Titel (umbenennbar), Transkript und lokale Auswertung nebeneinander. | **Neue Aufnahme** führt zurück zum Sucher |
 | **Mediathek** | Raster mit Suche, Filter und Sortierung. Ein geöffneter Eintrag wird zu **Liste + Detail** (links kompakte Liste, rechts Video, Transkript, Auswertung). | Öffnen |
-| **Meeting** | Eigener Raum über dem Fenster: Kopfzeile mit Titel und Zeitcode, Quellen-/Modellwahl, Transport, Live-Transkript mit farbigen Sprechern; rechts Notizen, Sicherung und Auswertung. | Meeting starten / Beenden |
+| **Meeting** | Eigener Raum über dem Fenster: Kopfzeile mit Titel und Zeitcode, Quellen-/Modellwahl, Transport, Live-Transkript mit farbigen Sprechern; rechts Notizen, Sicherung und eine flache Auswertung (KI-Aktionen als kompakte Chips, Status auf zwei Zeilen gekürzt). | Meeting starten / Beenden |
 | **Einstellungen** | Eigenes Fenster mit Kategorieleiste und ruhigem Formularlayout. Nutzt dieselben echten Bedienelemente wie das Hauptfenster. | Fertig |
 
 Selten benötigte Optionen (Kameraform, Countdown, Format) liegen im aufklappbaren **Feinschliff**; Modelle und Sprechertrennung des Meetings ebenso in einem eigenen Aufklappbereich.
