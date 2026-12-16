@@ -4,7 +4,7 @@ const getMic = () => navigator.mediaDevices.getUserMedia({ audio: { deviceId: $(
 
 async function start() {
   if (busy || recorder) return;
-  if (meetingRunning) return toast('Beende zuerst das laufende Meeting.');
+  if (meetingRunning || meetingVideo || meetingStreams.length) return toast('Beende zuerst das laufende Meeting.');
   if (!FORMATS.length) return setStatus('Aufnahme wird von dieser Windows-Version nicht unterstützt.', 'err');
   window.dispatchEvent(new CustomEvent('quickrec:phase', {detail:'preparing'}));
   busy = true; cancelled = false; streams = []; $('startBtn').disabled = true;
@@ -131,10 +131,11 @@ $('dirBtn').onclick = async () => {
   const cur = await invoke('get_dir');
   const sel = await invoke('plugin:dialog|open', { options: { directory: true, title: 'Speicherort für Aufnahmen wählen', defaultPath: cur.path } });
   if (!sel) return;
+  await saveDrafts();
   try { await invoke('set_dir', { path: sel }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Neuer Speicherort – neue Aufnahmen landen dort.'); }
   catch (e) { setStatus(String(e), 'err'); }
 };
-$('dirReset').onclick = async () => { await invoke('set_dir', { path: null }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Speicherort: Videos\\QuickRec'); };
+$('dirReset').onclick = async () => { await saveDrafts(); await invoke('set_dir', { path: null }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Speicherort: Videos\\QuickRec'); };
 
 /* ---------- Transkription (lokal mit whisper.cpp) ---------- */
 let whisperReady = false, whisperSmallReady = false, trBusy = null;
@@ -149,6 +150,8 @@ async function refreshWhisper() {
   $('whisperBox').classList.toggle('ok', whisperReady);
   $('whisperText').textContent = whisperReady
     ? `${selectedModel} bereit – Transkription läuft offline auf deinem PC.`
+    : selectedModel === 'sherpa-parakeet-v3'
+      ? 'sherpa-onnx und das Parakeet-Modell werden einmalig heruntergeladen (ca. 705 MB).'
     : !selected.cli_installed
       ? 'whisper.cpp und das gewählte Sprachmodell werden einmalig heruntergeladen.'
       : `Das gewählte Modell ${selectedModel} ist noch nicht installiert. Lade es einmalig über „Whisper-Modell installieren“ herunter.`;
@@ -176,7 +179,7 @@ listen('whisper-setup', ({ payload: p }) => {
   $('setupBar').style.width = (p.total ? (p.done / p.total) * 100 : 0) + '%';
 });
 listen('transcribe-progress', ({ payload: p }) => {
-  if (!current || p.path !== current.path) return;
+  if (p.path !== (importViewing ? importName : current?.path)) return;
   $('trState').textContent = p.phase === 'audio' ? 'Ton wird gelesen …' : p.phase === 'text' ? `Sprache wird erkannt … ${p.pct}%` : 'Fertig';
   $('trBar').style.width = (p.phase === 'audio' ? 3 : p.pct) + '%';
 });
@@ -191,6 +194,8 @@ function trUi(state, text) {
   $('trProg').hidden = state !== 'busy';
   if (state === 'busy') $('trBar').style.width = '0%';
   $('trText').textContent = state === 'done' ? text : '';
+  $('trEdit').hidden = state !== 'done';
+  showEditor(false);
   $('trState').textContent = {
     none: whisperReady ? 'Noch kein Transkript.' : 'Einrichtung unter Einstellungen → Transkription.',
     busy: 'Wird vorbereitet …', done: '', error: text, other: 'Eine andere Aufnahme wird gerade transkribiert …',
@@ -198,13 +203,11 @@ function trUi(state, text) {
 }
 
 // Ton der Aufnahme lesen und direkt auf 16 kHz Mono umrechnen (das braucht Whisper) → 16-Bit-PCM
-async function decodePcm16k(path) {
-  if (current?.path === path) { $('trState').textContent = 'Ton wird gelesen …'; $('trBar').style.width = '3%'; }
-  const data = await (await fetch(convertFileSrc(path))).arrayBuffer();
+async function decodePcm16k(data) {
   const ctx = new OfflineAudioContext(1, 16000, 16000);
   let buf;
   try { buf = await ctx.decodeAudioData(data); }
-  catch { throw 'Die Aufnahme hat keine lesbare Tonspur.'; }
+  catch { throw 'Die Datei hat keine lesbare Tonspur oder ein nicht unterstütztes Format.'; }
   const n = buf.length, ch = buf.numberOfChannels, out = new Int16Array(n);
   const chans = Array.from({ length: ch }, (_, i) => buf.getChannelData(i));
   for (let i = 0; i < n; i++) {
@@ -225,7 +228,8 @@ async function transcribeFile(f) {
   trBusy = f.path;
   if (current?.path === f.path) trUi('busy');
   try {
-    const pcm = await decodePcm16k(f.path);
+    if (current?.path === f.path) { $('trState').textContent = 'Ton wird gelesen …'; $('trBar').style.width = '3%'; }
+    const pcm = await decodePcm16k(await (await fetch(convertFileSrc(f.path))).arrayBuffer());
     const text = await invoke('transcribe', pcm, { headers: { 'x-path': encodeURIComponent(f.path), 'x-lang': $('langSel').value, 'x-model': $('normalModel').value } });
     if (current?.path === f.path) {
       trUi('done', text || '(Keine Sprache erkannt)');
@@ -238,8 +242,54 @@ async function transcribeFile(f) {
   trBusy = null;
   renderLib();
 }
-$('trBtn').onclick = () => current && transcribeFile(current);
-$('trCancel').onclick = () => invoke('transcribe_cancel');
+$('trBtn').onclick = async () => {
+  const f = current;
+  if (!f) return;
+  if (await invoke('transcript_edited', { path: f.path }) && !await askConfirm('Neu erstellen?', 'Deine Bearbeitung wird durch eine neue Erkennung ersetzt.', 'Die allererste Fassung bleibt als .orig-Datei erhalten.', 'Neu erstellen')) return;
+  transcribeFile(f);
+};
+$('trCancel').onclick = () => { importCancelled = true; invoke('transcribe_cancel'); };
+
+/* ---------- Beliebige Audio-/Videodatei vom PC ---------- */
+// importViewing: Die Ergebnisansicht gehört gerade dem laufenden Import (es gibt noch keinen Bibliothekseintrag).
+let importName = null, importViewing = false, importCancelled = false;
+function canImport() {
+  if (isSettingsWindow) return false;
+  if (recorder || busy || meetingRunning) return toast('Beende zuerst die laufende Aufnahme bzw. das Meeting.');
+  if (trBusy) return toast('Es läuft bereits eine Transkription.');
+  if (!whisperReady) return toast('Transkriptionsmodell fehlt – unter Einstellungen → KI-Modelle installieren.');
+  return true;
+}
+async function importFile(file) {
+  if (!file || !canImport()) return;
+  $('newBtn').click();
+  trBusy = importName = file.name; importViewing = true; importCancelled = false;
+  document.body.classList.add('has-result');
+  $('emptyMsg').textContent = `„${file.name}“ wird transkribiert …`;
+  trUi('busy');
+  $('trState').textContent = 'Ton wird gelesen …';
+  document.querySelector('.review-area').scrollIntoView({block:'start'});
+  try {
+    const pcm = await decodePcm16k(await file.arrayBuffer().catch(() => { throw 'Die Datei konnte nicht gelesen werden (zu groß oder gesperrt).'; }));
+    if (importCancelled) throw 'abgebrochen';
+    const saved = await invoke('transcribe_import', pcm, { headers: { 'x-name': encodeURIComponent(file.name), 'x-lang': $('langSel').value, 'x-model': $('normalModel').value } });
+    trBusy = null;
+    const viewing = importViewing;
+    await renderLib();
+    if (viewing) { current = saved; await showResult(saved); paintLibrary(); }
+    toast('Transkript fertig und in der Mediathek gespeichert');
+  } catch (error) {
+    trBusy = null;
+    const cancelled = String(error) === 'abgebrochen';
+    if (importViewing) {
+      trUi('error', cancelled ? 'Abgebrochen.' : `Fehler: ${error?.message || error}`);
+      $('trBtn').hidden = true;
+      $('emptyMsg').textContent = `„${file.name}“ wurde nicht transkribiert.`;
+    } else if (!cancelled) toast(`Transkription fehlgeschlagen: ${error?.message || error}`);
+  }
+}
+for (const button of document.querySelectorAll('[data-import]')) button.onclick = () => canImport() && $('importInput').click();
+$('importInput').onchange = () => { const [file] = $('importInput').files; $('importInput').value = ''; importFile(file); };
 $('trCopy').onclick = async () => { await navigator.clipboard.writeText($('trText').textContent); toast('Transkript kopiert'); };
 $('trOpen').onclick = () => current && invoke('open_transcript', { path: current.path });
 

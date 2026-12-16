@@ -1,7 +1,9 @@
 ﻿# Automatischer End-to-End-Test der echten App (Kamera/Mikro simuliert, Bildschirm & Systemton echt).
-# Aufruf: powershell -File selftest.ps1 [-Exe pfad\zu\quickrec.exe] [-Mode screencam|cam|screen|recclose|transcribe|dir|meetingblocked|meetingipc|meetingnemo|meetingsegments|settingswindow]
+# Aufruf: powershell -File selftest.ps1 [-Exe pfad\zu\quickrec.exe] [-Mode screencam|cam|screen|recclose|transcribe|import|dir|meetingblocked|meetingipc|meetingnemo|meetingsegments|edit|meetingvideo|settingswindow]
 #   transcribe: Windows spricht einen deutschen Satz (simuliertes Mikrofon) -> Aufnahme -> Transkript wird geprüft.
 #               Beim ersten Mal lädt die App whisper.cpp + Modell (~500 MB).
+#   import:     Externe Audiodateien (WAV, mit ffmpeg auch OPUS/M4A/MP3/MP4) transkribieren, danach ein Video
+#               mit simulierter Kamera aufnehmen und transkribieren. Nimmt keinen Bildschirm auf.
 #   dir:        Speicherort wird auf einen Testordner umgestellt, aufgenommen, geprüft und danach zurückgesetzt.
 #   meetingblocked: Prüft sichtbare Rückmeldungen bei fehlender NVIDIA-Runtime und fehlendem Whisper.
 #   meetingipc:     Prüft, dass binäre Live-Audio-IPC-Aufrufe keine separate lang-Argument-Angabe verlangen.
@@ -12,7 +14,9 @@ param(
   [string]$Exe = "$env:TEMP\qrtarget\debug\quickrec.exe",
   [string]$Mode = 'screencam',
   [ValidatePattern('^[a-zA-Z0-9_-]*$')]
-  [string]$RunId = ''
+  [string]$RunId = '',
+  # Nur Modus import: eigene Audio-/Videodateien statt der erzeugten Testsprache (es werden Kopien verwendet).
+  [string[]]$Files = @()
 )
 $ErrorActionPreference = 'Stop'
 $outName = if ($RunId) { "qrtest-out-$RunId" } else { 'qrtest-out' }
@@ -24,7 +28,7 @@ $fakeArgs = '--use-fake-device-for-media-stream --use-fake-ui-for-media-stream -
 $env:QR_SELFTEST = $Mode
 $env:QR_DIR = "$out\rec"
 if ($Mode -eq 'dir') { $env:QR_SELFTEST = "dir|$out\neuer Ordner"; Remove-Item Env:QR_DIR }
-if ($Mode -in 'transcribe', 'meetingnemo') {
+if ($Mode -in 'transcribe', 'meetingnemo', 'import', 'meetingvideo') {
   # Echte Sprache als Mikrofon: Windows-Sprachausgabe (deutsche Stimme) erzeugt eine WAV-Datei
   $wav = "$out\sprache.wav"
   Add-Type -AssemblyName System.Speech
@@ -36,6 +40,21 @@ if ($Mode -in 'transcribe', 'meetingnemo') {
   $s.Speak('Hallo zusammen. Das ist ein Test der Aufnahme App Quick Rec. Heute zeige ich euch, wie die Transkription funktioniert.')
   $s.Dispose()
   $fakeArgs += " --use-file-for-fake-audio-capture=`"$wav`""
+  if ($Mode -eq 'import') {
+    $quellen = @($wav)
+    if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
+      foreach ($ext in 'opus', 'm4a', 'mp3', 'mp4') {
+        $ziel = "$out\sprache-$ext.$ext"
+        if ($ext -eq 'mp4') { & ffmpeg -loglevel error -f lavfi -i color=c=black:s=320x240 -i $wav -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac $ziel }
+        else { & ffmpeg -loglevel error -i $wav $ziel }
+        if (Test-Path $ziel) { $quellen += $ziel }
+      }
+    }
+    if ($Files.Count) {
+      $quellen = @($Files | ForEach-Object { (Copy-Item -LiteralPath $_ -Destination $out -PassThru).FullName })
+    }
+    $env:QR_SELFTEST = 'import|' + ($quellen -join '|')
+  }
 }
 $env:QR_SELFTEST_KEEP = '1'          # App bleibt nach dem Test offen -> wir schließen sie wie ein Mensch
 $env:QR_SELFTEST_OUT = "$out\result.json"
@@ -74,7 +93,7 @@ Start-Sleep 1
 $restFenster = @(Get-Process quickrec -ErrorAction SilentlyContinue).Count
 
 $dateien = @(Get-ChildItem $out -Recurse -File -Include *.mp4, *.webm, *.txt, *.srt, *.part | Select-Object @{n = 'Name'; e = { $_.FullName.Substring($out.Length + 1) } }, @{n = 'KB'; e = { [math]::Round($_.Length / 1KB) } })
-if ($Mode -in 'transcribe', 'dir', 'meetingblocked', 'meetingipc', 'meetingnemo', 'meetingsegments', 'settingswindow') {
+if ($Mode -in 'transcribe', 'import', 'dir', 'meetingblocked', 'meetingipc', 'meetingnemo', 'meetingsegments', 'settingswindow', 'edit', 'meetingvideo') {
   "--- Ergebnis aus der App ---"; Get-Content "$out\result.json" -Raw
   "--- Danach ---"
   "Hänger-Messungen: $haenger | Beendet nach X: $beendet nach $dauer s | Prozesse übrig: $restFenster"

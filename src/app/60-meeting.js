@@ -22,7 +22,7 @@ function setMeetingStatus(message, error = false) {
 function meetingErrorMessage(error, source) {
   const name = error?.name || '';
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-    return 'Aufnahme wurde nicht freigegeben. Bitte erlaube den Mikrofonzugriff bzw. bestätige die Windows-Audiofreigabe.';
+    return 'Aufnahme wurde nicht freigegeben. Bitte erlaube den Mikrofonzugriff bzw. bestätige die Windows-Freigabe für Audio oder Bildschirm.';
   }
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
     return 'Die gewählte Audioquelle wurde nicht gefunden. Prüfe, ob ein Mikrofon angeschlossen ist.';

@@ -105,13 +105,26 @@ window.addEventListener('quickrec:phase',event=>{
 });
 
 // Preferences are presentation-only and synchronize across every window.
+function readAppearance() {
+  try{return JSON.parse(localStorage.getItem('quickrecAppearance')||'{}');}catch{return {};}
+}
 function applyAppearance() {
-  let preferences={};try{preferences=JSON.parse(localStorage.getItem('quickrecAppearance')||'{}');}catch{}
+  const preferences=readAppearance(), theme=preferences.theme==='light'?'light':'dark';
+  document.documentElement.dataset.theme=theme;
   document.documentElement.dataset.motion=preferences.reduceMotion?'reduced':'system';
   document.documentElement.dataset.contrast=preferences.highContrast?'high':'normal';
   $('reduceMotion').checked=Boolean(preferences.reduceMotion);$('highContrast').checked=Boolean(preferences.highContrast);
+  $('themeSel').value=theme;
+  const label=theme==='light'?'Zum dunklen Modus wechseln':'Zum hellen Modus wechseln';
+  $('themeToggle').innerHTML=icon(theme==='light'?'moon':'sun');
+  $('themeToggle').title=label;$('themeToggle').setAttribute('aria-label',label);
 }
-for(const id of ['reduceMotion','highContrast']) $(id).onchange=()=>{localStorage.setItem('quickrecAppearance',JSON.stringify({reduceMotion:$('reduceMotion').checked,highContrast:$('highContrast').checked}));applyAppearance();};
+function saveAppearance(theme) {
+  localStorage.setItem('quickrecAppearance',JSON.stringify({theme,reduceMotion:$('reduceMotion').checked,highContrast:$('highContrast').checked}));
+  applyAppearance();
+}
+for(const id of ['reduceMotion','highContrast','themeSel']) $(id).onchange=()=>saveAppearance($('themeSel').value);
+$('themeToggle').onclick=()=>saveAppearance(document.documentElement.dataset.theme==='light'?'dark':'light');
 window.addEventListener('storage',event=>{if(event.key==='quickrecAppearance')applyAppearance();});applyAppearance();
 
 // The meeting studio is a real keyboard modal over the workspace.
@@ -120,9 +133,10 @@ const inertShell=[document.querySelector('.skip-link'),document.querySelector('.
 function syncMeetingUi() {
   const open=$('meetingPanel').classList.contains('show');
   $('meetingPanel').dataset.state=meetingRunning?(meetingPaused?'paused':'running'):'ready';
-  for(const id of ['meetingSource','meetingEngine','meetingDiarizationModel']) $(id).disabled=meetingRunning || $('meetingStart').disabled;
+  for(const id of ['meetingSource','meetingEngine','meetingDiarizationModel','meetingRecord']) $(id).disabled=meetingRunning || $('meetingStart').disabled;
   $('meetingMic').disabled=meetingRunning || $('meetingStart').disabled || $('meetingSource').value==='system';
-  $('meetingSave').disabled=!meetingText.trim();
+  // Während des Videos gäbe ein Zwischenstand einen zweiten, losen Eintrag.
+  $('meetingSave').disabled=!meetingText.trim()||Boolean(meetingVideo);
   $('meetingSave').lastChild.textContent=meetingRunning?'Zwischenstand speichern':'TXT & SRT speichern';
   $('meetingSave').title=meetingRunning?'Speichert die bisher finalisierten Beiträge; die Sitzung läuft weiter.':'Finalisiertes Meeting als TXT und SRT speichern';
   $('meetingCopy').disabled=!meetingText.trim();

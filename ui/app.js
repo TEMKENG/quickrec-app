@@ -47,47 +47,93 @@ function syncAiPanel(panel) {
   const enabled = context.installed && context.ready && Boolean(context.transcript.trim()) && !context.busy;
   for (const button of panel.querySelectorAll('[data-ai-action], [data-ai-ask]')) button.disabled = !enabled;
   panel.querySelector('[data-ai-question]').disabled = !enabled;
+  panel.querySelector('[data-ai-model]').disabled = context.busy;
   panel.querySelector('[data-ai-messages]').setAttribute('aria-live', context.busy ? 'off' : 'polite');
   panel.querySelector('[data-ai-install]').hidden = context.installed;
+  // Statt eines Blocks deaktivierter Bedienelemente nur den einen nächsten Schritt zeigen.
+  const hasText = Boolean(context.transcript.trim());
+  const wait = panel.querySelector('[data-ai-wait]');
+  panel.querySelector('[data-ai-body]').hidden = !(context.installed && context.ready && hasText);
+  wait.hidden = !context.installed || (context.ready && hasText);
+  wait.textContent = !context.ready && panel === transcriptAiMeeting && context.path !== 'meeting:0'
+    ? 'Fragen kannst du stellen, sobald das Meeting beendet ist.'
+    : panel === transcriptAiMeeting ? 'Nach dem Meeting kannst du hier Fragen zum Gesagten stellen.'
+      : 'Sobald ein Transkript da ist, kannst du hier Fragen dazu stellen.';
 }
 async function refreshAiStatus(panel) {
   try {
     const status = await invoke('transcript_ai_status');
     const context = aiContext(panel);
     context.installed = status.model_installed && status.cpu_runtime_installed;
+    for (const select of [panel.querySelector('[data-ai-model]'), $('aiModelSel')]) {
+      select.replaceChildren(...status.models.map(m => new Option(`${m.label}${m.installed ? '' : ` · nicht geladen (${Math.round(m.size / 1e6)} MB)`}`, m.id)));
+      select.value = status.selected;
+    }
+    $('aiModelInstall').hidden = context.installed;
+    panel.querySelector('[data-ai-install]').textContent = `Modell laden (ca. ${Math.round(status.model_size / 1e6)} MB)`;
     panel.querySelector('[data-ai-progress]').hidden = context.installed;
-    const message = context.installed
-      ? 'Modell und CPU-Fallback sind lokal bereit. NVIDIA-CUDA wird bei vorhandener NVIDIA-GPU automatisch genutzt.'
+    const line = panel.querySelector('[data-ai-status]');
+    line.textContent = context.installed
+      ? 'Lokal bereit'
       : `Lokales Modell benötigt ca. ${Math.round(status.model_size / 1e6)} MB; CPU-Fallback und optionale NVIDIA-Runtime werden automatisch eingerichtet.`;
-    panel.querySelector('[data-ai-status]').textContent = message;
+    line.title = 'Antworten entstehen auf deinem PC. Das Original bleibt unverändert. NVIDIA-CUDA wird bei vorhandener GPU genutzt.';
     syncAiPanel(panel);
   } catch (error) {
     panel.querySelector('[data-ai-status]').textContent = `Status der lokalen KI konnte nicht gelesen werden: ${error?.message || String(error)}`;
   }
 }
+// Ein Verlauf je Transkript, nur im Arbeitsspeicher dieser Sitzung.
+const aiThreads = new WeakMap();
+function threadsOf(panel) {
+  if (!aiThreads.has(panel)) aiThreads.set(panel, new Map());
+  return aiThreads.get(panel);
+}
 function setAiTranscript(panel, transcript, source, path = '', ready = true) {
   const context = aiContext(panel);
   if (context.source !== source || context.path !== path) {
-    context.history = [];
-    panel.querySelector('[data-ai-messages]').replaceChildren();
+    const threads = threadsOf(panel), list = panel.querySelector('[data-ai-messages]');
+    if (context.path) threads.set(`${context.source}|${context.path}`, { history: context.history, nodes: [...list.childNodes] });
+    const thread = threads.get(`${source}|${path}`) || { history: [], nodes: [] };
+    context.history = thread.history;
+    list.replaceChildren(...thread.nodes);
     context.source = source;
     context.path = path;
+    scrollAiThread(list);
   }
   context.transcript = transcript || '';
   context.ready = ready;
   syncAiPanel(panel);
 }
+/** Umbenennen ändert den Pfad; der Verlauf soll beim Eintrag bleiben. */
+function renameAiThread(from, to) {
+  const context = aiContext(transcriptAiMain), threads = threadsOf(transcriptAiMain);
+  if (context.path === from) context.path = to;
+  const thread = threads.get(`recording|${from}`);
+  if (thread) { threads.delete(`recording|${from}`); threads.set(`recording|${to}`, thread); }
+}
+function scrollAiThread(list) { list.scrollTop = list.scrollHeight; }
 function appendAiMessage(panel, role, content = '') {
   const message = document.createElement('div');
   message.className = `ai-message ${role}`;
-  message.textContent = content;
-  panel.querySelector('[data-ai-messages]').appendChild(message);
+  const who = document.createElement('span');
+  who.className = 'sr-only';
+  who.textContent = role === 'user' ? 'Du: ' : 'KI: ';
+  const body = document.createElement('span');
+  body.className = 'ai-content';
+  body.textContent = content;
+  const time = document.createElement('time');
+  time.className = 'ai-time';
+  time.textContent = new Date().toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' });
+  message.append(who, body, time);
+  const list = panel.querySelector('[data-ai-messages]');
+  list.appendChild(message);
+  scrollAiThread(list);
   return message;
 }
 async function runTranscriptAi(panel, question, cleanup = false) {
   const context = aiContext(panel);
   if (!context.installed) {
-    panel.querySelector('[data-ai-status]').textContent = 'Lade zuerst das lokale Mini-Modell herunter.';
+    panel.querySelector('[data-ai-status]').textContent = 'Lade zuerst das gewählte lokale Modell herunter.';
     return;
   }
   if (!context.transcript.trim() || context.busy) return;
@@ -95,47 +141,46 @@ async function runTranscriptAi(panel, question, cleanup = false) {
   panel.setAttribute('aria-busy','true');
   panel.querySelector('[data-ai-status]').textContent = cleanup ? 'Separate bereinigte Fassung wird erzeugt …' : 'Antwort wird lokal erzeugt …';
   syncAiPanel(panel);
+  const history = context.history;
   const requestId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  if (!cleanup) appendAiMessage(panel, 'user', question);
-  const answer = appendAiMessage(panel, 'assistant', '');
+  appendAiMessage(panel, 'user', cleanup ? 'Text bereinigen' : question);
+  const answer = appendAiMessage(panel, 'assistant');
   answer.classList.add('streaming');
-  const output = document.createElement('span');
-  output.className = 'ai-content';
-  answer.appendChild(output);
-  const copy = document.createElement('button');
-  copy.className = 'btn small ai-copy';
-  copy.textContent = 'Antwort kopieren';
-  copy.hidden = true;
-  copy.onclick = async () => {
-    try { await navigator.clipboard.writeText(output.textContent); toast('KI-Antwort kopiert'); }
-    catch (error) { toast(`Kopieren fehlgeschlagen: ${error?.message || String(error)}`); }
-  };
+  const output = answer.querySelector('.ai-content');
   transcriptAiRequests.set(requestId, { answer:output, content:'' });
   try {
-    if (cleanup) {
-      await invoke('cleanup_transcript', { requestId, transcript:context.transcript });
-    } else {
-      await invoke('ask_transcript_ai', { requestId, transcript:context.transcript, question, history:context.history });
-    }
-    const request = transcriptAiRequests.get(requestId);
-    const response = request?.content.trim() || '';
+    if (cleanup) await invoke('cleanup_transcript', { requestId, transcript:context.transcript });
+    else await invoke('ask_transcript_ai', { requestId, transcript:context.transcript, question, history });
+    const response = transcriptAiRequests.get(requestId)?.content.trim() || '';
     output.textContent = response || 'Die lokale KI hat keine Antwort zurückgegeben.';
-    answer.appendChild(copy);
-    copy.hidden = !response;
-    if (!cleanup && response) context.history.push({ role:'user', content:question }, { role:'assistant', content:response });
-    if (cleanup && response) answer.dataset.cleanedTranscript = response;
-    panel.querySelector('[data-ai-messages]').scrollTop = panel.querySelector('[data-ai-messages]').scrollHeight;
+    if (response) {
+      const copy = document.createElement('button');
+      copy.className = 'btn small ghost ai-copy';
+      copy.textContent = 'Kopieren';
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(output.textContent); toast('KI-Antwort kopiert'); }
+        catch (error) { toast(`Kopieren fehlgeschlagen: ${error?.message || String(error)}`); }
+      };
+      answer.appendChild(copy);
+      if (!cleanup) history.push({ role:'user', content:question }, { role:'assistant', content:response });
+      else answer.dataset.cleanedTranscript = response;
+    }
+    panel.querySelector('[data-ai-status]').textContent = 'Fertig · bitte am Original prüfen';
   } catch (error) {
-    answer.textContent = `Fehler: ${error?.message || String(error)}`;
+    output.textContent = `Fehler: ${error?.message || String(error)}`;
     panel.querySelector('[data-ai-status]').textContent = 'Die lokale KI-Anfrage ist fehlgeschlagen.';
   } finally {
     transcriptAiRequests.delete(requestId);
     context.busy = false;
     panel.setAttribute('aria-busy','false');
     answer.classList.remove('streaming');
-    if (!answer.textContent.startsWith('Fehler:')) panel.querySelector('[data-ai-status]').textContent = 'Fertig · Lokal erzeugt. Bitte prüfe wichtige Aussagen am Original.';
+    scrollAiThread(panel.querySelector('[data-ai-messages]'));
     syncAiPanel(panel);
   }
+}
+async function chooseAiModel(model) {
+  try { await invoke('set_transcript_ai_model', { model }); }
+  catch (error) { toast(`Modellwahl fehlgeschlagen: ${error?.message || String(error)}`); }
 }
 document.addEventListener('click', async event => {
   const button = event.target.closest('[data-ai-install], [data-ai-action], [data-ai-ask]');
@@ -180,7 +225,7 @@ document.addEventListener('click', async event => {
   await runTranscriptAi(panel, question);
 });
 document.addEventListener('keydown', event => {
-  if (event.key !== 'Enter' || !event.ctrlKey || !event.target.matches('[data-ai-question]')) return;
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || !event.target.matches('[data-ai-question]')) return;
   event.preventDefault();
   event.target.closest('.ai-panel').querySelector('[data-ai-ask]').click();
 });
@@ -189,7 +234,19 @@ listen('transcript-ai-token', ({ payload }) => {
   if (!request) return;
   request.content += payload.token;
   request.answer.textContent = request.content;
+  const list = request.answer.closest('[data-ai-messages]');
+  if (list) scrollAiThread(list);
 });
+document.addEventListener('change', event => {
+  if (event.target.matches('[data-ai-model], #aiModelSel')) chooseAiModel(event.target.value);
+});
+$('aiModelInstall').onclick = async () => {
+  $('aiModelInstall').disabled = true;
+  $('aiModelNote').textContent = 'Modell wird geladen …';
+  try { await invoke('transcript_ai_install'); $('aiModelNote').textContent = ''; }
+  catch (error) { $('aiModelNote').textContent = `Installation fehlgeschlagen: ${error?.message || String(error)}`; }
+  $('aiModelInstall').disabled = false;
+};
 listen('transcript-ai-progress', ({ payload }) => {
   const kind = payload.kind === 'model' ? 'Modell' : payload.kind === 'runtime-cuda' ? 'NVIDIA-Runtime' : 'CPU-Runtime';
   const percent = payload.total ? Math.min(100, Math.round(payload.done / payload.total * 100)) : 0;
@@ -298,9 +355,11 @@ function meetingModelStatus(model) {
   }
   return model.status;
 }
+// Engines für gespeicherte Aufnahmen und Dateien (Batch); Meetings kennen nur Whisper Small und Nemotron.
+const isBatchModel = id => id.startsWith('whisper-') || id === 'sherpa-parakeet-v3';
 function modelsForScope() {
   return modelCatalogCache.filter(model => modelScope === 'normal'
-    ? model.id.startsWith('whisper-')
+    ? isBatchModel(model.id)
     : ['whisper-small', 'nemotron-3.5', 'nemotron-3-diarization'].includes(model.id));
 }
 function renderModelDetails() {
@@ -334,7 +393,7 @@ function renderModelDetails() {
     for (const [key, value] of Object.entries(dataset)) button.setAttribute(`data-${key}`, value);
     actions.appendChild(button);
   };
-  const installedWhisper = model.id.startsWith('whisper-') && model.status.startsWith('installiert');
+  const installedBatch = isBatchModel(model.id) && model.status.startsWith('installiert');
   const selected = modelScope === 'normal' ? model.selected_normal : model.selected_meeting;
   if (model.id === 'nemotron-3-diarization') {
     if (!nemoRuntimeInstalled) addButton('NeMo-Speech.cpp installieren', {'nemo-install':''});
@@ -344,7 +403,7 @@ function renderModelDetails() {
     if (!nemoRuntimeInstalled) addButton('NeMo-Speech.cpp installieren', {'nemo-install':''});
     else if (!nemoModelInstalled) addButton('Nemotron-ASR installieren', {'nemo-model':model.id});
     else addButton(selected ? 'Ausgewählt' : 'Als Meeting-Modell wählen', {model:model.id, use:'meeting'}, selected);
-  } else if (!installedWhisper) {
+  } else if (!installedBatch) {
     addButton('Modell installieren', {'whisper-install':model.id});
   } else {
     addButton(selected ? 'Ausgewählt' : 'Als Standard wählen', {model:model.id, use:modelScope}, selected);
@@ -374,7 +433,7 @@ async function refreshModels() {
       if (m.provider.includes('NeMo-Speech.cpp')) {
         m.status = meetingModelStatus(m);
       }
-      if (m.id.startsWith('whisper-')) {
+      if (isBatchModel(m.id)) {
         const installed = m.status.startsWith('installiert');
         normal.add(new Option(`${m.name} · ${installed ? 'installiert' : 'Download erforderlich'}`, m.id));
       }
@@ -577,10 +636,10 @@ async function installWhisperModel(button, model) {
   $('whisperText').textContent = `${model} wird heruntergeladen und die Prüfsumme geprüft …`;
   try {
     await invoke('whisper_model_install', {model});
-    toast('Whisper-Modell installiert');
+    toast('Modell installiert');
     await refreshModels();
   } catch (error) {
-    setStatus(`Whisper-Modell konnte nicht installiert werden: ${error?.message || String(error)}`, 'err');
+    setStatus(`Modell konnte nicht installiert werden: ${error?.message || String(error)}`, 'err');
     toast('Modellinstallation fehlgeschlagen: ' + (error?.message || error));
   } finally {
     $('setupProg').hidden = true;
@@ -625,7 +684,7 @@ const getMic = () => navigator.mediaDevices.getUserMedia({ audio: { deviceId: $(
 
 async function start() {
   if (busy || recorder) return;
-  if (meetingRunning) return toast('Beende zuerst das laufende Meeting.');
+  if (meetingRunning || meetingVideo || meetingStreams.length) return toast('Beende zuerst das laufende Meeting.');
   if (!FORMATS.length) return setStatus('Aufnahme wird von dieser Windows-Version nicht unterstützt.', 'err');
   window.dispatchEvent(new CustomEvent('quickrec:phase', {detail:'preparing'}));
   busy = true; cancelled = false; streams = []; $('startBtn').disabled = true;
@@ -752,10 +811,11 @@ $('dirBtn').onclick = async () => {
   const cur = await invoke('get_dir');
   const sel = await invoke('plugin:dialog|open', { options: { directory: true, title: 'Speicherort für Aufnahmen wählen', defaultPath: cur.path } });
   if (!sel) return;
+  await saveDrafts();
   try { await invoke('set_dir', { path: sel }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Neuer Speicherort – neue Aufnahmen landen dort.'); }
   catch (e) { setStatus(String(e), 'err'); }
 };
-$('dirReset').onclick = async () => { await invoke('set_dir', { path: null }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Speicherort: Videos\\QuickRec'); };
+$('dirReset').onclick = async () => { await saveDrafts(); await invoke('set_dir', { path: null }); await refreshDir(); $('newBtn').click(); renderLib(); toast('Speicherort: Videos\\QuickRec'); };
 
 /* ---------- Transkription (lokal mit whisper.cpp) ---------- */
 let whisperReady = false, whisperSmallReady = false, trBusy = null;
@@ -770,6 +830,8 @@ async function refreshWhisper() {
   $('whisperBox').classList.toggle('ok', whisperReady);
   $('whisperText').textContent = whisperReady
     ? `${selectedModel} bereit – Transkription läuft offline auf deinem PC.`
+    : selectedModel === 'sherpa-parakeet-v3'
+      ? 'sherpa-onnx und das Parakeet-Modell werden einmalig heruntergeladen (ca. 705 MB).'
     : !selected.cli_installed
       ? 'whisper.cpp und das gewählte Sprachmodell werden einmalig heruntergeladen.'
       : `Das gewählte Modell ${selectedModel} ist noch nicht installiert. Lade es einmalig über „Whisper-Modell installieren“ herunter.`;
@@ -797,7 +859,7 @@ listen('whisper-setup', ({ payload: p }) => {
   $('setupBar').style.width = (p.total ? (p.done / p.total) * 100 : 0) + '%';
 });
 listen('transcribe-progress', ({ payload: p }) => {
-  if (!current || p.path !== current.path) return;
+  if (p.path !== (importViewing ? importName : current?.path)) return;
   $('trState').textContent = p.phase === 'audio' ? 'Ton wird gelesen …' : p.phase === 'text' ? `Sprache wird erkannt … ${p.pct}%` : 'Fertig';
   $('trBar').style.width = (p.phase === 'audio' ? 3 : p.pct) + '%';
 });
@@ -812,6 +874,8 @@ function trUi(state, text) {
   $('trProg').hidden = state !== 'busy';
   if (state === 'busy') $('trBar').style.width = '0%';
   $('trText').textContent = state === 'done' ? text : '';
+  $('trEdit').hidden = state !== 'done';
+  showEditor(false);
   $('trState').textContent = {
     none: whisperReady ? 'Noch kein Transkript.' : 'Einrichtung unter Einstellungen → Transkription.',
     busy: 'Wird vorbereitet …', done: '', error: text, other: 'Eine andere Aufnahme wird gerade transkribiert …',
@@ -819,13 +883,11 @@ function trUi(state, text) {
 }
 
 // Ton der Aufnahme lesen und direkt auf 16 kHz Mono umrechnen (das braucht Whisper) → 16-Bit-PCM
-async function decodePcm16k(path) {
-  if (current?.path === path) { $('trState').textContent = 'Ton wird gelesen …'; $('trBar').style.width = '3%'; }
-  const data = await (await fetch(convertFileSrc(path))).arrayBuffer();
+async function decodePcm16k(data) {
   const ctx = new OfflineAudioContext(1, 16000, 16000);
   let buf;
   try { buf = await ctx.decodeAudioData(data); }
-  catch { throw 'Die Aufnahme hat keine lesbare Tonspur.'; }
+  catch { throw 'Die Datei hat keine lesbare Tonspur oder ein nicht unterstütztes Format.'; }
   const n = buf.length, ch = buf.numberOfChannels, out = new Int16Array(n);
   const chans = Array.from({ length: ch }, (_, i) => buf.getChannelData(i));
   for (let i = 0; i < n; i++) {
@@ -846,7 +908,8 @@ async function transcribeFile(f) {
   trBusy = f.path;
   if (current?.path === f.path) trUi('busy');
   try {
-    const pcm = await decodePcm16k(f.path);
+    if (current?.path === f.path) { $('trState').textContent = 'Ton wird gelesen …'; $('trBar').style.width = '3%'; }
+    const pcm = await decodePcm16k(await (await fetch(convertFileSrc(f.path))).arrayBuffer());
     const text = await invoke('transcribe', pcm, { headers: { 'x-path': encodeURIComponent(f.path), 'x-lang': $('langSel').value, 'x-model': $('normalModel').value } });
     if (current?.path === f.path) {
       trUi('done', text || '(Keine Sprache erkannt)');
@@ -859,8 +922,54 @@ async function transcribeFile(f) {
   trBusy = null;
   renderLib();
 }
-$('trBtn').onclick = () => current && transcribeFile(current);
-$('trCancel').onclick = () => invoke('transcribe_cancel');
+$('trBtn').onclick = async () => {
+  const f = current;
+  if (!f) return;
+  if (await invoke('transcript_edited', { path: f.path }) && !await askConfirm('Neu erstellen?', 'Deine Bearbeitung wird durch eine neue Erkennung ersetzt.', 'Die allererste Fassung bleibt als .orig-Datei erhalten.', 'Neu erstellen')) return;
+  transcribeFile(f);
+};
+$('trCancel').onclick = () => { importCancelled = true; invoke('transcribe_cancel'); };
+
+/* ---------- Beliebige Audio-/Videodatei vom PC ---------- */
+// importViewing: Die Ergebnisansicht gehört gerade dem laufenden Import (es gibt noch keinen Bibliothekseintrag).
+let importName = null, importViewing = false, importCancelled = false;
+function canImport() {
+  if (isSettingsWindow) return false;
+  if (recorder || busy || meetingRunning) return toast('Beende zuerst die laufende Aufnahme bzw. das Meeting.');
+  if (trBusy) return toast('Es läuft bereits eine Transkription.');
+  if (!whisperReady) return toast('Transkriptionsmodell fehlt – unter Einstellungen → KI-Modelle installieren.');
+  return true;
+}
+async function importFile(file) {
+  if (!file || !canImport()) return;
+  $('newBtn').click();
+  trBusy = importName = file.name; importViewing = true; importCancelled = false;
+  document.body.classList.add('has-result');
+  $('emptyMsg').textContent = `„${file.name}“ wird transkribiert …`;
+  trUi('busy');
+  $('trState').textContent = 'Ton wird gelesen …';
+  document.querySelector('.review-area').scrollIntoView({block:'start'});
+  try {
+    const pcm = await decodePcm16k(await file.arrayBuffer().catch(() => { throw 'Die Datei konnte nicht gelesen werden (zu groß oder gesperrt).'; }));
+    if (importCancelled) throw 'abgebrochen';
+    const saved = await invoke('transcribe_import', pcm, { headers: { 'x-name': encodeURIComponent(file.name), 'x-lang': $('langSel').value, 'x-model': $('normalModel').value } });
+    trBusy = null;
+    const viewing = importViewing;
+    await renderLib();
+    if (viewing) { current = saved; await showResult(saved); paintLibrary(); }
+    toast('Transkript fertig und in der Mediathek gespeichert');
+  } catch (error) {
+    trBusy = null;
+    const cancelled = String(error) === 'abgebrochen';
+    if (importViewing) {
+      trUi('error', cancelled ? 'Abgebrochen.' : `Fehler: ${error?.message || error}`);
+      $('trBtn').hidden = true;
+      $('emptyMsg').textContent = `„${file.name}“ wurde nicht transkribiert.`;
+    } else if (!cancelled) toast(`Transkription fehlgeschlagen: ${error?.message || error}`);
+  }
+}
+for (const button of document.querySelectorAll('[data-import]')) button.onclick = () => canImport() && $('importInput').click();
+$('importInput').onchange = () => { const [file] = $('importInput').files; $('importInput').value = ''; importFile(file); };
 $('trCopy').onclick = async () => { await navigator.clipboard.writeText($('trText').textContent); toast('Transkript kopiert'); };
 $('trOpen').onclick = () => current && invoke('open_transcript', { path: current.path });
 
@@ -871,6 +980,9 @@ async function quitApp() {
   if (quitting) return;
   quitting = true;
   try { await invoke('transcribe_cancel'); } catch {}
+  await saveDrafts();
+  // Laufendes Meeting mit Video erst vollständig speichern.
+  if (meetingVideo) { try { await stopMeeting(); } catch (error) { console.error(error); } }
   // An inactive recorder can still have a queued stop event; never exit before its save handler.
   if (recorder) { if (recorder.state !== 'inactive') recorder.stop(); return; }
   if (finishing) return; // finish() owns shutdown while queued chunks are being saved
@@ -879,12 +991,13 @@ async function quitApp() {
 }
 
 async function showResult(f) {
+  importViewing = false;
   document.body.classList.add('has-result');
   const isTranscriptOnly = f.ext?.toLowerCase() === 'txt';
   const p = $('player');
   if (isTranscriptOnly) {
     p.pause(); p.removeAttribute('src'); p.load(); p.style.display = 'none';
-    $('emptyMsg').textContent = 'Gespeichertes Meeting-Transkript · lokale KI-Auswertung verfügbar';
+    $('emptyMsg').textContent = 'Gespeichertes Transkript · lokale KI-Auswertung verfügbar';
     $('emptyMsg').style.display = '';
   } else {
     p.src = convertFileSrc(f.path); p.style.display = ''; $('emptyMsg').style.display = 'none';
@@ -900,6 +1013,7 @@ async function showResult(f) {
   trUi(text != null ? 'done' : 'none', text);
   $('trBtn').hidden = isTranscriptOnly;
   setAiTranscript(transcriptAiMain, text || '', 'recording', f.path);
+  if (transcriptDrafts.has(f.path)) showEditor(true);
 }
 
 /* ---------- Bibliothek ---------- */
@@ -952,7 +1066,7 @@ function paintLibrary() {
       preview.appendChild(video); libraryObserver.observe(video);
     } else preview.innerHTML = icon('text');
     const type = document.createElement('span'); type.className = 'item-type';
-    type.textContent = transcriptOnly ? 'MEETING / TXT' : f.ext.toUpperCase(); preview.appendChild(type);
+    type.textContent = transcriptOnly ? 'TRANSKRIPT' : f.ext.toUpperCase(); preview.appendChild(type);
     el.appendChild(preview);
     const meta = document.createElement('div'); meta.className = 'meta';
     const title = document.createElement('b'); title.textContent = f.name; title.title = f.name;
@@ -976,6 +1090,7 @@ function paintLibrary() {
       if (!await confirmTrash(f.name)) return;
       try {
         if (current?.path === f.path) $('newBtn').click();
+        transcriptDrafts.delete(f.path);
         await invoke('trash_file',{path:f.path}); await renderLib(); toast('In den Papierkorb verschoben.');
       } catch(error) { toast(`Löschen fehlgeschlagen: ${error}`); }
     };
@@ -983,8 +1098,14 @@ function paintLibrary() {
   }
 }
 function confirmTrash(name) {
+  return askConfirm('Aufnahme entfernen?', `„${name}“ entfernen?`, 'Video und zugehörige Transkripte werden in den Windows-Papierkorb verschoben.', 'In den Papierkorb');
+}
+function askConfirm(title, message, hint, confirmLabel) {
   const dialog = $('confirmDialog');
-  $('confirmMessage').textContent = `„${name}“ entfernen?`;
+  $('confirmTitle').textContent = title;
+  $('confirmMessage').textContent = message;
+  $('confirmHint').textContent = hint;
+  $('confirmOkLabel').textContent = confirmLabel;
   return new Promise(resolve => {
     dialog.addEventListener('close', () => resolve(dialog.returnValue === 'delete'), {once:true});
     dialog.returnValue = 'cancel'; dialog.showModal();
@@ -998,6 +1119,7 @@ $('startBtn').onclick = start;
 $('showBtn').onclick = () => current && invoke('show_item', { path: current.path });
 $('folderBtn').onclick = () => invoke('open_folder');
 $('newBtn').onclick = () => {
+  importViewing = false;
   const p = $('player'); p.pause(); p.removeAttribute('src'); p.load(); p.style.display = 'none';
   document.body.classList.remove('has-result');
   $('result').classList.remove('show'); $('trPanel').hidden = true;
@@ -1009,7 +1131,13 @@ $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') e.targe
 $('nameInput').onchange = async () => {
   if (!current || !$('nameInput').value.trim()) return;
   const p = $('player'), t = p.currentTime; p.pause(); p.removeAttribute('src'); p.load(); // Datei freigeben
-  try { current = await invoke('rename', { path: current.path, name: $('nameInput').value }); toast('Umbenannt'); }
+  try {
+    const from = current.path;
+    current = await invoke('rename', { path: from, name: $('nameInput').value });
+    if (transcriptDrafts.has(from)) { transcriptDrafts.set(current.path, transcriptDrafts.get(from)); transcriptDrafts.delete(from); }
+    renameAiThread(from, current.path);
+    toast('Umbenannt');
+  }
   catch (e) { toast('Umbenennen fehlgeschlagen: ' + e); }
   await showResult(current); $('player').currentTime = t; await renderLib();
 };
@@ -1024,6 +1152,134 @@ listen('cmd', ({ payload: c }) => {
 });
 window.addEventListener('keydown', e => { if (e.key === 'F5' || (e.ctrlKey && e.key === 'r')) e.preventDefault(); });
 
+/* ---------- Transkript bearbeiten ---------- */
+// Ungespeicherte Entwürfe bleiben pro Eintrag erhalten, bis sie gespeichert oder verworfen werden.
+const transcriptDrafts = new Map();
+
+function showEditor(open) {
+  $('trEditor').hidden = !open;
+  $('trSave').hidden = $('trDiscard').hidden = !open;
+  if (!open) { syncTranscript(); return; }
+  $('trEditor').value = transcriptDrafts.get(current.path);
+  $('trText').textContent = '';
+  for (const id of ['trBtn', 'trEdit', 'trCopy', 'trOpen']) $(id).hidden = true;
+  $('trState').textContent = 'Bearbeitung · noch nicht gespeichert';
+  syncTranscript();
+}
+async function writeDraft(path) {
+  const state = await invoke('save_transcript', { path, text: transcriptDrafts.get(path) });
+  transcriptDrafts.delete(path);
+  return state;
+}
+/** Vor Beenden oder Ordnerwechsel: offene Entwürfe sichern (das Original bleibt ohnehin als .orig liegen). */
+async function saveDrafts() {
+  for (const path of [...transcriptDrafts.keys()]) {
+    try { await writeDraft(path); } catch (error) { console.error(error); toast(`Entwurf nicht gespeichert: ${error}`); }
+  }
+}
+async function reopenResult() {
+  const f = current;
+  if (!f) return;
+  await showResult(f);
+  await renderLib();
+}
+$('trEdit').onclick = async () => {
+  if (!current || trBusy === current.path) return;
+  const path = current.path;
+  const text = await invoke('read_transcript', { path });
+  if (text == null || current?.path !== path) return;
+  transcriptDrafts.set(path, text);
+  showEditor(true);
+  $('trEditor').focus();
+};
+$('trEditor').addEventListener('input', () => current && transcriptDrafts.set(current.path, $('trEditor').value));
+$('trDiscard').onclick = async () => {
+  if (!current) return;
+  transcriptDrafts.delete(current.path);
+  await reopenResult();
+};
+$('trSave').onclick = async () => {
+  if (!current) return;
+  if (!$('trEditor').value.trim()) return toast('Ein leeres Transkript wird nicht gespeichert.');
+  try {
+    const state = await writeDraft(current.path);
+    await reopenResult();
+    toast(state === 'kept' ? 'Gespeichert. Untertitel behalten den alten Wortlaut (Zeilenzahl geändert).' : 'Transkript gespeichert');
+  } catch (error) { toast(`Speichern fehlgeschlagen: ${error}`); }
+};
+$('trEditor').addEventListener('keydown', event => {
+  if (event.ctrlKey && event.key === 's') { event.preventDefault(); $('trSave').click(); }
+});
+/* ---------- Video und Transkript synchron ---------- */
+// Zeitmarken kommen aus der .srt neben dem Video; die Zuordnung zu Textzeilen rechnet das Backend.
+let syncData = null, syncRequest = 0, syncScrolledAt = 0, syncTimer = 0;
+
+async function syncTranscript() {
+  const request = ++syncRequest, path = current?.path, editing = !$('trEditor').hidden;
+  const text = editing ? $('trEditor').value : $('trText').textContent;
+  let data = null;
+  if (path && $('player').getAttribute('src') && text) data = await invoke('transcript_timeline', { path, text });
+  if (request !== syncRequest) return;
+  syncData = data?.cues.length ? data : null;
+  document.body.classList.toggle('synced', Boolean(syncData));
+  $('trNow').hidden = true;
+  $('trMirror').hidden = !editing;
+  if (editing) markRows($('trMirror'), text); else if (syncData?.lines) markRows($('trText'), text);
+  syncPlayhead();
+}
+/** Jeden Beitrag in ein eigenes Element setzen; der sichtbare Text bleibt Zeichen für Zeichen gleich. */
+function markRows(box, text) {
+  const rows = text.split('\n'), nodes = [];
+  let next = 0;
+  (syncData?.lines || []).forEach(([first, last], index) => {
+    if (first > next) nodes.push(rows.slice(next, first).join('\n') + '\n');
+    const cue = document.createElement('span');
+    cue.className = 'cue';
+    cue.dataset.cue = index;
+    cue.textContent = rows.slice(first, last + 1).join('\n');
+    nodes.push(cue);
+    next = last + 1;
+    if (next < rows.length) nodes.push('\n');
+  });
+  if (next < rows.length) nodes.push(rows.slice(next).join('\n'));
+  // Die Spiegelfläche braucht am Ende eine Leerzeile wie das Textfeld.
+  if (box.id === 'trMirror') nodes.push('\n ');
+  box.replaceChildren(...nodes);
+}
+function syncPlayhead() {
+  const editing = !$('trEditor').hidden, box = editing ? $('trMirror') : $('trText');
+  const time = $('player').currentTime * 1000;
+  const index = syncData ? syncData.cues.findLastIndex(cue => cue.start <= time + 50) : -1;
+  const previous = box.querySelector('.cue.now');
+  const now = syncData?.lines && index >= 0 ? box.querySelector(`[data-cue="${index}"]`) : null;
+  // Ohne eindeutige Zuordnung nur den gesprochenen Untertitel nennen statt eine Zeile zu raten.
+  $('trNow').hidden = !(syncData && !syncData.lines && index >= 0);
+  if (!$('trNow').hidden) $('trNow').textContent = `Gerade gesprochen: ${syncData.cues[index].text}`;
+  if (previous !== now) previous?.classList.remove('now');
+  if (!now || previous === now) return;
+  now.classList.add('now');
+  const scroller = editing ? $('trEditor') : box;
+  if (Date.now() - syncScrolledAt > 4000 && !(editing && document.activeElement === scroller)) {
+    scroller.scrollTop = Math.max(0, now.offsetTop - scroller.clientHeight / 3);
+    if (editing) box.scrollTop = scroller.scrollTop;
+  }
+}
+for (const type of ['timeupdate', 'seeked']) $('player').addEventListener(type, syncPlayhead);
+for (const id of ['trText', 'trEditor']) for (const type of ['wheel', 'pointerdown']) $(id).addEventListener(type, () => { syncScrolledAt = Date.now(); }, { passive:true });
+$('trEditor').addEventListener('scroll', () => { $('trMirror').scrollTop = $('trEditor').scrollTop; });
+$('trEditor').addEventListener('input', () => {
+  // Sofort den Text nachziehen, die Zuordnung kurz danach neu berechnen.
+  clearTimeout(syncTimer);
+  markRows($('trMirror'), $('trEditor').value);
+  syncData = syncData && { ...syncData, lines:null };
+  syncTimer = setTimeout(syncTranscript, 400);
+});
+$('trText').addEventListener('click', event => {
+  const cue = event.target.closest('.cue');
+  if (!cue || !syncData || !window.getSelection().isCollapsed) return;
+  syncScrolledAt = 0;
+  $('player').currentTime = syncData.cues[cue.dataset.cue].start / 1000;
+});
 /* ---------- Meeting-Modus: getrennte Audiostreams und strukturierte Live-Transkription ---------- */
 let meetingStreams = [], meetingAudioSources = {}, meetingAudioContext = null, meetingProcessors = [], meetingSources = [];
 let meetingFlushTimer = null, meetingQueue = Promise.resolve(), meetingPcmSamples = [], meetingPcmBySource = {};
@@ -1048,7 +1304,7 @@ function setMeetingStatus(message, error = false) {
 function meetingErrorMessage(error, source) {
   const name = error?.name || '';
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
-    return 'Aufnahme wurde nicht freigegeben. Bitte erlaube den Mikrofonzugriff bzw. bestätige die Windows-Audiofreigabe.';
+    return 'Aufnahme wurde nicht freigegeben. Bitte erlaube den Mikrofonzugriff bzw. bestätige die Windows-Freigabe für Audio oder Bildschirm.';
   }
   if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
     return 'Die gewählte Audioquelle wurde nicht gefunden. Prüfe, ob ein Mikrofon angeschlossen ist.';
@@ -1292,6 +1548,134 @@ function meetingNemoMessage(event, socket) {
     meetingNemoCommitResolvers[source]?.committed?.();
   }
 }
+/* ---------- Meeting: optional zusätzlich Video aufnehmen ---------- */
+// Eigener Recorder: die Videoaufnahme des Studios (finish, Auto-Transkript, Fensterphasen) bleibt unberührt.
+let meetingVideo = null, meetingVideoPath = null, meetingVideoPauses = [];
+
+const RECORD_LABEL = { screen:'Bildschirm', cam:'Kamera', both:'Bildschirm + Kamera' };
+const RECORD_HINT = {
+  '':'Es wird kein Video aufgezeichnet, nur das Transkript.',
+  screen:'Aufgezeichnet werden der Bildschirm, der Ton und das Transkript. Deine Kamera bleibt aus.',
+  cam:'Aufgezeichnet werden deine Kamera, der Ton und das Transkript. Der Bildschirm wird nicht aufgezeichnet.',
+  both:'Aufgezeichnet werden Bildschirm und Kamera gleichzeitig (Kamera unten rechts im selben Video), der Ton und das Transkript.',
+};
+function showRecordHint() { $('meetingRecordHint').textContent = RECORD_HINT[$('meetingRecord').value]; }
+$('meetingRecord').addEventListener('change', showRecordHint);
+showRecordHint();
+
+/** Zeigt, was gerade im Video landet: dieselbe Spur, die auch der Recorder bekommt. */
+function showMeetingPreview(kind, track, paused = false) {
+  $('meetingPreview').hidden = $('meetingRecInfo').hidden = !kind;
+  $('meetingPreviewVideo').srcObject = track ? new MediaStream([track]) : $('meetingPreviewVideo').srcObject;
+  if (!kind) { $('meetingPreviewVideo').srcObject = null; return; }
+  const text = `${paused ? 'Video pausiert' : 'Video läuft'}: ${RECORD_LABEL[kind]}`;
+  $('meetingRecInfo').textContent = $('meetingPreviewLabel').textContent = text;
+  $('meetingRecInfo').classList.toggle('paused', paused);
+}
+/** Bildschirm mit Kamerabild unten rechts in ein gemeinsames Video rechnen. */
+async function composeScreenCam(screenTrack, camTrack) {
+  const [screen, cam] = await Promise.all([screenTrack, camTrack].map(async track => {
+    const video = document.createElement('video');
+    video.muted = true;
+    video.srcObject = new MediaStream([track]);
+    await video.play();
+    return video;
+  }));
+  const scale = Math.min(1, 1920 / screen.videoWidth, 1080 / screen.videoHeight);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(screen.videoWidth * scale / 2) * 2;
+  canvas.height = Math.round(screen.videoHeight * scale / 2) * 2;
+  const paint = canvas.getContext('2d');
+  const draw = () => {
+    paint.fillStyle = '#000';
+    paint.fillRect(0, 0, canvas.width, canvas.height);
+    const fit = Math.min(canvas.width / screen.videoWidth, canvas.height / screen.videoHeight);
+    const sw = screen.videoWidth * fit, sh = screen.videoHeight * fit;
+    paint.drawImage(screen, (canvas.width - sw) / 2, (canvas.height - sh) / 2, sw, sh);
+    const width = canvas.width / 4, height = width * cam.videoHeight / cam.videoWidth, gap = canvas.width / 64;
+    paint.drawImage(cam, canvas.width - width - gap, canvas.height - height - gap, width, height);
+  };
+  draw();
+  // Takt aus einem Worker: Zeitgeber der Seite werden bei minimiertem Fenster auf 1 Bild/s gedrosselt.
+  const url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type:'text/javascript' }));
+  const clock = new Worker(url);
+  clock.onmessage = draw;
+  const stream = canvas.captureStream(30);
+  return { stream, stop: () => { clock.terminate(); URL.revokeObjectURL(url); screen.srcObject = cam.srcObject = null; } };
+}
+
+async function prepareMeetingVideo(kind, display, context) {
+  if (!FORMATS.length) throw new Error('Videoaufnahme wird von dieser Windows-Version nicht unterstützt.');
+  let videoStream = display, camStream = null, composed = null;
+  if (kind !== 'screen') { camStream = await getCam(); meetingStreams.push(camStream); }
+  if (kind === 'cam') videoStream = camStream;
+  if (!videoStream?.getVideoTracks()[0]) throw new Error('Kein Videosignal verfügbar.');
+  if (kind === 'both') {
+    composed = await composeScreenCam(display.getVideoTracks()[0], camStream.getVideoTracks()[0]);
+    meetingStreams.push(composed.stream);
+    videoStream = composed.stream;
+  }
+  const videoTrack = videoStream.getVideoTracks()[0];
+  const destination = context.createMediaStreamDestination();
+  for (const stream of Object.values(meetingAudioSources)) {
+    if (stream.getAudioTracks().length) context.createMediaStreamSource(stream).connect(destination);
+  }
+  const format = FORMATS[$('fmtSel').value || 0];
+  await invoke('rec_begin', { ext: extOf(format[0]) });
+  const recorder = new MediaRecorder(new MediaStream([videoTrack, ...destination.stream.getAudioTracks()]), { mimeType: format[0], videoBitsPerSecond: 5_000_000 });
+  const video = { recorder, kind, ext: extOf(format[0]), queue: Promise.resolve(), pauses: [], failed: null,
+    release: () => { composed?.stop(); showMeetingPreview(''); } };
+  showMeetingPreview(kind, videoTrack);
+  recorder.ondataavailable = event => {
+    if (!event.data.size) return;
+    video.queue = video.queue.then(async () => invoke('rec_chunk', new Uint8Array(await event.data.arrayBuffer())))
+      .catch(error => { video.failed = error; });
+  };
+  video.stopped = new Promise(resolve => { recorder.onstop = resolve; });
+  meetingVideo = video;
+}
+function pauseMeetingVideo(paused) {
+  if (!meetingVideo || meetingVideo.recorder.state === 'inactive') return;
+  if (paused) { meetingVideo.recorder.pause(); meetingVideo.pauses.push({ from: Date.now() - meetingStartedAt, length: null }); }
+  else {
+    meetingVideo.recorder.resume();
+    const pause = meetingVideo.pauses.at(-1);
+    if (pause) pause.length = Date.now() - meetingStartedAt - pause.from;
+  }
+  showMeetingPreview(meetingVideo.kind, null, paused);
+}
+/** Untertitelzeit des Videos: Pausen fehlen im Video, also auch in den Zeitmarken. */
+function videoOffset(offsetMs, pauses) {
+  return offsetMs - pauses.reduce((sum, p) => sum + Math.max(0, Math.min(offsetMs - p.from, p.length ?? Infinity)), 0);
+}
+/** Beendet den Recorder und speichert die Datei. Liefert den Bibliothekseintrag oder wirft. */
+async function finishMeetingVideo() {
+  const video = meetingVideo;
+  if (!video) return null;
+  video.saving ||= (async () => {
+    try {
+      if (video.recorder.state !== 'inactive') { video.recorder.stop(); await video.stopped; }
+      video.release();
+      await video.queue;
+      if (video.failed) throw video.failed;
+      return await invoke('rec_end', { name: meetingFilenameStem(meetingStartedAt), ext: video.ext });
+    } catch (error) {
+      video.release();
+      await invoke('rec_abort');
+      throw error;
+    }
+  })();
+  return video.saving;
+}
+async function abortMeetingVideo() {
+  const video = meetingVideo;
+  if (!video) return;
+  meetingVideo = null;
+  if (video.recorder.state !== 'inactive') video.recorder.stop();
+  video.release();
+  await video.queue;
+  await invoke('rec_abort');
+}
 function connectNemoOnce(url, source) {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url);
@@ -1395,7 +1779,7 @@ function commitMeetingNemo(source, socket) {
   });
 }
 $('meetingStart').onclick = async () => {
-  if (meetingRunning || recorder || busy) return;
+  if (meetingRunning || meetingStopping || recorder || busy || finishing) return;
   $('meetingSetupWhisper').hidden = true;
   $('meetingSetupNemo').hidden = true;
   $('meetingSetupDiarization').hidden = true;
@@ -1453,6 +1837,8 @@ $('meetingStart').onclick = async () => {
   meetingPcmBySource = {};
   meetingSpeakerLabels = new Map();
   meetingSpeakerOrder = [];
+  meetingVideoPath = null;
+  const videoKind = $('meetingRecord').value;
   $('meetingText').replaceChildren(); $('meetingActions').textContent = 'Noch keine Aktionspunkte erkannt.';
   setMeetingStatus('Audioquellen werden geöffnet …');
   $('meetingStart').disabled = true;
@@ -1460,8 +1846,10 @@ $('meetingStart').onclick = async () => {
     let mic = null, system = null;
     meetingStreams = [];
     meetingAudioSources = {};
-    if (source === 'system' || source === 'both') system = await navigator.mediaDevices.getDisplayMedia({video:true, audio:true, systemAudio:'include'});
-    if (system) meetingStreams.push(system);
+    let display = null;
+    if (source === 'system' || source === 'both') display = system = await navigator.mediaDevices.getDisplayMedia({video:true, audio:true, systemAudio:'include'});
+    else if (videoKind === 'screen' || videoKind === 'both') display = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30}, audio:false});
+    if (display) meetingStreams.push(display);
     if (source === 'mic' || source === 'both') mic = await navigator.mediaDevices.getUserMedia({audio:{deviceId:$('micSel').value ? {exact:$('micSel').value} : undefined, echoCancellation:true, noiseSuppression:true}});
     if (mic) meetingStreams.push(mic);
     if (system) meetingAudioSources.system = system;
@@ -1524,10 +1912,11 @@ $('meetingStart').onclick = async () => {
       meetingProcessors.push(processor);
     }
     mute.connect(meetingAudioContext.destination);
+    if (videoKind) await prepareMeetingVideo(videoKind, display, meetingAudioContext);
     meetingStreams.filter(stream => stream.getVideoTracks().length).forEach(stream => {
       stream.getVideoTracks()[0].addEventListener('ended', () => {
         if (meetingRunning) {
-          setMeetingStatus('Die Windows-Systemaudiofreigabe wurde beendet. Das Meeting wird gestoppt.', true);
+          setMeetingStatus('Die Bildschirm- bzw. Kamerafreigabe wurde beendet. Das Meeting wird gestoppt.', true);
           $('meetingStop').click();
         }
       }, {once:true});
@@ -1536,6 +1925,7 @@ $('meetingStart').onclick = async () => {
     setAiTranscript(transcriptAiMeeting, '', 'meeting', `meeting:${meetingStartedAt}`, false);
     if (source === 'mic' || source === 'both') meetingSpeakerLabels.set('mic', 'Ich');
     meetingRunning = true;
+    meetingVideo?.recorder.start(1000);
     if (useNemo) {
       const frameSamples = Math.floor(meetingAudioContext.sampleRate * 0.16);
       meetingFlushTimer = setInterval(() => {
@@ -1565,6 +1955,7 @@ $('meetingStart').onclick = async () => {
       : 'Läuft · Whisper Small wird abschnittsweise lokal transkribiert');
   } catch (e) {
     meetingRunning = false;
+    await abortMeetingVideo().catch(error => console.error(error));
     releaseMeetingCapture();
     meetingNemoClosing = true;
     Object.values(meetingNemoSockets).forEach(socket => socket.close());
@@ -1592,6 +1983,7 @@ $('meetingPause').onclick = () => {
   }
   else meetingAudioContext.resume().catch(error => setMeetingStatus('Audio konnte nicht fortgesetzt werden: ' + error, true));
   $('meetingPause').textContent = meetingPaused ? 'Fortsetzen' : 'Pause';
+  pauseMeetingVideo(meetingPaused);
   setMeetingStatus(meetingPaused ? 'Pausiert' : ($('meetingEngine').value === 'nemotron-3.5'
     ? ($('meetingSource').value === 'mic' ? 'Läuft · NVIDIA Nemotron live · Sprecher: Ich'
       : $('meetingDiarizationModel').value === 'nemotron-3-diarization' && nemoDiarizationInstalled
@@ -1599,13 +1991,30 @@ $('meetingPause').onclick = () => {
         : 'Läuft · NVIDIA Nemotron live · Sprechertrennung ausgeschaltet')
     : 'Läuft · Whisper Small wird abschnittsweise lokal transkribiert'));
 };
-$('meetingStop').onclick = async () => {
+let meetingStopping = null;
+function stopMeeting() {
+  meetingStopping ||= runMeetingStop().finally(() => { meetingStopping = null; });
+  return meetingStopping;
+}
+$('meetingStop').onclick = () => stopMeeting();
+async function runMeetingStop() {
   if (!meetingRunning && !meetingStreams.length) return;
   meetingRunning = false; meetingEndedAt = Date.now();
   $('meetingStart').disabled = true; $('meetingPause').disabled = true; $('meetingStop').disabled = true;
   setMeetingStatus('Meeting wird abgeschlossen …');
+  // Das Video endet mit dem Klick; die restliche Erkennung darf länger dauern.
+  const videoSaved = finishMeetingVideo().then(file => ({ file }), error => ({ error }));
   clearInterval(meetingFlushTimer);
   meetingFlushTimer = null;
+  // Beim Beenden der App bleiben nur Sekunden: schon erkannten Text sofort neben das Video legen.
+  if (quitting) {
+    const early = await videoSaved;
+    if (early.file && meetingText.trim()) {
+      meetingVideoPath = early.file.path;
+      meetingVideoPauses = Object.keys(meetingNemoClockOffsets).length ? [] : meetingVideo.pauses;
+      await storeMeeting().catch(error => console.error(error));
+    }
+  }
   const pending = meetingPcmSamples;
   meetingPcmSamples = [];
   let stopError = '';
@@ -1634,11 +2043,25 @@ $('meetingStop').onclick = async () => {
     }
     await meetingQueue;
   }
+  const video = await videoSaved;
   releaseMeetingCapture();
+  renderMeetingTranscript(); // gibt die Fragen frei, auch wenn zuletzt kein neuer Text mehr kam
+  let videoNote = '';
+  if (video.file) {
+    meetingVideoPath = video.file.path;
+    // Nemotron zählt nur gesendetes Audio, seine Zeiten enthalten die Pausen nicht.
+    meetingVideoPauses = Object.keys(meetingNemoClockOffsets).length ? [] : meetingVideo.pauses;
+    videoNote = ' Video gespeichert.';
+    if (meetingText.trim()) {
+      try { await storeMeeting(); videoNote = ' Video und Transkript gespeichert.'; }
+      catch (error) { stopError = `Transkript nicht gespeichert: ${error}`; }
+    } else await renderLib();
+  } else if (video.error) stopError = `${stopError ? stopError + '; ' : ''}Video nicht gespeichert: ${video.error?.message || video.error}`;
+  meetingVideo = null;
   $('meetingStart').disabled = false; $('meetingPause').disabled = true; $('meetingStop').disabled = true;
   $('meetingPause').textContent = 'Pause';
-  setMeetingStatus(stopError ? `Meeting beendet, aber nicht alles konnte abgeschlossen werden: ${stopError}` : 'Meeting beendet.', Boolean(stopError));
-};
+  setMeetingStatus(stopError ? `Meeting beendet, aber nicht alles konnte abgeschlossen werden: ${stopError}` : `Meeting beendet.${videoNote}`, Boolean(stopError));
+}
 $('meetingSetupNemo').onclick = () => nemoRuntimeInstalled
   ? installNemoModel($('meetingSetupNemo'), 'nemotron-3.5')
   : installNemo($('meetingSetupNemo'));
@@ -1676,20 +2099,22 @@ $('speakerRenameForm').addEventListener('submit', event => {
   $('speakerRenameDialog').close();
   renderMeetingTranscript();
 });
-$('meetingSave').onclick = async () => {
-  if (!meetingText.trim()) return toast('Noch kein Meeting-Text vorhanden.');
-  if (!meetingStartedAt) return toast('Meeting-Startzeit fehlt; der Dateiname konnte nicht erstellt werden.');
+async function storeMeeting() {
   let srt = '';
   orderedMeetingSegments().forEach((s, i) => {
     const speaker = s.speakerLabel ? `${s.speakerLabel}: ` : '';
-    srt += `${i+1}\n${meetingStamp(s.startOffsetMs)} --> ${meetingStamp(s.endOffsetMs)}\n${speaker}${s.text}\n\n`;
+    const at = ms => meetingVideoPath ? videoOffset(ms, meetingVideoPauses) : ms;
+    srt += `${i+1}\n${meetingStamp(at(s.startOffsetMs))} --> ${meetingStamp(at(s.endOffsetMs))}\n${speaker}${s.text}\n\n`;
   });
-  try {
-    const startedAt = meetingFilenameStem(meetingStartedAt);
-    await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt });
-    await renderLib();
-    toast('Meeting als TXT und SRT gespeichert');
-  } catch (e) { toast('Speichern fehlgeschlagen: ' + e); }
+  const startedAt = meetingFilenameStem(meetingStartedAt);
+  await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt, videoPath: meetingVideoPath });
+  await renderLib();
+}
+$('meetingSave').onclick = async () => {
+  if (!meetingText.trim()) return toast('Noch kein Meeting-Text vorhanden.');
+  if (!meetingStartedAt) return toast('Meeting-Startzeit fehlt; der Dateiname konnte nicht erstellt werden.');
+  try { await storeMeeting(); toast('Meeting als TXT und SRT gespeichert'); }
+  catch (e) { toast('Speichern fehlgeschlagen: ' + e); }
 };
 
 (async () => {
@@ -1713,6 +2138,147 @@ async function selftest(m) {
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const out = { modus: m };
   if (m === 'transcribe' || m.startsWith('dir|')) return selftestExtra(m, out, sleep);
+  if (m.startsWith('import|')) {
+    const previousUi = localStorage.getItem('quickrec');
+    try {
+      $('autoTr').checked = false;
+      out.dateien = {};
+      for (const path of m.split('|').slice(1)) {
+        const name = path.split('\\').pop();
+        const response = await fetch(convertFileSrc(path));
+        await importFile(new File([await response.arrayBuffer()], name));
+        out.dateien[name] = { eintrag: current?.name, ext: current?.ext, status: $('trState').textContent, text: $('trText').textContent, fragenBereit: aiContext(transcriptAiMain).transcript.length > 0 };
+      }
+      // Video aufnehmen (simulierte Kamera, kein Bildschirm) und anschließend transkribieren
+      $('newBtn').click();
+      document.querySelector('.mode[data-mode="cam"]').click();
+      $('useCd').checked = false; $('useMic').checked = true;
+      await sleep(1500);
+      await start(); await sleep(9000); stop(); await sleep(3500);
+      await transcribeFile(current);
+      out.video = { name: current?.name, ext: current?.ext, text: $('trText').textContent, status: $('trState').textContent };
+      await showResult(current); await sleep(1500);
+      const cue = $('trText').querySelector('.cue:last-of-type'); cue?.click(); await sleep(800);
+      out.video.sync = Boolean(cue) && cue.classList.contains('now') && $('player').currentTime > 0;
+      out.eintraege = (await invoke('list')).map(file => `${file.name}.${file.ext}`);
+      out.valid = Object.values(out.dateien).every(d => d.ext === 'txt' && d.text.length > 10 && d.fragenBereit)
+        && out.video.ext !== 'txt' && out.video.text.length > 10 && out.video.sync;
+    } catch (error) { out.FEHLER = String(error?.message || error); }
+    finally { if (previousUi === null) localStorage.removeItem('quickrec'); else localStorage.setItem('quickrec', previousUi); }
+    await invoke('selftest_done', {result:JSON.stringify(out, null, 1)});
+    return;
+  }
+  if (m === 'edit') {
+    let previousModel = null;
+    try {
+      const saved = await invoke('save_meeting', { title:'Planung', startedAt:'20260512_1435_Aufnahme',
+        txt:'12:30:01.000  Ich: Wir starten am Montag.\n12:30:05.000  Ich: Das Update geht am Freitag raus.',
+        srt:'1\n00:00:00,000 --> 00:00:02,000\nIch: Wir starten am Montag.\n\n2\n00:00:04,000 --> 00:00:06,000\nIch: Das Update geht am Freitag raus.\n\n', videoPath:null });
+      await renderLib(); current = saved; await showResult(saved);
+      const original = await invoke('read_transcript', { path:saved.path });
+      $('trEdit').click(); await sleep(500);
+      out.editorOffen = !$('trEditor').hidden && $('trEditor').value === original;
+      const edited = original.replace('Montag', 'Dienstag');
+      $('trEditor').value = edited; $('trEditor').dispatchEvent(new Event('input'));
+      $('newBtn').click(); current = saved; await showResult(saved);
+      out.entwurfBleibt = !$('trEditor').hidden && $('trEditor').value === edited;
+      $('trSave').click(); await sleep(800);
+      out.gespeichert = await invoke('read_transcript', { path:saved.path }) === edited && $('trText').textContent === edited;
+      out.kiSiehtNeuenText = aiContext(transcriptAiMain).transcript === edited;
+      out.alsBearbeitetErkannt = await invoke('transcript_edited', { path:saved.path });
+      // Chat: zwei Fragen mit dem installierten Standardmodell, Verlauf beim Wechsel behalten
+      const ai = await invoke('transcript_ai_status');
+      previousModel = ai.selected;
+      if (ai.model_installed && ai.cpu_runtime_installed && ai.selected === 'qwen2.5-0.5b') {
+        for (const question of ['Wann starten wir?', 'Und wann geht das Update raus?']) await runTranscriptAi(transcriptAiMain, question);
+        const bubbles = () => transcriptAiMain.querySelectorAll('.ai-message').length;
+        out.blasen = bubbles();
+        $('newBtn').click(); out.blasenOhneEintrag = bubbles();
+        current = saved; await showResult(saved); out.blasenZurueck = bubbles();
+        out.antworten = [...transcriptAiMain.querySelectorAll('.ai-message.assistant .ai-content')].map(e => e.textContent.slice(0, 120));
+      }
+      await invoke('set_transcript_ai_model', { model:'qwen2.5-1.5b' }); await sleep(800);
+      out.anderesModell = { installiert:(await invoke('transcript_ai_status')).models[1].installed, auswahl:transcriptAiMain.querySelector('[data-ai-model]').value,
+        ladenAngeboten:!transcriptAiMain.querySelector('[data-ai-install]').hidden, fragenAusgeblendet:transcriptAiMain.querySelector('[data-ai-body]').hidden };
+      await invoke('set_transcript_ai_model', { model:previousModel }); await sleep(500);
+      // Offener Entwurf muss das Schließen des Fensters überleben
+      $('trEdit').click(); await sleep(500);
+      $('trEditor').value = edited.replace('Freitag', 'Donnerstag'); $('trEditor').dispatchEvent(new Event('input'));
+      out.valid = out.editorOffen && out.entwurfBleibt && out.gespeichert && out.kiSiehtNeuenText && out.alsBearbeitetErkannt
+        && out.anderesModell.auswahl === 'qwen2.5-1.5b'
+        && out.anderesModell.ladenAngeboten === !out.anderesModell.installiert
+        && (out.blasen === undefined || (out.blasen === 4 && out.blasenOhneEintrag === 0 && out.blasenZurueck === 4));
+    } catch (error) { out.FEHLER = String(error?.message || error); }
+    finally { if (previousModel) await invoke('set_transcript_ai_model', { model:previousModel }); }
+    await invoke('selftest_done', { result:JSON.stringify(out, null, 1) });
+    return;
+  }
+  if (m === 'meetingvideo') {
+    const realDisplay = navigator.mediaDevices.getDisplayMedia;
+    const realQuickrec = localStorage.getItem('quickrec');
+    try {
+      // Ersatzbild statt Bildschirmaufnahme
+      const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 360;
+      const paint = canvas.getContext('2d'); let frame = 0;
+      setInterval(() => { paint.fillStyle = `hsl(${frame++ % 360} 60% 40%)`; paint.fillRect(0, 0, 640, 360); }, 50);
+      navigator.mediaDevices.getDisplayMedia = async () => canvas.captureStream(30);
+      $('meetingOpen').click(); await refreshWhisper();
+      $('meetingSource').value = 'mic'; $('meetingEngine').value = 'whisper-small';
+      const run = async kind => {
+        $('meetingRecord').value = kind;
+        $('meetingStart').click();
+        const deadline = Date.now() + 20000;
+        while (!meetingRunning && !$('meetingStatus').classList.contains('error') && Date.now() < deadline) await sleep(200);
+        if (!meetingRunning) throw new Error($('meetingStatus').textContent);
+        await sleep(9000);
+        $('meetingPause').click(); await sleep(3000); $('meetingPause').click();
+        await sleep(5000);
+        const zwischenstandGesperrt = $('meetingSave').disabled;
+        await stopMeeting();
+        const files = await invoke('list');
+        const entry = files.find(f => f.path === meetingVideoPath);
+        return { status:$('meetingStatus').textContent, ext:entry?.ext, transkriptAmVideo:entry?.transcript, eintraege:files.length, zwischenstandGesperrt,
+          text:entry ? await invoke('read_transcript', { path:entry.path }) : '' };
+      };
+      out.bildschirm = await run('screen');
+      // Sync: Beitrag anklicken springt im Video, der laufende Beitrag ist in Anzeige und Editor markiert
+      const entry = (await invoke('list')).find(f => f.path === meetingVideoPath);
+      current = entry; await showResult(entry); await sleep(1500);
+      const cues = () => [...$('trText').querySelectorAll('.cue')];
+      const last = cues().length - 1;
+      cues()[last]?.click(); await sleep(800);
+      const marked = $('trText').querySelector('.cue.now');
+      out.sync = { beitraege:last + 1, sekunde:$('player').currentTime, markiert:marked === cues()[last],
+        textUnveraendert:$('trText').textContent === await invoke('read_transcript', { path:entry.path }) };
+      $('trEdit').click(); await sleep(1500);
+      out.sync.editorMarkiert = $('trMirror').querySelector('.cue.now')?.textContent === marked?.textContent;
+      $('trDiscard').click(); await sleep(800);
+      $('meetingOpen').click(); await sleep(500);
+      out.kamera = await run('cam');
+      // Beides zusammen, dabei Fenster minimiert: das Video muss trotzdem weiterlaufen
+      const hidden = sleep(2000).then(() => invoke('set_phase', { phase:'countdown' })).then(() => sleep(8000)).then(() => invoke('set_phase', { phase:'idle' }));
+      out.beides = await run('both');
+      await hidden;
+      navigator.mediaDevices.getDisplayMedia = async () => { throw new DOMException('abgebrochen', 'NotAllowedError'); };
+      $('meetingRecord').value = 'screen'; $('meetingStart').click(); await sleep(2000);
+      out.abbruch = { laeuft:meetingRunning, video:Boolean(meetingVideo), status:$('meetingStatus').textContent };
+      out.nurTranskript = await (async () => {
+        $('meetingRecord').value = ''; $('meetingStart').click(); await sleep(11000); await stopMeeting();
+        return { videoPfad:meetingVideoPath, eintraege:(await invoke('list')).length };
+      })();
+      out.valid = out.sync.beitraege > 0 && out.sync.markiert && out.sync.textUnveraendert && out.sync.editorMarkiert
+        && [out.bildschirm, out.kamera, out.beides].every(r => r.ext && r.ext !== 'txt' && r.transkriptAmVideo && r.text.length > 10 && r.zwischenstandGesperrt)
+        && !out.abbruch.laeuft && !out.abbruch.video && out.nurTranskript.videoPfad === null && out.nurTranskript.eintraege === 3;
+      // Laufendes Video offen lassen: Fenster schließen muss es speichern
+      navigator.mediaDevices.getDisplayMedia = async () => canvas.captureStream(30);
+      $('meetingRecord').value = 'screen'; $('meetingStart').click(); await sleep(24000);
+      out.textVorSchliessen = meetingText.trim().length > 0;
+      out.laeuftBeimSchliessen = meetingRunning && Boolean(meetingVideo);
+    } catch (error) { out.FEHLER = String(error?.message || error); navigator.mediaDevices.getDisplayMedia = realDisplay; }
+    if (realQuickrec !== null) localStorage.setItem('quickrec', realQuickrec);
+    await invoke('selftest_done', { result:JSON.stringify(out, null, 1) });
+    return;
+  }
   if (m === 'meetingnemo') {
     $('meetingPanel').classList.add('show');
     $('meetingSource').value = 'mic';

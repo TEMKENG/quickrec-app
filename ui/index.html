@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>QuickRec</title><link rel="stylesheet" href="design-system.css"><link rel="stylesheet" href="app.css"></head>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light"><title>QuickRec</title><link rel="stylesheet" href="design-system.css"><link rel="stylesheet" href="app.css"></head>
 <body data-view="studio" data-scene="screencam" data-phase="idle">
 <a class="skip-link" href="#workspace">Zum Inhalt springen</a>
 
@@ -13,6 +13,7 @@
   </nav>
   <div class="topbar-end">
     <span class="app-readiness" id="appReadiness" role="status"><i></i> Bereit zum Aufnehmen</span>
+    <button class="icon-btn" id="themeToggle"></button>
     <button class="icon-btn" id="settingsToggle" title="Einstellungen öffnen" aria-label="Einstellungen öffnen"><span data-icon="settings"></span></button>
     <button class="btn small" id="settingsWindowClose">Fertig</button>
   </div>
@@ -78,6 +79,7 @@
         <button class="btn" id="deckPause"><span data-icon="pause"></span><span>Pause</span></button>
         <button class="btn stop-btn" id="deckStop"><span data-icon="stop"></span>Stoppen &amp; speichern</button>
       </div>
+      <button class="btn import-btn" data-import title="WhatsApp-Sprachnachricht, Audio- oder Videodatei vom PC"><span data-icon="text"></span>Datei transkribieren</button>
       <p class="preflight" id="preflight" role="status">Quellen werden geprüft …</p>
       <p class="capture-hint"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>R</kbd> startet und stoppt überall</p>
     </div>
@@ -122,9 +124,14 @@
     <select id="meetingModel" hidden aria-hidden="true"><option value="whisper-small">Whisper Small</option></select>
     <label class="row model-choice-row">Modell <select class="model-picker" id="modelChoice" aria-label="Modell auswählen"></select></label>
     <div class="model-list" id="modelList" aria-live="polite"></div>
+    <h2 class="sub">Transkript-KI</h2><p class="group-description">Für Bereinigung, Zusammenfassung und Fragen. Läuft lokal.</p>
+    <label class="row model-choice-row">Modell <select id="aiModelSel" aria-label="Modell für die Transkript-KI"></select></label>
+    <button class="btn small accent" id="aiModelInstall" hidden>Gewähltes Modell laden</button>
+    <p class="hint" id="aiModelNote" role="status"></p>
   </section>
   <section class="settings-group" data-settings-group="appearance">
     <h2>Darstellung</h2><p class="group-description">Ruhiger, klarer, auch ohne Maus.</p>
+    <label class="row">Farbschema <select id="themeSel"><option value="dark">Dunkel</option><option value="light">Hell</option></select></label>
     <label class="row">Bewegung reduzieren<input type="checkbox" id="reduceMotion"></label>
     <p class="hint">Die Windows-Einstellung für reduzierte Animationen wird immer berücksichtigt.</p>
     <label class="row">Höherer Kontrast<input type="checkbox" id="highContrast"></label>
@@ -154,13 +161,21 @@
       <b>Originaltranskript</b><span class="tr-state" id="trState"></span>
       <span class="tr-btns">
         <button class="btn small accent" id="trBtn">Transkript erstellen</button>
+        <button class="btn small accent" id="trSave" hidden title="Strg + S">Speichern</button>
+        <button class="btn small" id="trDiscard" hidden>Verwerfen</button>
+        <button class="btn small" id="trEdit" hidden>Bearbeiten</button>
         <button class="btn small" id="trCopy" hidden>Kopieren</button>
         <button class="btn small" id="trOpen" hidden>Als Datei öffnen</button>
         <button class="btn small" id="trCancel" hidden>Abbrechen</button>
       </span>
     </div>
     <div class="progress" id="trProg" hidden><i id="trBar"></i></div>
+    <p class="tr-now" id="trNow" hidden></p>
     <div class="tr-text" id="trText"></div>
+    <div class="tr-edit-wrap">
+      <div class="tr-mirror" id="trMirror" aria-hidden="true" hidden></div>
+      <textarea class="tr-editor" id="trEditor" aria-label="Transkript bearbeiten" hidden></textarea>
+    </div>
   </div>
 </section>
 
@@ -168,11 +183,12 @@
   <div class="library-heading">
     <h2 id="libraryHeading"><span class="lib-title-studio">Zuletzt aufgenommen</span><span class="lib-title-library">Mediathek</span> <span id="libraryTotal" class="badge">0</span></h2>
     <button class="btn small ghost see-all" id="libraryAll">Alle anzeigen<span data-icon="arrow"></span></button>
+    <button class="btn small accent" data-import title="WhatsApp-Sprachnachricht, Audio- oder Videodatei vom PC"><span data-icon="text"></span>Datei transkribieren</button>
     <button class="btn small" id="folderBtn"><span data-icon="folder"></span>Ordner öffnen</button>
   </div>
   <div class="library-tools">
     <div class="search-field"><span data-icon="search"></span><input type="search" id="librarySearch" placeholder="Aufnahmen durchsuchen …" aria-label="Aufnahmen nach Titel suchen"></div>
-    <select id="libraryFilter" aria-label="Aufnahmetyp filtern"><option value="all">Alle Aufnahmen</option><option value="video">Videos</option><option value="meeting">Meetings</option><option value="transcript">Mit Transkript</option></select>
+    <select id="libraryFilter" aria-label="Aufnahmetyp filtern"><option value="all">Alle Aufnahmen</option><option value="video">Videos</option><option value="meeting">Nur Transkripte</option><option value="transcript">Mit Transkript</option></select>
     <select id="librarySort" aria-label="Aufnahmen sortieren"><option value="newest">Neueste zuerst</option><option value="oldest">Älteste zuerst</option><option value="name">Titel A–Z</option></select>
   </div>
   <div class="grid" id="lib"></div>
@@ -181,12 +197,14 @@
 </section>
 </main>
 
+<input type="file" id="importInput" accept="audio/*,video/*,.opus,.ogg,.oga,.m4a,.aac,.flac,.mkv,.mov" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <div class="meeting" id="meetingPanel" role="dialog" aria-modal="true" tabindex="-1" aria-label="Meeting-Studio">
   <header class="meeting-bar">
     <span class="meeting-tally"><i></i><span class="section-label">Meeting</span></span>
     <input class="meeting-title" id="meetingTitle" value="Meeting" aria-label="Meeting-Titel">
+    <span class="meeting-rec" id="meetingRecInfo" role="status" hidden></span>
     <time id="meetingDuration">00:00</time>
     <span class="badge meeting-badge">Experimentell · lokal</span>
     <button class="btn small ghost" id="meetingClose"><span data-icon="close"></span>Schließen</button>
@@ -196,7 +214,13 @@
       <label class="field">Audioquelle <select id="meetingSource"><option value="mic">Nur Mikrofon</option><option value="system">Nur Systemaudio</option><option value="both">Mikrofon und Systemaudio</option></select></label>
       <label class="field meeting-device">Mikrofon <select id="meetingMic"></select></label>
       <label class="field">Transkription <select id="meetingEngine"><option value="whisper-small">Whisper Small – abschnittsweise</option></select></label>
+      <label class="field">Aufzeichnung <select id="meetingRecord"><option value="">Nur Transkript (kein Video)</option><option value="screen">Bildschirm</option><option value="cam">Kamera</option><option value="both">Bildschirm + Kamera</option></select></label>
     </div>
+    <p class="hint" id="meetingRecordHint"></p>
+    <figure class="meeting-preview" id="meetingPreview" hidden>
+      <video id="meetingPreviewVideo" muted playsinline autoplay></video>
+      <figcaption id="meetingPreviewLabel"></figcaption>
+    </figure>
     <details class="meeting-model-settings" id="meetingModelSettings">
       <summary><span data-icon="tune"></span>Modelle und Sprechertrennung</summary>
       <div>
@@ -222,7 +246,8 @@
     <div class="meeting-text" id="meetingText" role="log" aria-label="Live-Transkript" aria-live="off"></div>
   </div>
   <aside class="meeting-side" aria-label="Meeting-Notizen">
-    <section class="side-block consent"><span data-icon="shield"></span><p>Holt vor dem Meeting die Zustimmung aller Teilnehmenden ein. Die Transkription bleibt lokal.</p></section>
+    <section class="side-block consent"><span data-icon="shield"></span><p>Holt vor dem Meeting die Zustimmung aller Teilnehmenden ein, auch für ein Video. Alles bleibt lokal.</p></section>
+    <div id="meetingAiMount"></div>
     <section class="side-block">
       <h2>Erkannte Aufgaben</h2>
       <div id="meetingActions" class="hint">Noch keine Aktionspunkte erkannt.</div>
@@ -232,9 +257,7 @@
       <h2>Sichern</h2>
       <div class="side-actions"><button class="btn small" id="meetingCopy"><span data-icon="copy"></span>Kopieren</button><button class="btn small" id="meetingSave"><span data-icon="download"></span>TXT &amp; SRT speichern</button></div>
       <label class="row">Auto-Scroll <input type="checkbox" id="meetingScroll" checked></label>
-      <label class="row" title="Dauerhafte Audioaufzeichnung ist noch nicht verfügbar"><span>Audio speichern<small>Noch nicht verfügbar</small></span><input type="checkbox" disabled></label>
     </section>
-    <div id="meetingAiMount"></div>
   </aside>
 </div>
 
@@ -248,24 +271,27 @@
   </form>
 </dialog>
 <template id="transcriptAiTemplate">
-  <section class="ai-panel" aria-label="Transkript mit lokaler KI auswerten">
-    <div class="ai-head"><h3>Auswerten &amp; fragen</h3><span class="badge">Lokal</span></div>
-    <p class="ai-source-note">Ergebnisse entstehen auf deinem PC. Das Original bleibt unverändert.</p><p class="ai-status" data-ai-status role="status" aria-live="polite">Lokale KI wird geprüft …</p>
-    <button class="btn small accent" data-ai-install>Lokales Mini-Modell laden (~490 MB)</button>
+  <section class="ai-panel" aria-label="Fragen zum Transkript">
+    <div class="ai-head"><h3>Fragen zum Gespräch</h3><span class="ai-status" data-ai-status role="status" aria-live="polite">Lokale KI wird geprüft …</span></div>
+    <label class="ai-model">Modell <select data-ai-model aria-label="Modell für die Transkript-KI"></select></label>
+    <button class="btn small accent" data-ai-install>Modell laden</button>
     <div class="ai-download-progress" data-ai-progress hidden><i></i></div>
-    <div class="ai-actions">
-      <button class="btn small" data-ai-action="summary">Zusammenfassung</button>
-      <button class="btn small" data-ai-action="points">Wichtige Punkte</button>
-      <button class="btn small" data-ai-action="tasks">Aufgaben &amp; nächste Schritte</button>
-      <button class="btn small" data-ai-action="cleanup">Transkript bereinigen</button>
-    </div>
-    <div class="ai-messages" data-ai-messages aria-live="polite"></div>
-    <div class="ai-input">
-      <textarea data-ai-question rows="2" placeholder="Frage zum Transkript stellen …" aria-label="Frage zum Transkript"></textarea>
-      <button class="btn small accent" data-ai-ask>Senden</button>
+    <p class="ai-wait" data-ai-wait hidden></p>
+    <div class="ai-body" data-ai-body hidden>
+      <div class="ai-actions" role="group" aria-label="Schnellauswertung">
+        <button class="btn small" data-ai-action="summary">Zusammenfassung</button>
+        <button class="btn small" data-ai-action="points">Wichtige Punkte</button>
+        <button class="btn small" data-ai-action="tasks">Aufgaben</button>
+        <button class="btn small" data-ai-action="cleanup" title="Erstellt eine separate bereinigte Fassung; das Original bleibt unverändert.">Text bereinigen</button>
+      </div>
+      <div class="ai-messages" data-ai-messages role="log" aria-label="Gesprächsverlauf" aria-live="polite"></div>
+      <div class="ai-input">
+        <textarea data-ai-question rows="5" placeholder="Eigene Frage stellen …" aria-label="Frage zum Transkript" title="Enter sendet, Umschalt + Enter macht eine neue Zeile"></textarea>
+        <button class="btn small accent" data-ai-ask>Fragen</button>
+      </div>
     </div>
   </section>
 </template>
 
-<dialog class="speaker-dialog" id="confirmDialog"><form method="dialog"><div class="section-label">Mediathek</div><h2>Aufnahme entfernen?</h2><p id="confirmMessage"></p><p class="hint">Video und zugehörige Transkripte werden in den Windows-Papierkorb verschoben.</p><div><button class="btn" value="cancel" autofocus>Behalten</button><button class="btn danger" value="delete"><span data-icon="trash"></span>In den Papierkorb</button></div></form></dialog>
+<dialog class="speaker-dialog" id="confirmDialog"><form method="dialog"><div class="section-label">Mediathek</div><h2 id="confirmTitle">Aufnahme entfernen?</h2><p id="confirmMessage"></p><p class="hint" id="confirmHint">Video und zugehörige Transkripte werden in den Windows-Papierkorb verschoben.</p><div><button class="btn" value="cancel" autofocus>Behalten</button><button class="btn danger" value="delete" id="confirmOk"><span data-icon="trash"></span><span id="confirmOkLabel">In den Papierkorb</span></button></div></form></dialog>
 <script src="icons.js"></script><script src="app.js"></script><script src="studio.js"></script></body></html>

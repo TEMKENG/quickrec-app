@@ -1,5 +1,7 @@
 /* Small local line-icon vocabulary (24px grid, 1.6 stroke). Decorative SVGs never enter the tab order. */
 const QUICKREC_ICONS = {
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/>',
+ moon:'<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
  record:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',
  screen:'<rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20.5h7M12 16.5v4"/>',
  screencam:'<rect x="2.5" y="3.5" width="16" height="11" rx="2"/><path d="M6.5 18.5h5"/><circle cx="17.5" cy="16.5" r="4.5"/><circle cx="17.5" cy="16.5" r="1.4"/>',

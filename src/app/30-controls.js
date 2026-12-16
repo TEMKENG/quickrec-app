@@ -164,10 +164,10 @@ async function installWhisperModel(button, model) {
   $('whisperText').textContent = `${model} wird heruntergeladen und die Prüfsumme geprüft …`;
   try {
     await invoke('whisper_model_install', {model});
-    toast('Whisper-Modell installiert');
+    toast('Modell installiert');
     await refreshModels();
   } catch (error) {
-    setStatus(`Whisper-Modell konnte nicht installiert werden: ${error?.message || String(error)}`, 'err');
+    setStatus(`Modell konnte nicht installiert werden: ${error?.message || String(error)}`, 'err');
     toast('Modellinstallation fehlgeschlagen: ' + (error?.message || error));
   } finally {
     $('setupProg').hidden = true;

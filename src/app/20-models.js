@@ -83,9 +83,11 @@ function meetingModelStatus(model) {
   }
   return model.status;
 }
+// Engines für gespeicherte Aufnahmen und Dateien (Batch); Meetings kennen nur Whisper Small und Nemotron.
+const isBatchModel = id => id.startsWith('whisper-') || id === 'sherpa-parakeet-v3';
 function modelsForScope() {
   return modelCatalogCache.filter(model => modelScope === 'normal'
-    ? model.id.startsWith('whisper-')
+    ? isBatchModel(model.id)
     : ['whisper-small', 'nemotron-3.5', 'nemotron-3-diarization'].includes(model.id));
 }
 function renderModelDetails() {
@@ -119,7 +121,7 @@ function renderModelDetails() {
     for (const [key, value] of Object.entries(dataset)) button.setAttribute(`data-${key}`, value);
     actions.appendChild(button);
   };
-  const installedWhisper = model.id.startsWith('whisper-') && model.status.startsWith('installiert');
+  const installedBatch = isBatchModel(model.id) && model.status.startsWith('installiert');
   const selected = modelScope === 'normal' ? model.selected_normal : model.selected_meeting;
   if (model.id === 'nemotron-3-diarization') {
     if (!nemoRuntimeInstalled) addButton('NeMo-Speech.cpp installieren', {'nemo-install':''});
@@ -129,7 +131,7 @@ function renderModelDetails() {
     if (!nemoRuntimeInstalled) addButton('NeMo-Speech.cpp installieren', {'nemo-install':''});
     else if (!nemoModelInstalled) addButton('Nemotron-ASR installieren', {'nemo-model':model.id});
     else addButton(selected ? 'Ausgewählt' : 'Als Meeting-Modell wählen', {model:model.id, use:'meeting'}, selected);
-  } else if (!installedWhisper) {
+  } else if (!installedBatch) {
     addButton('Modell installieren', {'whisper-install':model.id});
   } else {
     addButton(selected ? 'Ausgewählt' : 'Als Standard wählen', {model:model.id, use:modelScope}, selected);
@@ -159,7 +161,7 @@ async function refreshModels() {
       if (m.provider.includes('NeMo-Speech.cpp')) {
         m.status = meetingModelStatus(m);
       }
-      if (m.id.startsWith('whisper-')) {
+      if (isBatchModel(m.id)) {
         const installed = m.status.startsWith('installiert');
         normal.add(new Option(`${m.name} · ${installed ? 'installiert' : 'Download erforderlich'}`, m.id));
       }

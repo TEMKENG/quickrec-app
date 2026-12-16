@@ -70,7 +70,7 @@ input[type=checkbox]:checked::before { transform: translateX(16px); background: 
 .btn.small { min-height: 32px; padding: 4px 12px; font-size: 12px; }
 .btn .icon { width: 16px; height: 16px; }
 .btn.accent { background: var(--bone); border-color: var(--bone); color: var(--ink-0); }
-.btn.accent:not(:disabled):hover { background: #ffffff; border-color: #ffffff; }
+.btn.accent:not(:disabled):hover { background: var(--bone-hover); border-color: var(--bone-hover); }
 .btn.primary, .btn.danger { background: var(--tally); border-color: var(--tally); color: var(--tally-ink); }
 .btn.primary:not(:disabled):hover, .btn.danger:not(:disabled):hover { background: var(--tally-hover); border-color: var(--tally-hover); }
 .btn.ghost { border-color: transparent; color: var(--ash); }
@@ -125,8 +125,21 @@ dialog form > div:last-child { display: flex; justify-content: flex-end; gap: 8p
 @keyframes tally { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @keyframes rec-pulse { 50% { opacity: .35; } }
 
+/* Light theme: warm paper, same roles. --bone stays "the strongest text/selection colour", so it turns dark. */
+:root { --bone-hover: #ffffff; }
+:root[data-theme=light] {
+  color-scheme: light;
+  --ink-0: #f4f1eb; --ink-1: #fdfbf7; --ink-2: #efebe3; --ink-3: #e6e1d7; --ink-4: #d8d2c6;
+  --hair: #dcd6ca; --hair-strong: #aba498;
+  --bone: #1b1a17; --bone-hover: #38352f; --ash: #514d46; --smoke: #6c675e;
+  --ok: #1d6f3e; --ok-soft: #1d6f3e14; --warn: #805300; --warn-soft: #a86e0017; --err: #ad2c14; --err-soft: #ff4b2b17;
+  --focus: #0a63c9;
+  --lift: 0 12px 32px #3b301f1a; --float: 0 24px 64px #3b301f33, 0 0 0 1px #3b301f1f;
+}
+:root[data-theme=light][data-contrast=high] { --ash: #24221e; --smoke: #3d3a34; --hair: #8f887b; --hair-strong: #5f594e; --ink-0: #fff; --ink-1: #fff; }
+
 /* Preferences: high contrast & reduced motion (system setting always respected) */
-:root[data-contrast=high] { --ash: #d6d1c8; --smoke: #b8b2a8; --hair: #6a665e; --hair-strong: #8d887e; --ink-0: #000; --ink-1: #0c0c0b; }
+:root[data-contrast=high]:not([data-theme=light]) { --ash: #d6d1c8; --smoke: #b8b2a8; --hair: #6a665e; --hair-strong: #8d887e; --ink-0: #000; --ink-1: #0c0c0b; }
 :root[data-motion=reduced] *, :root[data-motion=reduced] *::before, :root[data-motion=reduced] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 @media (forced-colors: active) {

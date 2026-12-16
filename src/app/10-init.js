@@ -46,47 +46,93 @@ function syncAiPanel(panel) {
   const enabled = context.installed && context.ready && Boolean(context.transcript.trim()) && !context.busy;
   for (const button of panel.querySelectorAll('[data-ai-action], [data-ai-ask]')) button.disabled = !enabled;
   panel.querySelector('[data-ai-question]').disabled = !enabled;
+  panel.querySelector('[data-ai-model]').disabled = context.busy;
   panel.querySelector('[data-ai-messages]').setAttribute('aria-live', context.busy ? 'off' : 'polite');
   panel.querySelector('[data-ai-install]').hidden = context.installed;
+  // Statt eines Blocks deaktivierter Bedienelemente nur den einen nächsten Schritt zeigen.
+  const hasText = Boolean(context.transcript.trim());
+  const wait = panel.querySelector('[data-ai-wait]');
+  panel.querySelector('[data-ai-body]').hidden = !(context.installed && context.ready && hasText);
+  wait.hidden = !context.installed || (context.ready && hasText);
+  wait.textContent = !context.ready && panel === transcriptAiMeeting && context.path !== 'meeting:0'
+    ? 'Fragen kannst du stellen, sobald das Meeting beendet ist.'
+    : panel === transcriptAiMeeting ? 'Nach dem Meeting kannst du hier Fragen zum Gesagten stellen.'
+      : 'Sobald ein Transkript da ist, kannst du hier Fragen dazu stellen.';
 }
 async function refreshAiStatus(panel) {
   try {
     const status = await invoke('transcript_ai_status');
     const context = aiContext(panel);
     context.installed = status.model_installed && status.cpu_runtime_installed;
+    for (const select of [panel.querySelector('[data-ai-model]'), $('aiModelSel')]) {
+      select.replaceChildren(...status.models.map(m => new Option(`${m.label}${m.installed ? '' : ` · nicht geladen (${Math.round(m.size / 1e6)} MB)`}`, m.id)));
+      select.value = status.selected;
+    }
+    $('aiModelInstall').hidden = context.installed;
+    panel.querySelector('[data-ai-install]').textContent = `Modell laden (ca. ${Math.round(status.model_size / 1e6)} MB)`;
     panel.querySelector('[data-ai-progress]').hidden = context.installed;
-    const message = context.installed
-      ? 'Modell und CPU-Fallback sind lokal bereit. NVIDIA-CUDA wird bei vorhandener NVIDIA-GPU automatisch genutzt.'
+    const line = panel.querySelector('[data-ai-status]');
+    line.textContent = context.installed
+      ? 'Lokal bereit'
       : `Lokales Modell benötigt ca. ${Math.round(status.model_size / 1e6)} MB; CPU-Fallback und optionale NVIDIA-Runtime werden automatisch eingerichtet.`;
-    panel.querySelector('[data-ai-status]').textContent = message;
+    line.title = 'Antworten entstehen auf deinem PC. Das Original bleibt unverändert. NVIDIA-CUDA wird bei vorhandener GPU genutzt.';
     syncAiPanel(panel);
   } catch (error) {
     panel.querySelector('[data-ai-status]').textContent = `Status der lokalen KI konnte nicht gelesen werden: ${error?.message || String(error)}`;
   }
 }
+// Ein Verlauf je Transkript, nur im Arbeitsspeicher dieser Sitzung.
+const aiThreads = new WeakMap();
+function threadsOf(panel) {
+  if (!aiThreads.has(panel)) aiThreads.set(panel, new Map());
+  return aiThreads.get(panel);
+}
 function setAiTranscript(panel, transcript, source, path = '', ready = true) {
   const context = aiContext(panel);
   if (context.source !== source || context.path !== path) {
-    context.history = [];
-    panel.querySelector('[data-ai-messages]').replaceChildren();
+    const threads = threadsOf(panel), list = panel.querySelector('[data-ai-messages]');
+    if (context.path) threads.set(`${context.source}|${context.path}`, { history: context.history, nodes: [...list.childNodes] });
+    const thread = threads.get(`${source}|${path}`) || { history: [], nodes: [] };
+    context.history = thread.history;
+    list.replaceChildren(...thread.nodes);
     context.source = source;
     context.path = path;
+    scrollAiThread(list);
   }
   context.transcript = transcript || '';
   context.ready = ready;
   syncAiPanel(panel);
 }
+/** Umbenennen ändert den Pfad; der Verlauf soll beim Eintrag bleiben. */
+function renameAiThread(from, to) {
+  const context = aiContext(transcriptAiMain), threads = threadsOf(transcriptAiMain);
+  if (context.path === from) context.path = to;
+  const thread = threads.get(`recording|${from}`);
+  if (thread) { threads.delete(`recording|${from}`); threads.set(`recording|${to}`, thread); }
+}
+function scrollAiThread(list) { list.scrollTop = list.scrollHeight; }
 function appendAiMessage(panel, role, content = '') {
   const message = document.createElement('div');
   message.className = `ai-message ${role}`;
-  message.textContent = content;
-  panel.querySelector('[data-ai-messages]').appendChild(message);
+  const who = document.createElement('span');
+  who.className = 'sr-only';
+  who.textContent = role === 'user' ? 'Du: ' : 'KI: ';
+  const body = document.createElement('span');
+  body.className = 'ai-content';
+  body.textContent = content;
+  const time = document.createElement('time');
+  time.className = 'ai-time';
+  time.textContent = new Date().toLocaleTimeString('de-DE', { hour:'2-digit', minute:'2-digit' });
+  message.append(who, body, time);
+  const list = panel.querySelector('[data-ai-messages]');
+  list.appendChild(message);
+  scrollAiThread(list);
   return message;
 }
 async function runTranscriptAi(panel, question, cleanup = false) {
   const context = aiContext(panel);
   if (!context.installed) {
-    panel.querySelector('[data-ai-status]').textContent = 'Lade zuerst das lokale Mini-Modell herunter.';
+    panel.querySelector('[data-ai-status]').textContent = 'Lade zuerst das gewählte lokale Modell herunter.';
     return;
   }
   if (!context.transcript.trim() || context.busy) return;
@@ -94,47 +140,46 @@ async function runTranscriptAi(panel, question, cleanup = false) {
   panel.setAttribute('aria-busy','true');
   panel.querySelector('[data-ai-status]').textContent = cleanup ? 'Separate bereinigte Fassung wird erzeugt …' : 'Antwort wird lokal erzeugt …';
   syncAiPanel(panel);
+  const history = context.history;
   const requestId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  if (!cleanup) appendAiMessage(panel, 'user', question);
-  const answer = appendAiMessage(panel, 'assistant', '');
+  appendAiMessage(panel, 'user', cleanup ? 'Text bereinigen' : question);
+  const answer = appendAiMessage(panel, 'assistant');
   answer.classList.add('streaming');
-  const output = document.createElement('span');
-  output.className = 'ai-content';
-  answer.appendChild(output);
-  const copy = document.createElement('button');
-  copy.className = 'btn small ai-copy';
-  copy.textContent = 'Antwort kopieren';
-  copy.hidden = true;
-  copy.onclick = async () => {
-    try { await navigator.clipboard.writeText(output.textContent); toast('KI-Antwort kopiert'); }
-    catch (error) { toast(`Kopieren fehlgeschlagen: ${error?.message || String(error)}`); }
-  };
+  const output = answer.querySelector('.ai-content');
   transcriptAiRequests.set(requestId, { answer:output, content:'' });
   try {
-    if (cleanup) {
-      await invoke('cleanup_transcript', { requestId, transcript:context.transcript });
-    } else {
-      await invoke('ask_transcript_ai', { requestId, transcript:context.transcript, question, history:context.history });
-    }
-    const request = transcriptAiRequests.get(requestId);
-    const response = request?.content.trim() || '';
+    if (cleanup) await invoke('cleanup_transcript', { requestId, transcript:context.transcript });
+    else await invoke('ask_transcript_ai', { requestId, transcript:context.transcript, question, history });
+    const response = transcriptAiRequests.get(requestId)?.content.trim() || '';
     output.textContent = response || 'Die lokale KI hat keine Antwort zurückgegeben.';
-    answer.appendChild(copy);
-    copy.hidden = !response;
-    if (!cleanup && response) context.history.push({ role:'user', content:question }, { role:'assistant', content:response });
-    if (cleanup && response) answer.dataset.cleanedTranscript = response;
-    panel.querySelector('[data-ai-messages]').scrollTop = panel.querySelector('[data-ai-messages]').scrollHeight;
+    if (response) {
+      const copy = document.createElement('button');
+      copy.className = 'btn small ghost ai-copy';
+      copy.textContent = 'Kopieren';
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(output.textContent); toast('KI-Antwort kopiert'); }
+        catch (error) { toast(`Kopieren fehlgeschlagen: ${error?.message || String(error)}`); }
+      };
+      answer.appendChild(copy);
+      if (!cleanup) history.push({ role:'user', content:question }, { role:'assistant', content:response });
+      else answer.dataset.cleanedTranscript = response;
+    }
+    panel.querySelector('[data-ai-status]').textContent = 'Fertig · bitte am Original prüfen';
   } catch (error) {
-    answer.textContent = `Fehler: ${error?.message || String(error)}`;
+    output.textContent = `Fehler: ${error?.message || String(error)}`;
     panel.querySelector('[data-ai-status]').textContent = 'Die lokale KI-Anfrage ist fehlgeschlagen.';
   } finally {
     transcriptAiRequests.delete(requestId);
     context.busy = false;
     panel.setAttribute('aria-busy','false');
     answer.classList.remove('streaming');
-    if (!answer.textContent.startsWith('Fehler:')) panel.querySelector('[data-ai-status]').textContent = 'Fertig · Lokal erzeugt. Bitte prüfe wichtige Aussagen am Original.';
+    scrollAiThread(panel.querySelector('[data-ai-messages]'));
     syncAiPanel(panel);
   }
+}
+async function chooseAiModel(model) {
+  try { await invoke('set_transcript_ai_model', { model }); }
+  catch (error) { toast(`Modellwahl fehlgeschlagen: ${error?.message || String(error)}`); }
 }
 document.addEventListener('click', async event => {
   const button = event.target.closest('[data-ai-install], [data-ai-action], [data-ai-ask]');
@@ -179,7 +224,7 @@ document.addEventListener('click', async event => {
   await runTranscriptAi(panel, question);
 });
 document.addEventListener('keydown', event => {
-  if (event.key !== 'Enter' || !event.ctrlKey || !event.target.matches('[data-ai-question]')) return;
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || !event.target.matches('[data-ai-question]')) return;
   event.preventDefault();
   event.target.closest('.ai-panel').querySelector('[data-ai-ask]').click();
 });
@@ -188,7 +233,19 @@ listen('transcript-ai-token', ({ payload }) => {
   if (!request) return;
   request.content += payload.token;
   request.answer.textContent = request.content;
+  const list = request.answer.closest('[data-ai-messages]');
+  if (list) scrollAiThread(list);
 });
+document.addEventListener('change', event => {
+  if (event.target.matches('[data-ai-model], #aiModelSel')) chooseAiModel(event.target.value);
+});
+$('aiModelInstall').onclick = async () => {
+  $('aiModelInstall').disabled = true;
+  $('aiModelNote').textContent = 'Modell wird geladen …';
+  try { await invoke('transcript_ai_install'); $('aiModelNote').textContent = ''; }
+  catch (error) { $('aiModelNote').textContent = `Installation fehlgeschlagen: ${error?.message || String(error)}`; }
+  $('aiModelInstall').disabled = false;
+};
 listen('transcript-ai-progress', ({ payload }) => {
   const kind = payload.kind === 'model' ? 'Modell' : payload.kind === 'runtime-cuda' ? 'NVIDIA-Runtime' : 'CPU-Runtime';
   const percent = payload.total ? Math.min(100, Math.round(payload.done / payload.total * 100)) : 0;

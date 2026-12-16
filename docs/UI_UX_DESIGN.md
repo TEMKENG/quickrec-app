@@ -22,6 +22,12 @@ QuickRec ist eine Kamera. Das Hauptfenster zeigt deshalb keinen Dashboard-Raster
 | **Meeting** | Eigener Raum über dem Fenster: Kopfzeile mit Titel und Zeitcode, Quellen-/Modellwahl, Transport, Live-Transkript mit farbigen Sprechern; rechts Notizen, Sicherung und eine flache Auswertung (KI-Aktionen als kompakte Chips, Status auf zwei Zeilen gekürzt). | Meeting starten / Beenden |
 | **Einstellungen** | Eigenes Fenster mit Kategorieleiste und ruhigem Formularlayout. Nutzt dieselben echten Bedienelemente wie das Hauptfenster. | Fertig |
 
+**Chat:** Eigene Fragen rechts (`--ink-4`), Antworten links (`--ink-1`), Uhrzeit je Blase, Absender nur für Screenreader. Bearbeiten ersetzt die Transkriptanzeige durch ein Textfeld; keine zweite Ansicht daneben.
+
+**Farbschema:** Dunkel ist Standard; `:root[data-theme=light]` in `design-system.css` überschreibt nur die Tokens (`--bone` ist dort dunkel). Keine festen Farbwerte für Text und Flächen verwenden. Blase und Steuerleiste bleiben dunkel.
+
+**Fragen zum Gespräch** (Ergebnis und Meeting): Schnellaktionen in zwei Spalten, Verlauf, großes mitwachsendes Fragefeld mit Button darunter. Ohne Transkript oder während eines Meetings erscheint nur ein Hinweissatz statt deaktivierter Bedienelemente. **Datei transkribieren** steht unter dem Aufnahmeknopf und im Kopf der Mediathek.
+
 Selten benötigte Optionen (Kameraform, Countdown, Format) liegen im aufklappbaren **Feinschliff**; Modelle und Sprechertrennung des Meetings ebenso in einem eigenen Aufklappbereich.
 
 ## Komponenten

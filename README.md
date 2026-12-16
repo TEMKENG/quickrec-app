@@ -14,6 +14,10 @@ QuickRec looks and works like a camera: a viewfinder previews the chosen scene, 
 
 See the [UI/UX design concept](docs/UI_UX_DESIGN.md) for layout, components, responsive rules, and verification. The earlier [Graphite Studio report](docs/UI_UX_REDESIGN_REPORT.md) remains as a historical record.
 
+## Transcription
+
+Recorded videos and any local audio or video file (**Datei transkribieren**) can be transcribed offline with Whisper or Parakeet TDT V3 (sherpa-onnx).
+
 ## Documentation
 
 - [Published documentation](https://temkeng.github.io/quickrec-app/) (updated after pushes to main or develop)
@@ -28,7 +32,7 @@ See the [UI/UX design concept](docs/UI_UX_DESIGN.md) for layout, components, res
 
 ## Project status
 
-The current configured app version is **0.0.2**. Meeting Mode supports Whisper Small and experimental NVIDIA Nemotron streaming, including separate microphone/system-audio tracks and live speaker labels. Mic-only Nemotron streaming has been exercised with synthetic speech; system-audio diarization still needs an end-to-end run with the diarization model installed. See the [changelog](CHANGELOG.md) and [implementation report](docs/IMPLEMENTATION_REPORT.md) for precise status and limitations.
+The current configured app version is **0.1.0**. Meeting Mode supports Whisper Small and experimental NVIDIA Nemotron streaming, including separate microphone/system-audio tracks and live speaker labels. Mic-only Nemotron streaming has been exercised with synthetic speech; system-audio diarization still needs an end-to-end run with the diarization model installed. See the [changelog](CHANGELOG.md) and [implementation report](docs/IMPLEMENTATION_REPORT.md) for precise status and limitations.
 
 ## Build
 

@@ -1,4 +1,4 @@
-//! Lokale Transkription mit whisper.cpp (läuft komplett offline).
+//! Lokale Transkription mit whisper.cpp oder sherpa-onnx/Parakeet (läuft komplett offline).
 //!
 //! Ablauf: (einmalig) whisper.cpp + Sprachmodell herunterladen und per SHA-256 prüfen →
 //! Tonspur aus der MP4 lesen (symphonia) → 16 kHz Mono-WAV → whisper-cli → .txt + .srt neben dem Video.
@@ -95,6 +95,7 @@ pub async fn model_catalog(app: AppHandle) -> Result<Vec<ModelInfo>, String> {
     let small = whisper_model_is_installed(&app, "whisper-small")?;
     let large_v3 = whisper_model_is_installed(&app, "whisper-large-v3")?;
     let large_v3_turbo = whisper_model_is_installed(&app, "whisper-large-v3-turbo")?;
+    let sherpa = sherpa_cli(&app).is_file() && sherpa_model_installed(&app);
     let settings_path = app.path().app_config_dir().expect("config").join("settings.json");
     let settings: serde_json::Value = fs::read_to_string(settings_path)
         .ok().and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_else(|| serde_json::json!({}));
@@ -104,7 +105,7 @@ pub async fn model_catalog(app: AppHandle) -> Result<Vec<ModelInfo>, String> {
         ModelInfo { id:"whisper-small", name:"Whisper Small", provider:"OpenAI / whisper.cpp", description:"Bewährtes, schnelles Offline-Modell für normale Aufnahmen.", languages:"Mehrsprachig; DE/EN geprüft", normal:true, streaming:false, execution:"Lokal", license:"MIT / Modellabhängig", hardware:"CPU; optional GPU via unterstützte Runtime", status: if small {"installiert".into()} else {"nicht installiert".into()}, selected_normal:normal=="whisper-small", selected_meeting:meeting=="whisper-small" },
         ModelInfo { id:"whisper-large-v3", name:"Whisper Large V3", provider:"OpenAI / whisper.cpp", description:"Höhere Transkriptionsqualität; Q5_0-Quantisierung (ca. 1,1 GB).", languages:"Mehrsprachig", normal:true, streaming:false, execution:"Lokal", license:"MIT", hardware:"Mehr RAM/VRAM empfohlen", status: if large_v3 {"installiert · Q5_0".into()} else {"nicht installiert · Q5_0".into()}, selected_normal:normal=="whisper-large-v3", selected_meeting:false },
         ModelInfo { id:"whisper-large-v3-turbo", name:"Whisper Large V3 Turbo", provider:"OpenAI / whisper.cpp", description:"Schnellere Large-V3-Variante; Q5_0-Quantisierung (ca. 575 MB).", languages:"Mehrsprachig", normal:true, streaming:false, execution:"Lokal", license:"MIT", hardware:"Mehr RAM/VRAM empfohlen", status: if large_v3_turbo {"installiert · Q5_0".into()} else {"nicht installiert · Q5_0".into()}, selected_normal:normal=="whisper-large-v3-turbo", selected_meeting:false },
-        ModelInfo { id:"parakeet-tdt-v3", name:"Parakeet TDT 0.6B V3", provider:"NVIDIA / NeMo-Speech.cpp", description:"Schnelle mehrsprachige Batch-Transkription; kein natives Live-Modell in dieser Integration.", languages:"25 europäische Sprachen", normal:true, streaming:false, execution:"Lokal", license:"CC BY 4.0", hardware:"0.6B-Parameter; CPU oder unterstützter Accelerator", status:"Runtime nicht geprüft".into(), selected_normal:normal=="parakeet-tdt-v3", selected_meeting:false },
+        ModelInfo { id:SHERPA_ID, name:"Parakeet TDT 0.6B V3", provider:"NVIDIA / sherpa-onnx", description:"Mehrsprachige Transkription gespeicherter Aufnahmen und Dateien; int8-Modell, einmalig ca. 705 MB. Die Sprache wird automatisch erkannt.", languages:"25 europäische Sprachen", normal:true, streaming:false, execution:"Lokal", license:"CC BY 4.0", hardware:"CPU", status: if sherpa {"installiert · int8".into()} else {"nicht installiert · int8".into()}, selected_normal:normal==SHERPA_ID, selected_meeting:false },
         ModelInfo { id:"nemotron-3.5", name:"Nemotron 3.5 ASR Streaming 0.6B", provider:"NVIDIA / NeMo-Speech.cpp", description:"Native Streaming-ASR mit 160-ms-Audiochunks und niedriger Latency.", languages:"40 Sprachlokale", normal:true, streaming:true, execution:"Lokal", license:"OpenMDW-1.1", hardware:"CPU oder CUDA/Vulkan je Runtime-Build", status:"Runtime nicht geprüft".into(), selected_normal:normal=="nemotron-3.5", selected_meeting:meeting=="nemotron-3.5" },
         ModelInfo { id:"nemotron-3-diarization", name:"Nemotron 3 Diarization", provider:"NVIDIA / NeMo-Speech.cpp", description:"Streaming-Sprechertrennung für bis zu acht Sprecher; benötigt das zusätzliche Diarisierungsmodell.", languages:"Mehrsprachig", normal:false, streaming:false, execution:"Lokal", license:"NVIDIA Open Model License (OpenMDW 1.1)", hardware:"Zusätzlicher Modellcache; GPU empfohlen", status:"Runtime nicht geprüft".into(), selected_normal:false, selected_meeting:false },
     ])
@@ -117,6 +118,14 @@ pub async fn whisper_status(app: AppHandle) -> Result<Status, String> {
 
 #[tauri::command]
 pub async fn whisper_model_status(app: AppHandle, model: String) -> Result<WhisperModelStatus, String> {
+    if model == SHERPA_ID {
+        return Ok(WhisperModelStatus {
+            installed: sherpa_model_installed(&app),
+            cli_installed: sherpa_cli(&app).is_file(),
+            path: sherpa_dir(&app).to_string_lossy().into(),
+            model_id: model,
+        });
+    }
     let path = whisper_model_file(&app, &model)?;
     Ok(WhisperModelStatus {
         installed: whisper_model_is_installed(&app, &model)?,
@@ -200,7 +209,8 @@ pub async fn whisper_setup(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn whisper_model_install(app: AppHandle, model: String) -> Result<(), String> {
-    install_whisper_model(&app, &model).await?;
+    if model == SHERPA_ID { install_sherpa(&app).await?; }
+    else { install_whisper_model(&app, &model).await?; }
     emit_models_changed(&app)
 }
 
@@ -247,34 +257,40 @@ fn live_language(header: Option<&str>) -> String {
     if ["de", "en", "auto", "fr", "es", "it"].contains(&lang.as_str()) { lang } else { "auto".into() }
 }
 
-/// Transkript für ein Video erstellen → schreibt <name>.txt und <name>.srt neben das Video, gibt den Text zurück.
-/// Body: 16-kHz-Mono-PCM (i16 LE) vom Fenster · Header: x-path (Video, URI-kodiert), x-lang (de/en/auto …)
-#[tauri::command]
-pub async fn transcribe(app: AppHandle, job: State<'_, Job>, request: tauri::ipc::Request<'_>) -> Result<String, String> {
-    let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).map(uri_decode).unwrap_or_default();
-    let model_id = header("x-model");
-    let model_id = if model_id.is_empty() { "whisper-small" } else { &model_id };
-    let (cli, model) = (cli_path(&app), whisper_model_file(&app, model_id)?);
-    if !cli.is_file() || !whisper_model_is_installed(&app, model_id)? {
-        return Err(format!("{} ist nicht eingerichtet. Installiere das Modell unter Einstellungen → KI-Modelle.", model_id));
+fn engine_ready(app: &AppHandle, model_id: &str) -> Result<bool, String> {
+    if model_id == SHERPA_ID { return Ok(sherpa_cli(app).is_file() && sherpa_model_installed(app)); }
+    Ok(cli_path(app).is_file() && whisper_model_is_installed(app, model_id)?)
+}
+
+/// Kopfdaten eines Transkriptionsaufrufs prüfen → (Modell, Sprache, PCM)
+fn asr_request<'a>(app: &AppHandle, request: &'a tauri::ipc::Request<'_>) -> Result<(String, String, &'a [u8]), String> {
+    let model_id = header_value(request, "x-model");
+    let model_id = if model_id.is_empty() { "whisper-small".to_string() } else { model_id };
+    if !engine_ready(app, &model_id)? {
+        return Err(format!("{model_id} ist nicht eingerichtet. Installiere das Modell unter Einstellungen → KI-Modelle."));
     }
-    let (path, lang) = (header("x-path"), header("x-lang"));
     let tauri::ipc::InvokeBody::Raw(pcm) = request.body() else { return Err("Tondaten fehlen".into()) };
     if pcm.len() < 16_000 { return Err("Die Aufnahme hat zu wenig Ton für ein Transkript.".into()); }
-    let video = PathBuf::from(&path);
-    if !video.exists() { return Err("Video nicht gefunden".into()); }
-    let emit = |phase: &'static str, pct: u32| { let _ = app.emit("transcribe-progress", Progress { path: path.clone(), phase, pct }); };
+    Ok((model_id, header_value(request, "x-lang"), pcm))
+}
 
+fn header_value(request: &tauri::ipc::Request<'_>, key: &str) -> String {
+    request.headers().get(key).and_then(|v| v.to_str().ok()).map(uri_decode).unwrap_or_default()
+}
+
+/// PCM mit der gewählten Engine transkribieren → (Text, SRT)
+async fn run_engine(app: &AppHandle, job: &Job, model_id: &str, lang: &str, pcm: &[u8], progress_path: &str) -> Result<(String, String), String> {
+    let _ = app.emit("transcribe-progress", Progress { path: progress_path.to_string(), phase: "text", pct: 0 });
+    if model_id == SHERPA_ID { return run_sherpa(app, job, pcm, progress_path).await; }
+    let (cli, model) = (cli_path(app), whisper_model_file(app, model_id)?);
     // ASCII-sichere Temp-Pfade (whisper-cli mag keine Sonderzeichen in Pfaden)
     let tmp = std::env::temp_dir().join(format!("quickrec-{}", std::process::id()));
     fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     let wav = tmp.join("audio.wav");
     let base = tmp.join("transkript");
     write_wav(&wav, pcm)?;
-
-    emit("text", 0);
     let threads = std::thread::available_parallelism().map(|n| n.get().min(8)).unwrap_or(4).to_string();
-    let lang = if ["de", "en", "auto", "fr", "es", "it"].contains(&lang.as_str()) { lang } else { "auto".into() };
+    let lang = if ["de", "en", "auto", "fr", "es", "it"].contains(&lang) { lang } else { "auto" };
     let mut cmd = Command::new(&cli);
     cmd.args(["-m", &model.to_string_lossy(), "-f", &wav.to_string_lossy(), "-l", &lang, "-t", &threads,
               "-otxt", "-osrt", "-of", &base.to_string_lossy(), "-pp"])
@@ -286,7 +302,7 @@ pub async fn transcribe(app: AppHandle, job: State<'_, Job>, request: tauri::ipc
     *job.0.lock().unwrap() = Some(child.id());
     let stderr = child.stderr.take().unwrap();
     let app2 = app.clone();
-    let p2 = path.clone();
+    let p2 = progress_path.to_string();
     let (status, log) = tauri::async_runtime::spawn_blocking(move || {
         let mut log = String::new();
         for line in BufReader::new(stderr).lines().map_while(Result::ok) {
@@ -308,11 +324,47 @@ pub async fn transcribe(app: AppHandle, job: State<'_, Job>, request: tauri::ipc
         return Err(format!("whisper ist fehlgeschlagen: {tail}"));
     }
     let text = fs::read_to_string(&txt_tmp).unwrap_or_default().lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n");
-    fs::write(sidecar(&video, "txt"), &text).map_err(|e| e.to_string())?;
-    let _ = fs::copy(base.with_extension("srt"), sidecar(&video, "srt"));
+    let srt = fs::read_to_string(base.with_extension("srt")).unwrap_or_default();
     let _ = fs::remove_dir_all(&tmp);
-    emit("fertig", 100);
+    Ok((text, srt))
+}
+
+/// Transkript für ein Video erstellen → schreibt <name>.txt und <name>.srt neben das Video, gibt den Text zurück.
+/// Body: 16-kHz-Mono-PCM (i16 LE) vom Fenster · Header: x-path (Video, URI-kodiert), x-lang (de/en/auto …), x-model
+#[tauri::command]
+pub async fn transcribe(app: AppHandle, job: State<'_, Job>, request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    let (model_id, lang, pcm) = asr_request(&app, &request)?;
+    let path = header_value(&request, "x-path");
+    let video = PathBuf::from(&path);
+    if !video.exists() { return Err("Video nicht gefunden".into()); }
+    let (text, srt) = run_engine(&app, &job, &model_id, &lang, pcm, &path).await?;
+    fs::write(sidecar(&video, "txt"), &text).map_err(|e| e.to_string())?;
+    if !srt.is_empty() { let _ = fs::write(sidecar(&video, "srt"), &srt); }
+    let _ = app.emit("transcribe-progress", Progress { path, phase: "fertig", pct: 100 });
     Ok(text)
+}
+
+/// Beliebige Audio-/Videodatei vom PC: Das Fenster dekodiert den Ton, das Transkript landet als
+/// eigenständiger TXT-/SRT-Eintrag im Aufnahmeordner. Die Quelldatei und ihr Ordner bleiben unberührt.
+/// Header: x-name (Dateiname der Quelle, URI-kodiert), x-lang, x-model
+#[tauri::command]
+pub async fn transcribe_import(app: AppHandle, job: State<'_, Job>, request: tauri::ipc::Request<'_>) -> Result<crate::FileInfo, String> {
+    let (model_id, lang, pcm) = asr_request(&app, &request)?;
+    let name = header_value(&request, "x-name");
+    let (text, srt) = run_engine(&app, &job, &model_id, &lang, pcm, &name).await?;
+    if text.trim().is_empty() { return Err("In der Datei wurde keine Sprache erkannt.".into()); }
+    let saved = save_import(&crate::rec_dir(&app), &name, &text, &srt)?;
+    let _ = app.emit("transcribe-progress", Progress { path: name, phase: "fertig", pct: 100 });
+    crate::info(&saved)
+}
+
+fn save_import(dir: &Path, name: &str, text: &str, srt: &str) -> Result<PathBuf, String> {
+    fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let stem = Path::new(name).file_stem().and_then(|s| s.to_str()).unwrap_or("Datei");
+    let txt = crate::free_name(dir, stem, "txt", None);
+    fs::write(&txt, format!("Quelle: {name}\n\n{text}")).map_err(|e| e.to_string())?;
+    if !srt.is_empty() { fs::write(sidecar(&txt, "srt"), srt).map_err(|e| e.to_string())?; }
+    Ok(txt)
 }
 
 #[tauri::command]
@@ -328,6 +380,7 @@ pub async fn transcribe_cancel(job: State<'_, Job>) -> Result<(), String> {
 }
 
 include!("transcribe/nemo.rs");
+include!("transcribe/sherpa.rs");
 
 /// Kurzes Live-Segment mit dem aktuell bestehenden Whisper-Small-Modell transkribieren.
 /// Diese Methode ist abschnittsbasiert und wird bewusst nicht als natives Streaming beworben.
@@ -361,7 +414,71 @@ pub async fn transcribe_live_chunk(app: AppHandle, request: tauri::ipc::Request<
 
 #[cfg(test)]
 mod tests {
-    use super::live_language;
+    use super::{timeline, live_language, parse_sherpa_line, retext_srt, save_import, srt_time, write_edited, SHERPA_FILES, SHERPA_RUNTIME_SHA256};
+    use std::fs;
+
+    #[test]
+    fn sherpa_output_lines_become_timed_segments() {
+        assert_eq!(parse_sherpa_line("0.512 -- 3.200: Guten Morgen: los geht's.\r"), Some((0.512, 3.2, "Guten Morgen: los geht's.")));
+        assert_eq!(parse_sherpa_line("Elapsed seconds: 1.0 s"), None);
+        assert_eq!(parse_sherpa_line("1.000 -- 2.000: "), None);
+        assert_eq!(srt_time(3661.0424), "01:01:01,042");
+    }
+
+    #[test]
+    fn imported_files_never_overwrite_existing_entries() {
+        let dir = std::env::temp_dir().join(format!("quickrec-import-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("Notiz.txt"), "alt").unwrap();
+        let saved = save_import(&dir, "Notiz.opus", "Hallo", "1\n").unwrap();
+        assert_eq!(saved.file_name().unwrap(), "Notiz (2).txt");
+        assert_eq!(fs::read_to_string(dir.join("Notiz.txt")).unwrap(), "alt");
+        assert_eq!(fs::read_to_string(&saved).unwrap(), "Quelle: Notiz.opus\n\nHallo");
+        assert!(dir.join("Notiz (2).srt").is_file());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn edited_text_keeps_subtitle_timing_only_when_lines_still_match() {
+        let srt = "1\r\n00:00:00,000 --> 00:00:01,000\r\nIch: alt\r\n\r\n2\r\n00:00:01,000 --> 00:00:02,000\r\nzwei\r\n\r\n";
+        let updated = retext_srt(srt, "Meeting: T\n\n12:30:01.123  Ich: neu\n~12:30:02.000  zwei!").unwrap();
+        assert_eq!(updated, "1\n00:00:00,000 --> 00:00:01,000\nIch: neu\n\n2\n00:00:01,000 --> 00:00:02,000\nzwei!\n\n");
+        assert_eq!(retext_srt(srt, "nur eine Zeile"), None);
+        let cues = "1\n00:00:01,500 --> 00:00:04,000\nHallo zusammen.\n\n2\n01:00:05,000 --> 01:00:06,000\nHallo zusammen.\n\n";
+        let studio = timeline(cues, "Hallo zusammen.\r\nHallo zusammen.");
+        assert_eq!((studio.cues[0].start, studio.cues[1].start), (1500, 3_605_000));
+        assert_eq!(studio.lines, Some(vec![[0, 0], [1, 1]]));
+        let meeting = timeline(cues, "Meeting: T\n\n~12:30:01.123  Ich: a\nb\n~12:30:02.000  Ich: c");
+        assert_eq!(meeting.lines, Some(vec![[2, 3], [4, 4]]));
+        assert_eq!(timeline(cues, "nur eine Zeile").lines, None);
+        // Whisper-Meetingbeiträge enthalten Zeilenumbrüche innerhalb eines Blocks
+        let multi = retext_srt(srt, "Meeting: T\n\n~12:30:01.123  Ich: Hallo.\nWeiter.\n~12:30:02.000  Ich: Ende.").unwrap();
+        assert!(multi.contains("Ich: Hallo.\nWeiter.\n\n") && multi.contains("Ich: Ende."));
+    }
+
+    #[test]
+    fn saving_an_edit_keeps_the_first_original() {
+        let dir = std::env::temp_dir().join(format!("quickrec-edit-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let video = dir.join("Clip.mp4");
+        assert!(write_edited(&video, "x").is_err());
+        fs::write(dir.join("Clip.txt"), "Original").unwrap();
+        assert_eq!(write_edited(&video, "Erste Fassung").unwrap(), "none");
+        write_edited(&video, "Zweite Fassung").unwrap();
+        assert_eq!(fs::read_to_string(dir.join("Clip.txt")).unwrap(), "Zweite Fassung");
+        assert_eq!(fs::read_to_string(dir.join("Clip.txt.orig")).unwrap(), "Original");
+        assert!(!dir.join("Clip.saving").exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn sherpa_downloads_are_pinned() {
+        assert_eq!(SHERPA_RUNTIME_SHA256.len(), 64);
+        for (file, url, sha, size) in SHERPA_FILES {
+            assert!(url.starts_with("https://") && url.ends_with(file) && size > 0);
+            assert!(sha.len() == 64 && sha.bytes().all(|b| b.is_ascii_hexdigit()), "{file}");
+        }
+    }
 
     #[test]
     fn live_language_is_read_from_the_raw_request_header() {
@@ -379,6 +496,125 @@ mod tests {
 pub async fn read_transcript(path: String) -> Result<Option<String>, String> {
     let p = sidecar(Path::new(&path), "txt");
     Ok(if p.exists() { Some(fs::read_to_string(p).map_err(|e| e.to_string())?) } else { None })
+}
+
+/// Bearbeitetes Transkript speichern. Beim ersten Mal bleiben Erkennungsergebnis und Untertitel als
+/// `.txt.orig`/`.srt.orig` erhalten. Rückgabe zu den Untertiteln: "synced", "kept" oder "none".
+#[tauri::command]
+pub async fn save_transcript(app: AppHandle, path: String, text: String) -> Result<String, String> {
+    let entry = PathBuf::from(path);
+    if entry.parent() != Some(crate::rec_dir(&app).as_path()) { return Err("ungültiger Pfad".into()); }
+    write_edited(&entry, &text).map(str::to_string)
+}
+
+#[tauri::command]
+pub async fn transcript_edited(path: String) -> Result<bool, String> {
+    Ok(sidecar(Path::new(&path), "txt.orig").is_file())
+}
+
+fn write_edited(entry: &Path, text: &str) -> Result<&'static str, String> {
+    let txt = sidecar(entry, "txt");
+    if !txt.is_file() { return Err("Zu diesem Eintrag gibt es noch kein Transkript.".into()); }
+    let srt = sidecar(entry, "srt");
+    keep_original(&txt, &sidecar(entry, "txt.orig"))?;
+    let state = match fs::read_to_string(&srt) {
+        Ok(cues) => match retext_srt(&cues, text) {
+            Some(updated) => {
+                keep_original(&srt, &sidecar(entry, "srt.orig"))?;
+                replace_file(&srt, &updated)?;
+                "synced"
+            }
+            None => "kept",
+        },
+        Err(_) => "none",
+    };
+    replace_file(&txt, text)?;
+    Ok(state)
+}
+
+fn keep_original(file: &Path, copy: &Path) -> Result<(), String> {
+    if !copy.exists() { fs::copy(file, copy).map_err(|e| format!("Original konnte nicht gesichert werden: {e}"))?; }
+    Ok(())
+}
+
+/// Erst vollständig daneben schreiben, dann tauschen: ein Abbruch hinterlässt nie eine halbe Datei.
+fn replace_file(file: &Path, content: &str) -> Result<(), String> {
+    let tmp = file.with_extension("saving");
+    fs::write(&tmp, content).and_then(|_| fs::rename(&tmp, file)).map_err(|e| format!("Transkript konnte nicht gespeichert werden: {e}"))
+}
+
+/// Beiträge eines Transkripts: erste und letzte Textzeile (0-basiert) sowie der Text ohne Uhrzeit.
+/// Meeting-Beiträge beginnen mit einer Uhrzeit und können mehrzeilig sein; sonst gilt eine Zeile je Beitrag.
+fn entries(text: &str) -> Vec<(usize, usize, String)> {
+    let body = text.lines().enumerate()
+        .filter(|(i, l)| !(*i == 0 && (l.starts_with("Meeting: ") || l.starts_with("Quelle: "))))
+        .map(|(i, l)| (i, l.trim()))
+        .filter(|(_, l)| !l.is_empty());
+    let clocked = body.clone().any(|(_, l)| strip_clock(l) != l);
+    let mut out: Vec<(usize, usize, String)> = Vec::new();
+    for (i, line) in body {
+        let plain = strip_clock(line);
+        match out.last_mut() {
+            Some(entry) if clocked && plain == line => { entry.1 = i; entry.2.push('\n'); entry.2.push_str(line); }
+            _ => out.push((i, i, plain.to_string())),
+        }
+    }
+    out
+}
+
+fn cue_blocks(srt: &str) -> Vec<String> {
+    srt.replace("\r\n", "\n").split("\n\n").filter(|c| c.contains("-->")).map(|c| c.trim().to_string()).collect()
+}
+
+/// Neue Texte in die Untertitel-Blöcke einsetzen; Zeitmarken bleiben. `None`, wenn die Anzahl nicht mehr passt.
+fn retext_srt(srt: &str, text: &str) -> Option<String> {
+    let (lines, cues) = (entries(text), cue_blocks(srt));
+    if cues.len() != lines.len() || cues.is_empty() { return None; }
+    Some(cues.iter().zip(lines).map(|(cue, entry)| {
+        let head: Vec<&str> = cue.lines().take(2).collect();
+        format!("{}\n{}\n\n", head.join("\n"), entry.2)
+    }).collect())
+}
+
+fn srt_ms(stamp: &str) -> Option<u64> {
+    let (clock, ms) = stamp.trim().split_once([',', '.'])?;
+    let seconds = clock.split(':').try_fold(0u64, |sum, part| Some(sum * 60 + part.parse::<u64>().ok()?))?;
+    Some(seconds * 1000 + ms.parse::<u64>().ok()?)
+}
+
+#[derive(Serialize, Debug)]
+pub struct Cue { start: u64, end: u64, text: String }
+
+#[derive(Serialize, Debug)]
+pub struct Timeline { cues: Vec<Cue>, lines: Option<Vec<[usize; 2]>> }
+
+/// Zeitmarken zur Wiedergabe. `lines` fehlt, wenn Text und Untertitel nicht mehr eindeutig zusammenpassen.
+fn timeline(srt: &str, text: &str) -> Timeline {
+    let cues: Vec<Cue> = cue_blocks(srt).iter().filter_map(|block| {
+        let mut rows = block.lines().skip_while(|l| !l.contains("-->"));
+        let (start, end) = rows.next()?.split_once("-->")?;
+        Some(Cue { start: srt_ms(start)?, end: srt_ms(end)?, text: rows.collect::<Vec<_>>().join("\n") })
+    }).collect();
+    let found = entries(text);
+    let lines = (found.len() == cues.len()).then(|| found.iter().map(|e| [e.0, e.1]).collect());
+    Timeline { cues, lines }
+}
+
+#[tauri::command]
+pub async fn transcript_timeline(path: String, text: String) -> Result<Option<Timeline>, String> {
+    let p = sidecar(Path::new(&path), "srt");
+    if !p.exists() { return Ok(None); }
+    Ok(Some(timeline(&fs::read_to_string(p).map_err(|e| e.to_string())?, &text)))
+}
+
+/// Meeting-Zeilen beginnen mit "~12:30:01.123  "; diese Uhrzeit gehört nicht in die Untertitel.
+fn strip_clock(line: &str) -> &str {
+    let rest = line.strip_prefix('~').unwrap_or(line);
+    let b = rest.as_bytes();
+    let is_clock = b.len() > 12 && b[..12].iter().enumerate().all(|(i, c)| match i {
+        2 | 5 => *c == b':', 8 => *c == b'.', _ => c.is_ascii_digit(),
+    });
+    if is_clock { rest[12..].trim_start() } else { line }
 }
 
 #[tauri::command]
