@@ -16,6 +16,19 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
+- Transkripte lassen sich direkt bearbeiten und speichern; Erkennungsergebnis und Untertitel bleiben als `.orig` erhalten.
+- Fragen zum Gespräch erscheinen als Chat-Verlauf je Transkript; **Enter** sendet. Die KI sieht jetzt die letzten statt der ersten zwölf Nachrichten.
+- Für die Transkript-KI ist zwischen Qwen 2.5 0.5B und 1.5B wählbar.
+- Im Meeting lässt sich zusätzlich Video aufnehmen: Bildschirm, Kamera oder beides in einem Bild; eine Vorschau zeigt, was aufgezeichnet wird.
+- Beim Abspielen ist der gerade gesprochene Beitrag im Transkript und im Editor markiert; ein Klick springt zur Stelle.
+- Heller und dunkler Modus, umschaltbar oben rechts oder unter Darstellung.
+- Beliebige Audio- und Videodateien vom PC lassen sich über **Datei transkribieren** in Text und Untertitel umwandeln; das Original bleibt unverändert.
+- Neue lokale Transkriptions-Engine **Parakeet TDT 0.6B V3** über sherpa-onnx für Aufnahmen und Dateien.
+- Fragen zum Transkript neu geordnet: Schnellaktionen, Verlauf und großes Eingabefeld; im Meeting steht der Bereich oben und wird nach dem Beenden freigeschaltet (auch wenn zuletzt kein neuer Text kam).
+- Oberfläche grundlegend neu gestaltet („Sucher“): Kamera-Sucher mit Szenen-Vorschau und Live-Zeitcode, Deck „Szene → Quellen → Aufnahme“ mit Stopp/Pause im Hauptfenster, Mediathek mit Liste und Detailansicht, eigener Meeting-Raum, neue Einstellungen, Steuerleiste und Kamera-Blase.
+
 ## [0.0.2] - 2026-12-11
 
 - Node 26 und automatisierte GitHub-Pages-Dokumentation einrichten.

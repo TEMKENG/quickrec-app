@@ -22,7 +22,7 @@ mod transcribe;
 mod transcript_ai;
 
 #[derive(Serialize)]
-struct FileInfo { path: String, name: String, ext: String, size: u64, mtime: f64, transcript: bool }
+pub(crate) struct FileInfo { path: String, name: String, ext: String, size: u64, mtime: f64, transcript: bool }
 
 /* ---------- Einstellungen: Speicherort (in %APPDATA%\app.quickrec.desktop\settings.json) ---------- */
 #[derive(Default, Serialize, serde::Deserialize, Clone)]
@@ -38,6 +38,8 @@ struct Settings {
     preferred_compute_backend: Option<String>,
     #[serde(default)]
     model_download_directory: Option<String>,
+    #[serde(default)]
+    transcript_ai_model: Option<String>,
 }
 struct Cfg(Mutex<Settings>);
 
@@ -101,6 +103,16 @@ async fn set_asr_settings(app: AppHandle, settings: Settings) -> Result<Settings
     Ok(s)
 }
 
+pub(crate) fn store_ai_model(app: &AppHandle, model: String) -> Result<(), String> {
+    let mut s = app.state::<Cfg>().0.lock().unwrap().clone();
+    s.transcript_ai_model = Some(model);
+    let f = settings_file(app);
+    let _ = fs::create_dir_all(f.parent().unwrap());
+    fs::write(&f, serde_json::to_string_pretty(&s).unwrap()).map_err(|e| e.to_string())?;
+    *app.state::<Cfg>().0.lock().unwrap() = s;
+    Ok(())
+}
+
 #[tauri::command]
 async fn open_settings(app: AppHandle) -> Result<(), String> {
     let window = app.get_webview_window("settings").ok_or("Einstellungsfenster wurde nicht gefunden.")?;
@@ -114,19 +126,31 @@ async fn close_settings(window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn save_meeting(app: AppHandle, title: String, started_at: String, txt: String, srt: String) -> Result<FileInfo, String> {
+async fn save_meeting(app: AppHandle, title: String, started_at: String, txt: String, srt: String, video_path: Option<String>) -> Result<FileInfo, String> {
     let dir = rec_dir(&app);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     if !valid_meeting_stem(&started_at) {
         return Err("Ungültiger Meeting-Zeitstempel. Erwartet wird YYYYMMDD_HHMM_Aufnahme.".into());
     }
-    let stem = free_meeting_stem(&dir, &started_at);
-    let txt_path = dir.join(format!("{stem}.txt"));
-    let srt_path = dir.join(format!("{stem}.srt"));
-    let heading = clean(&title);
+    write_meeting(&dir, &title, &started_at, &txt, &srt, video_path.as_deref().map(Path::new))
+}
+
+/// Mit Meeting-Video liegen TXT/SRT als Sidecars daneben; sonst entsteht ein eigener Transkript-Eintrag.
+/// Ein in der Mediathek bearbeitetes Sidecar (.orig vorhanden) wird nie überschrieben.
+fn write_meeting(dir: &Path, title: &str, started_at: &str, txt: &str, srt: &str, video: Option<&Path>) -> Result<FileInfo, String> {
+    let video = video.filter(|v| {
+        v.parent() == Some(dir) && v.is_file()
+            && v.extension().and_then(|e| e.to_str()).is_some_and(|e| matches!(e, "mp4" | "webm"))
+            && !transcribe::sidecar(v, "txt.orig").exists()
+    });
+    let txt_path = match video {
+        Some(video) => transcribe::sidecar(video, "txt"),
+        None => dir.join(format!("{}.txt", free_meeting_stem(dir, started_at))),
+    };
+    let heading = clean(title);
     fs::write(&txt_path, format!("Meeting: {heading}\n\n{txt}")).map_err(|e| e.to_string())?;
-    fs::write(&srt_path, srt).map_err(|e| e.to_string())?;
-    info(&txt_path)
+    fs::write(transcribe::sidecar(&txt_path, "srt"), srt).map_err(|e| e.to_string())?;
+    info(video.unwrap_or(&txt_path))
 }
 
 fn valid_meeting_stem(value: &str) -> bool {
@@ -154,7 +178,7 @@ fn stem_exists(dir: &Path, stem: &str, except: Option<&Path>) -> bool {
     if except.and_then(Path::file_stem).and_then(|value| value.to_str()) == Some(stem) {
         return false;
     }
-    ["mp4", "webm", "txt", "srt"]
+    ["mp4", "webm", "txt", "srt", "txt.orig", "srt.orig"]
         .iter()
         .any(|extension| {
             let path = dir.join(format!("{stem}.{extension}"));
@@ -252,6 +276,15 @@ async fn list(app: AppHandle) -> Result<Vec<FileInfo>, String> {
     Ok(v)
 }
 
+/// Begleitdateien eines Eintrags; beim reinen Transkript ist die TXT die Datei selbst.
+fn sidecars_of(p: &Path) -> &'static [&'static str] {
+    if p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("txt")) {
+        &["srt", "txt.orig", "srt.orig"]
+    } else {
+        &["txt", "srt", "txt.orig", "srt.orig"]
+    }
+}
+
 #[tauri::command]
 async fn rename(app: AppHandle, path: String, name: String) -> Result<FileInfo, String> {
     let p = PathBuf::from(&path);
@@ -260,14 +293,9 @@ async fn rename(app: AppHandle, path: String, name: String) -> Result<FileInfo, 
     let np = free_name(&rec_dir(&app), &name, &ext, Some(&p));
     if np != p {
         fs::rename(&p, &np).map_err(|e| e.to_string())?;
-        if ext.eq_ignore_ascii_case("txt") {
-            let srt = transcribe::sidecar(&p, "srt");
-            if srt.exists() { let _ = fs::rename(&srt, transcribe::sidecar(&np, "srt")); }
-        } else {
-            for side in ["txt", "srt"] {
+        for side in sidecars_of(&p) {
             let s = transcribe::sidecar(&p, side);
             if s.exists() { let _ = fs::rename(&s, transcribe::sidecar(&np, side)); }
-            }
         }
     }
     info(&np)
@@ -277,14 +305,9 @@ async fn rename(app: AppHandle, path: String, name: String) -> Result<FileInfo, 
 async fn trash_file(app: AppHandle, path: String) -> Result<(), String> {
     let p = PathBuf::from(&path);
     if p.parent() != Some(rec_dir(&app).as_path()) { return Err("ungültiger Pfad".into()); }
-    if p.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| ext.eq_ignore_ascii_case("txt")) {
-        let srt = transcribe::sidecar(&p, "srt");
-        if srt.exists() { trash::delete(&srt).map_err(|e| e.to_string())?; }
-    } else {
-        for side in ["txt", "srt"] {
-            let s = transcribe::sidecar(&p, side);
-            if s.exists() { trash::delete(&s).map_err(|e| e.to_string())?; }
-        }
+    for side in sidecars_of(&p) {
+        let s = transcribe::sidecar(&p, side);
+        if s.exists() { trash::delete(&s).map_err(|e| e.to_string())?; }
     }
     trash::delete(&p).map_err(|e| e.to_string()) // in den Papierkorb, nicht endgültig
 }
@@ -534,12 +557,12 @@ fn main() {
             rec_begin, rec_chunk, rec_end, rec_abort, list, rename, trash_file, open_folder, show_item,
             save_meeting,
             transcript_ai::transcript_ai_status, transcript_ai::transcript_ai_install,
-            transcript_ai::ask_transcript_ai, transcript_ai::cleanup_transcript,
+            transcript_ai::ask_transcript_ai, transcript_ai::cleanup_transcript, transcript_ai::set_transcript_ai_model,
             set_phase, bubble_set, bubble_resize, quit, get_dir, set_dir, open_settings, close_settings,
             get_asr_settings, set_asr_settings,
             transcribe::whisper_status, transcribe::whisper_model_status, transcribe::whisper_model_install,
-            transcribe::whisper_setup, transcribe::transcribe, transcribe::transcribe_cancel,
-            transcribe::read_transcript, transcribe::open_transcript,
+            transcribe::whisper_setup, transcribe::transcribe, transcribe::transcribe_import, transcribe::transcribe_cancel,
+            transcribe::read_transcript, transcribe::transcript_timeline, transcribe::open_transcript, transcribe::save_transcript, transcribe::transcript_edited,
             transcribe::model_catalog, transcribe::nemo_status, transcribe::nemo_install,
             transcribe::nemo_model_status, transcribe::nemo_model_install,
             transcribe::nemo_live_start, transcribe::nemo_live_stop, transcribe::transcribe_live_chunk,
@@ -551,9 +574,33 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::{free_meeting_stem, free_name, valid_meeting_stem};
+    use super::{free_meeting_stem, free_name, valid_meeting_stem, write_meeting, Settings};
     use std::fs;
     use std::path::PathBuf;
+
+    #[test]
+    fn old_settings_load_and_keep_the_ai_model_optional() {
+        let old: Settings = serde_json::from_str(r#"{"dir":"C:\\x","language":"de"}"#).unwrap();
+        assert_eq!(old.transcript_ai_model, None);
+        let new = Settings { transcript_ai_model: Some("qwen2.5-1.5b".into()), ..old };
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
+        assert_eq!(back.transcript_ai_model.as_deref(), Some("qwen2.5-1.5b"));
+    }
+
+    #[test]
+    fn meeting_transcript_lands_next_to_its_video_and_spares_edits() {
+        let dir = std::env::temp_dir().join(format!("quickrec-meeting-video-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let video = dir.join("20260512_1435_Aufnahme.mp4");
+        fs::write(&video, "v").unwrap();
+        let saved = write_meeting(&dir, "Test", "20260512_1435_Aufnahme", "Hallo", "1\n", Some(&video)).unwrap();
+        assert!(saved.path.ends_with(".mp4") && saved.transcript);
+        assert!(dir.join("20260512_1435_Aufnahme.srt").is_file());
+        fs::write(dir.join("20260512_1435_Aufnahme.txt.orig"), "Hallo").unwrap();
+        let other = write_meeting(&dir, "Test", "20260512_1435_Aufnahme", "Neu", "1\n", Some(&video)).unwrap();
+        assert_eq!(other.name, "20260512_1435_Aufnahme (2)");
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn meeting_stem_requires_the_requested_timestamp_format() {
