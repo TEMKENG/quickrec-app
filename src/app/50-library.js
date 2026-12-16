@@ -5,6 +5,9 @@ async function quitApp() {
   if (quitting) return;
   quitting = true;
   try { await invoke('transcribe_cancel'); } catch {}
+  await saveDrafts();
+  // Laufendes Meeting mit Video erst vollständig speichern.
+  if (meetingVideo) { try { await stopMeeting(); } catch (error) { console.error(error); } }
   // An inactive recorder can still have a queued stop event; never exit before its save handler.
   if (recorder) { if (recorder.state !== 'inactive') recorder.stop(); return; }
   if (finishing) return; // finish() owns shutdown while queued chunks are being saved
@@ -13,12 +16,13 @@ async function quitApp() {
 }
 
 async function showResult(f) {
+  importViewing = false;
   document.body.classList.add('has-result');
   const isTranscriptOnly = f.ext?.toLowerCase() === 'txt';
   const p = $('player');
   if (isTranscriptOnly) {
     p.pause(); p.removeAttribute('src'); p.load(); p.style.display = 'none';
-    $('emptyMsg').textContent = 'Gespeichertes Meeting-Transkript · lokale KI-Auswertung verfügbar';
+    $('emptyMsg').textContent = 'Gespeichertes Transkript · lokale KI-Auswertung verfügbar';
     $('emptyMsg').style.display = '';
   } else {
     p.src = convertFileSrc(f.path); p.style.display = ''; $('emptyMsg').style.display = 'none';
@@ -34,6 +38,7 @@ async function showResult(f) {
   trUi(text != null ? 'done' : 'none', text);
   $('trBtn').hidden = isTranscriptOnly;
   setAiTranscript(transcriptAiMain, text || '', 'recording', f.path);
+  if (transcriptDrafts.has(f.path)) showEditor(true);
 }
 
 /* ---------- Bibliothek ---------- */
@@ -86,7 +91,7 @@ function paintLibrary() {
       preview.appendChild(video); libraryObserver.observe(video);
     } else preview.innerHTML = icon('text');
     const type = document.createElement('span'); type.className = 'item-type';
-    type.textContent = transcriptOnly ? 'MEETING / TXT' : f.ext.toUpperCase(); preview.appendChild(type);
+    type.textContent = transcriptOnly ? 'TRANSKRIPT' : f.ext.toUpperCase(); preview.appendChild(type);
     el.appendChild(preview);
     const meta = document.createElement('div'); meta.className = 'meta';
     const title = document.createElement('b'); title.textContent = f.name; title.title = f.name;
@@ -110,6 +115,7 @@ function paintLibrary() {
       if (!await confirmTrash(f.name)) return;
       try {
         if (current?.path === f.path) $('newBtn').click();
+        transcriptDrafts.delete(f.path);
         await invoke('trash_file',{path:f.path}); await renderLib(); toast('In den Papierkorb verschoben.');
       } catch(error) { toast(`Löschen fehlgeschlagen: ${error}`); }
     };
@@ -117,8 +123,14 @@ function paintLibrary() {
   }
 }
 function confirmTrash(name) {
+  return askConfirm('Aufnahme entfernen?', `„${name}“ entfernen?`, 'Video und zugehörige Transkripte werden in den Windows-Papierkorb verschoben.', 'In den Papierkorb');
+}
+function askConfirm(title, message, hint, confirmLabel) {
   const dialog = $('confirmDialog');
-  $('confirmMessage').textContent = `„${name}“ entfernen?`;
+  $('confirmTitle').textContent = title;
+  $('confirmMessage').textContent = message;
+  $('confirmHint').textContent = hint;
+  $('confirmOkLabel').textContent = confirmLabel;
   return new Promise(resolve => {
     dialog.addEventListener('close', () => resolve(dialog.returnValue === 'delete'), {once:true});
     dialog.returnValue = 'cancel'; dialog.showModal();
@@ -132,6 +144,7 @@ $('startBtn').onclick = start;
 $('showBtn').onclick = () => current && invoke('show_item', { path: current.path });
 $('folderBtn').onclick = () => invoke('open_folder');
 $('newBtn').onclick = () => {
+  importViewing = false;
   const p = $('player'); p.pause(); p.removeAttribute('src'); p.load(); p.style.display = 'none';
   document.body.classList.remove('has-result');
   $('result').classList.remove('show'); $('trPanel').hidden = true;
@@ -143,7 +156,13 @@ $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') e.targe
 $('nameInput').onchange = async () => {
   if (!current || !$('nameInput').value.trim()) return;
   const p = $('player'), t = p.currentTime; p.pause(); p.removeAttribute('src'); p.load(); // Datei freigeben
-  try { current = await invoke('rename', { path: current.path, name: $('nameInput').value }); toast('Umbenannt ✓'); }
+  try {
+    const from = current.path;
+    current = await invoke('rename', { path: from, name: $('nameInput').value });
+    if (transcriptDrafts.has(from)) { transcriptDrafts.set(current.path, transcriptDrafts.get(from)); transcriptDrafts.delete(from); }
+    renameAiThread(from, current.path);
+    toast('Umbenannt');
+  }
   catch (e) { toast('Umbenennen fehlgeschlagen: ' + e); }
   await showResult(current); $('player').currentTime = t; await renderLib();
 };

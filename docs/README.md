@@ -9,6 +9,7 @@
 | [ANWENDERHANDBUCH.md](ANWENDERHANDBUCH.md) | User manual (DE) | Detailed German operational guide and troubleshooting |
 | [../CHANGELOG.md](../CHANGELOG.md) | Release log | SemVer history and `Unreleased` changes |
 | [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md) | L4 · Historical report | ASR, Meeting Mode, and local AI implementation status & boundaries |
+| [UI_UX_DESIGN.md](UI_UX_DESIGN.md) | L3 · Design & UX | Current “Sucher” design concept, components, responsive rules, accessibility |
 | [UI_UX_REDESIGN_REPORT.md](UI_UX_REDESIGN_REPORT.md) | L4 · Historical report | Graphite Studio redesign verification, screenshots, and limits ([audit](UI_UX_AUDIT.md)) |
 | [FEATURE_DISCOVERY.md](FEATURE_DISCOVERY.md) | L4 · Historical decision | Feature discovery matrix for local meeting action items |
 | [performance/ASR_MODEL_BENCHMARK.md](performance/ASR_MODEL_BENCHMARK.md) | L4 · Benchmark spec | Planned ASR hardware benchmark protocol (no measured values yet) |

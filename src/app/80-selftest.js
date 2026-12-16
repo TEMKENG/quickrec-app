@@ -2,6 +2,147 @@ async function selftest(m) {
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const out = { modus: m };
   if (m === 'transcribe' || m.startsWith('dir|')) return selftestExtra(m, out, sleep);
+  if (m.startsWith('import|')) {
+    const previousUi = localStorage.getItem('quickrec');
+    try {
+      $('autoTr').checked = false;
+      out.dateien = {};
+      for (const path of m.split('|').slice(1)) {
+        const name = path.split('\\').pop();
+        const response = await fetch(convertFileSrc(path));
+        await importFile(new File([await response.arrayBuffer()], name));
+        out.dateien[name] = { eintrag: current?.name, ext: current?.ext, status: $('trState').textContent, text: $('trText').textContent, fragenBereit: aiContext(transcriptAiMain).transcript.length > 0 };
+      }
+      // Video aufnehmen (simulierte Kamera, kein Bildschirm) und anschließend transkribieren
+      $('newBtn').click();
+      document.querySelector('.mode[data-mode="cam"]').click();
+      $('useCd').checked = false; $('useMic').checked = true;
+      await sleep(1500);
+      await start(); await sleep(9000); stop(); await sleep(3500);
+      await transcribeFile(current);
+      out.video = { name: current?.name, ext: current?.ext, text: $('trText').textContent, status: $('trState').textContent };
+      await showResult(current); await sleep(1500);
+      const cue = $('trText').querySelector('.cue:last-of-type'); cue?.click(); await sleep(800);
+      out.video.sync = Boolean(cue) && cue.classList.contains('now') && $('player').currentTime > 0;
+      out.eintraege = (await invoke('list')).map(file => `${file.name}.${file.ext}`);
+      out.valid = Object.values(out.dateien).every(d => d.ext === 'txt' && d.text.length > 10 && d.fragenBereit)
+        && out.video.ext !== 'txt' && out.video.text.length > 10 && out.video.sync;
+    } catch (error) { out.FEHLER = String(error?.message || error); }
+    finally { if (previousUi === null) localStorage.removeItem('quickrec'); else localStorage.setItem('quickrec', previousUi); }
+    await invoke('selftest_done', {result:JSON.stringify(out, null, 1)});
+    return;
+  }
+  if (m === 'edit') {
+    let previousModel = null;
+    try {
+      const saved = await invoke('save_meeting', { title:'Planung', startedAt:'20260512_1435_Aufnahme',
+        txt:'12:30:01.000  Ich: Wir starten am Montag.\n12:30:05.000  Ich: Das Update geht am Freitag raus.',
+        srt:'1\n00:00:00,000 --> 00:00:02,000\nIch: Wir starten am Montag.\n\n2\n00:00:04,000 --> 00:00:06,000\nIch: Das Update geht am Freitag raus.\n\n', videoPath:null });
+      await renderLib(); current = saved; await showResult(saved);
+      const original = await invoke('read_transcript', { path:saved.path });
+      $('trEdit').click(); await sleep(500);
+      out.editorOffen = !$('trEditor').hidden && $('trEditor').value === original;
+      const edited = original.replace('Montag', 'Dienstag');
+      $('trEditor').value = edited; $('trEditor').dispatchEvent(new Event('input'));
+      $('newBtn').click(); current = saved; await showResult(saved);
+      out.entwurfBleibt = !$('trEditor').hidden && $('trEditor').value === edited;
+      $('trSave').click(); await sleep(800);
+      out.gespeichert = await invoke('read_transcript', { path:saved.path }) === edited && $('trText').textContent === edited;
+      out.kiSiehtNeuenText = aiContext(transcriptAiMain).transcript === edited;
+      out.alsBearbeitetErkannt = await invoke('transcript_edited', { path:saved.path });
+      // Chat: zwei Fragen mit dem installierten Standardmodell, Verlauf beim Wechsel behalten
+      const ai = await invoke('transcript_ai_status');
+      previousModel = ai.selected;
+      if (ai.model_installed && ai.cpu_runtime_installed && ai.selected === 'qwen2.5-0.5b') {
+        for (const question of ['Wann starten wir?', 'Und wann geht das Update raus?']) await runTranscriptAi(transcriptAiMain, question);
+        const bubbles = () => transcriptAiMain.querySelectorAll('.ai-message').length;
+        out.blasen = bubbles();
+        $('newBtn').click(); out.blasenOhneEintrag = bubbles();
+        current = saved; await showResult(saved); out.blasenZurueck = bubbles();
+        out.antworten = [...transcriptAiMain.querySelectorAll('.ai-message.assistant .ai-content')].map(e => e.textContent.slice(0, 120));
+      }
+      await invoke('set_transcript_ai_model', { model:'qwen2.5-1.5b' }); await sleep(800);
+      out.anderesModell = { installiert:(await invoke('transcript_ai_status')).models[1].installed, auswahl:transcriptAiMain.querySelector('[data-ai-model]').value,
+        ladenAngeboten:!transcriptAiMain.querySelector('[data-ai-install]').hidden, fragenAusgeblendet:transcriptAiMain.querySelector('[data-ai-body]').hidden };
+      await invoke('set_transcript_ai_model', { model:previousModel }); await sleep(500);
+      // Offener Entwurf muss das Schließen des Fensters überleben
+      $('trEdit').click(); await sleep(500);
+      $('trEditor').value = edited.replace('Freitag', 'Donnerstag'); $('trEditor').dispatchEvent(new Event('input'));
+      out.valid = out.editorOffen && out.entwurfBleibt && out.gespeichert && out.kiSiehtNeuenText && out.alsBearbeitetErkannt
+        && out.anderesModell.auswahl === 'qwen2.5-1.5b'
+        && out.anderesModell.ladenAngeboten === !out.anderesModell.installiert
+        && (out.blasen === undefined || (out.blasen === 4 && out.blasenOhneEintrag === 0 && out.blasenZurueck === 4));
+    } catch (error) { out.FEHLER = String(error?.message || error); }
+    finally { if (previousModel) await invoke('set_transcript_ai_model', { model:previousModel }); }
+    await invoke('selftest_done', { result:JSON.stringify(out, null, 1) });
+    return;
+  }
+  if (m === 'meetingvideo') {
+    const realDisplay = navigator.mediaDevices.getDisplayMedia;
+    const realQuickrec = localStorage.getItem('quickrec');
+    try {
+      // Ersatzbild statt Bildschirmaufnahme
+      const canvas = document.createElement('canvas'); canvas.width = 640; canvas.height = 360;
+      const paint = canvas.getContext('2d'); let frame = 0;
+      setInterval(() => { paint.fillStyle = `hsl(${frame++ % 360} 60% 40%)`; paint.fillRect(0, 0, 640, 360); }, 50);
+      navigator.mediaDevices.getDisplayMedia = async () => canvas.captureStream(30);
+      $('meetingOpen').click(); await refreshWhisper();
+      $('meetingSource').value = 'mic'; $('meetingEngine').value = 'whisper-small';
+      const run = async kind => {
+        $('meetingRecord').value = kind;
+        $('meetingStart').click();
+        const deadline = Date.now() + 20000;
+        while (!meetingRunning && !$('meetingStatus').classList.contains('error') && Date.now() < deadline) await sleep(200);
+        if (!meetingRunning) throw new Error($('meetingStatus').textContent);
+        await sleep(9000);
+        $('meetingPause').click(); await sleep(3000); $('meetingPause').click();
+        await sleep(5000);
+        const zwischenstandGesperrt = $('meetingSave').disabled;
+        await stopMeeting();
+        const files = await invoke('list');
+        const entry = files.find(f => f.path === meetingVideoPath);
+        return { status:$('meetingStatus').textContent, ext:entry?.ext, transkriptAmVideo:entry?.transcript, eintraege:files.length, zwischenstandGesperrt,
+          text:entry ? await invoke('read_transcript', { path:entry.path }) : '' };
+      };
+      out.bildschirm = await run('screen');
+      // Sync: Beitrag anklicken springt im Video, der laufende Beitrag ist in Anzeige und Editor markiert
+      const entry = (await invoke('list')).find(f => f.path === meetingVideoPath);
+      current = entry; await showResult(entry); await sleep(1500);
+      const cues = () => [...$('trText').querySelectorAll('.cue')];
+      const last = cues().length - 1;
+      cues()[last]?.click(); await sleep(800);
+      const marked = $('trText').querySelector('.cue.now');
+      out.sync = { beitraege:last + 1, sekunde:$('player').currentTime, markiert:marked === cues()[last],
+        textUnveraendert:$('trText').textContent === await invoke('read_transcript', { path:entry.path }) };
+      $('trEdit').click(); await sleep(1500);
+      out.sync.editorMarkiert = $('trMirror').querySelector('.cue.now')?.textContent === marked?.textContent;
+      $('trDiscard').click(); await sleep(800);
+      $('meetingOpen').click(); await sleep(500);
+      out.kamera = await run('cam');
+      // Beides zusammen, dabei Fenster minimiert: das Video muss trotzdem weiterlaufen
+      const hidden = sleep(2000).then(() => invoke('set_phase', { phase:'countdown' })).then(() => sleep(8000)).then(() => invoke('set_phase', { phase:'idle' }));
+      out.beides = await run('both');
+      await hidden;
+      navigator.mediaDevices.getDisplayMedia = async () => { throw new DOMException('abgebrochen', 'NotAllowedError'); };
+      $('meetingRecord').value = 'screen'; $('meetingStart').click(); await sleep(2000);
+      out.abbruch = { laeuft:meetingRunning, video:Boolean(meetingVideo), status:$('meetingStatus').textContent };
+      out.nurTranskript = await (async () => {
+        $('meetingRecord').value = ''; $('meetingStart').click(); await sleep(11000); await stopMeeting();
+        return { videoPfad:meetingVideoPath, eintraege:(await invoke('list')).length };
+      })();
+      out.valid = out.sync.beitraege > 0 && out.sync.markiert && out.sync.textUnveraendert && out.sync.editorMarkiert
+        && [out.bildschirm, out.kamera, out.beides].every(r => r.ext && r.ext !== 'txt' && r.transkriptAmVideo && r.text.length > 10 && r.zwischenstandGesperrt)
+        && !out.abbruch.laeuft && !out.abbruch.video && out.nurTranskript.videoPfad === null && out.nurTranskript.eintraege === 3;
+      // Laufendes Video offen lassen: Fenster schließen muss es speichern
+      navigator.mediaDevices.getDisplayMedia = async () => canvas.captureStream(30);
+      $('meetingRecord').value = 'screen'; $('meetingStart').click(); await sleep(24000);
+      out.textVorSchliessen = meetingText.trim().length > 0;
+      out.laeuftBeimSchliessen = meetingRunning && Boolean(meetingVideo);
+    } catch (error) { out.FEHLER = String(error?.message || error); navigator.mediaDevices.getDisplayMedia = realDisplay; }
+    if (realQuickrec !== null) localStorage.setItem('quickrec', realQuickrec);
+    await invoke('selftest_done', { result:JSON.stringify(out, null, 1) });
+    return;
+  }
   if (m === 'meetingnemo') {
     $('meetingPanel').classList.add('show');
     $('meetingSource').value = 'mic';
