@@ -64,15 +64,19 @@ async function refreshAiStatus(panel) {
     const status = await invoke('transcript_ai_status');
     const context = aiContext(panel);
     context.installed = status.model_installed && status.cpu_runtime_installed;
+    for (const button of [panel.querySelector('[data-ai-gpu]'), $('aiGpuInstall')]) {
+      button.hidden = !status.gpu_setup_available || !context.installed;
+      button.textContent = `NVIDIA-Beschleunigung laden (${Math.round(status.gpu_setup_size / 1e6)} MB)`;
+    }
     for (const select of [panel.querySelector('[data-ai-model]'), $('aiModelSel')]) {
       select.replaceChildren(...status.models.map(m => new Option(`${m.label}${m.installed ? '' : ` · nicht geladen (${Math.round(m.size / 1e6)} MB)`}`, m.id)));
       select.value = status.selected;
     }
     $('aiModelInstall').hidden = context.installed;
     panel.querySelector('[data-ai-install]').textContent = `Modell laden (ca. ${Math.round(status.model_size / 1e6)} MB)`;
-    panel.querySelector('[data-ai-progress]').hidden = context.installed;
+    if (!aiPhaseBusy) panel.querySelector('[data-ai-progress]').hidden = context.installed;
     const line = panel.querySelector('[data-ai-status]');
-    line.textContent = context.installed
+    if (!aiPhaseBusy) line.textContent = context.installed
       ? 'Lokal bereit'
       : `Lokales Modell benötigt ca. ${Math.round(status.model_size / 1e6)} MB; CPU-Fallback und optionale NVIDIA-Runtime werden automatisch eingerichtet.`;
     line.title = 'Antworten entstehen auf deinem PC. Das Original bleibt unverändert. NVIDIA-CUDA wird bei vorhandener GPU genutzt.';
@@ -129,7 +133,7 @@ function appendAiMessage(panel, role, content = '') {
   scrollAiThread(list);
   return message;
 }
-async function runTranscriptAi(panel, question, cleanup = false) {
+async function runTranscriptAi(panel, question, cleanup = false, action = null) {
   const context = aiContext(panel);
   if (!context.installed) {
     panel.querySelector('[data-ai-status]').textContent = 'Lade zuerst das gewählte lokale Modell herunter.';
@@ -146,10 +150,10 @@ async function runTranscriptAi(panel, question, cleanup = false) {
   const answer = appendAiMessage(panel, 'assistant');
   answer.classList.add('streaming');
   const output = answer.querySelector('.ai-content');
-  transcriptAiRequests.set(requestId, { answer:output, content:'' });
+  transcriptAiRequests.set(requestId, { answer:output, content:'', message:answer });
   try {
     if (cleanup) await invoke('cleanup_transcript', { requestId, transcript:context.transcript });
-    else await invoke('ask_transcript_ai', { requestId, transcript:context.transcript, question, history });
+    else await invoke('ask_transcript_ai', { requestId, transcript:context.transcript, question, history, action });
     const response = transcriptAiRequests.get(requestId)?.content.trim() || '';
     output.textContent = response || 'Die lokale KI hat keine Antwort zurückgegeben.';
     if (response) {
@@ -171,6 +175,7 @@ async function runTranscriptAi(panel, question, cleanup = false) {
   } finally {
     transcriptAiRequests.delete(requestId);
     context.busy = false;
+    showAiPhase({ text:panel.querySelector('[data-ai-status]').textContent, busy:false });
     panel.setAttribute('aria-busy','false');
     answer.classList.remove('streaming');
     scrollAiThread(panel.querySelector('[data-ai-messages]'));
@@ -178,10 +183,40 @@ async function runTranscriptAi(panel, question, cleanup = false) {
   }
 }
 async function chooseAiModel(model) {
-  try { await invoke('set_transcript_ai_model', { model }); }
-  catch (error) { toast(`Modellwahl fehlgeschlagen: ${error?.message || String(error)}`); }
+  showAiPhase({ text:'Modell wird gewechselt …', busy:true });
+  try {
+    await invoke('set_transcript_ai_model', { model });
+    // Gleich starten: Der Fortschritt ist sichtbar und die erste Frage muss nicht mehr darauf warten.
+    const status = await invoke('transcript_ai_status');
+    if (status.model_installed && status.cpu_runtime_installed) await invoke('transcript_ai_prepare');
+    else showAiPhase({ text:'Gewähltes Modell ist noch nicht geladen.', busy:false });
+  } catch (error) {
+    showAiPhase({ text:`Modellwechsel fehlgeschlagen: ${error?.message || String(error)}`, busy:false });
+  }
+}
+// Modellstart und lange Transkripte: laufender Balken ohne Prozentwert, in allen Fenstern gleich.
+let aiPhaseBusy = false;
+function showAiPhase({ text, busy }) {
+  aiPhaseBusy = busy;
+  $('aiModelNote').textContent = text;
+  $('aiModelProgress').hidden = !busy;
+  for (const panel of [transcriptAiMain, transcriptAiMeeting]) {
+    panel.querySelector('[data-ai-status]').textContent = text;
+    const bar = panel.querySelector('[data-ai-progress]');
+    bar.hidden = !busy;
+    bar.classList.toggle('indeterminate', busy);
+  }
+}
+listen('transcript-ai-phase', ({ payload }) => showAiPhase(payload));
+async function installAiGpu(button) {
+  button.disabled = true;
+  try { await invoke('transcript_ai_install_gpu'); showAiPhase({ text:'NVIDIA-Beschleunigung ist eingerichtet.', busy:false }); }
+  catch (error) { showAiPhase({ text:`Installation fehlgeschlagen: ${error?.message || String(error)}`, busy:false }); }
+  finally { button.disabled = false; }
 }
 document.addEventListener('click', async event => {
+  const gpuButton = event.target.closest('[data-ai-gpu], #aiGpuInstall');
+  if (gpuButton) return installAiGpu(gpuButton);
   const button = event.target.closest('[data-ai-install], [data-ai-action], [data-ai-ask]');
   if (!button) return;
   const panel = button.closest('.ai-panel');
@@ -214,7 +249,7 @@ document.addEventListener('click', async event => {
   };
   if (button.hasAttribute('data-ai-action')) {
     const action = button.dataset.aiAction;
-    await runTranscriptAi(panel, actions[action] || '', action === 'cleanup');
+    await runTranscriptAi(panel, actions[action] || '', action === 'cleanup', action);
     return;
   }
   const input = panel.querySelector('[data-ai-question]');
@@ -236,6 +271,10 @@ listen('transcript-ai-token', ({ payload }) => {
   const list = request.answer.closest('[data-ai-messages]');
   if (list) scrollAiThread(list);
 });
+listen('transcript-ai-done', ({ payload }) => {
+  const time = transcriptAiRequests.get(payload.request_id)?.message.querySelector('.ai-time');
+  if (time && !time.dataset.model) { time.dataset.model = payload.model; time.textContent = `${payload.model} · ${payload.backend} · ${time.textContent}`; }
+});
 document.addEventListener('change', event => {
   if (event.target.matches('[data-ai-model], #aiModelSel')) chooseAiModel(event.target.value);
 });
@@ -249,8 +288,10 @@ $('aiModelInstall').onclick = async () => {
 listen('transcript-ai-progress', ({ payload }) => {
   const kind = payload.kind === 'model' ? 'Modell' : payload.kind === 'runtime-cuda' ? 'NVIDIA-Runtime' : 'CPU-Runtime';
   const percent = payload.total ? Math.min(100, Math.round(payload.done / payload.total * 100)) : 0;
+  $('aiModelNote').textContent = `${kind} wird geladen … ${percent}%`;
   for (const panel of [transcriptAiMain, transcriptAiMeeting]) {
     panel.querySelector('[data-ai-progress]').hidden = false;
+    panel.querySelector('[data-ai-progress]').classList.remove('indeterminate');
     panel.querySelector('[data-ai-progress] i').style.width = `${percent}%`;
     panel.querySelector('[data-ai-status]').textContent = `${kind} wird geladen … ${percent}%`;
   }

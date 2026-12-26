@@ -21,8 +21,20 @@ struct Bubble(Mutex<(f64, f64)>);
 mod transcribe;
 mod transcript_ai;
 
+/// Jeder Hilfsprozess läuft hierüber: ohne CREATE_NO_WINDOW blitzt unter Windows eine Konsole auf.
+pub(crate) fn hidden_command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+    #[allow(unused_mut)]
+    let mut command = std::process::Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    command
+}
+
 #[derive(Serialize)]
-pub(crate) struct FileInfo { path: String, name: String, ext: String, size: u64, mtime: f64, transcript: bool }
+pub(crate) struct FileInfo { path: String, name: String, ext: String, size: u64, mtime: f64, transcript: bool, model: Option<String> }
 
 /* ---------- Einstellungen: Speicherort (in %APPDATA%\app.quickrec.desktop\settings.json) ---------- */
 #[derive(Default, Serialize, serde::Deserialize, Clone)]
@@ -126,13 +138,15 @@ async fn close_settings(window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn save_meeting(app: AppHandle, title: String, started_at: String, txt: String, srt: String, video_path: Option<String>) -> Result<FileInfo, String> {
+async fn save_meeting(app: AppHandle, title: String, started_at: String, txt: String, srt: String, video_path: Option<String>, model: Option<String>) -> Result<FileInfo, String> {
     let dir = rec_dir(&app);
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     if !valid_meeting_stem(&started_at) {
         return Err("Ungültiger Meeting-Zeitstempel. Erwartet wird YYYYMMDD_HHMM_Aufnahme.".into());
     }
-    write_meeting(&dir, &title, &started_at, &txt, &srt, video_path.as_deref().map(Path::new))
+    let saved = write_meeting(&dir, &title, &started_at, &txt, &srt, video_path.as_deref().map(Path::new))?;
+    transcribe::record_model(Path::new(&saved.path), model.as_deref());
+    info(Path::new(&saved.path))
 }
 
 /// Mit Meeting-Video liegen TXT/SRT als Sidecars daneben; sonst entsteht ein eigener Transkript-Eintrag.
@@ -178,7 +192,7 @@ fn stem_exists(dir: &Path, stem: &str, except: Option<&Path>) -> bool {
     if except.and_then(Path::file_stem).and_then(|value| value.to_str()) == Some(stem) {
         return false;
     }
-    ["mp4", "webm", "txt", "srt", "txt.orig", "srt.orig"]
+    ["mp4", "webm", "txt", "srt", "txt.orig", "srt.orig", "model"]
         .iter()
         .any(|extension| {
             let path = dir.join(format!("{stem}.{extension}"));
@@ -196,6 +210,7 @@ fn info(p: &Path) -> Result<FileInfo, String> {
         size: m.len(),
         mtime,
         transcript: transcribe::sidecar(p, "txt").exists(),
+        model: transcribe::recorded_model(p),
     })
 }
 
@@ -279,9 +294,9 @@ async fn list(app: AppHandle) -> Result<Vec<FileInfo>, String> {
 /// Begleitdateien eines Eintrags; beim reinen Transkript ist die TXT die Datei selbst.
 fn sidecars_of(p: &Path) -> &'static [&'static str] {
     if p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("txt")) {
-        &["srt", "txt.orig", "srt.orig"]
+        &["srt", "txt.orig", "srt.orig", "model"]
     } else {
-        &["txt", "srt", "txt.orig", "srt.orig"]
+        &["txt", "srt", "txt.orig", "srt.orig", "model"]
     }
 }
 
@@ -556,7 +571,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             rec_begin, rec_chunk, rec_end, rec_abort, list, rename, trash_file, open_folder, show_item,
             save_meeting,
-            transcript_ai::transcript_ai_status, transcript_ai::transcript_ai_install,
+            transcript_ai::transcript_ai_status, transcript_ai::transcript_ai_install, transcript_ai::transcript_ai_install_gpu, transcript_ai::transcript_ai_prepare,
             transcript_ai::ask_transcript_ai, transcript_ai::cleanup_transcript, transcript_ai::set_transcript_ai_model,
             set_phase, bubble_set, bubble_resize, quit, get_dir, set_dir, open_settings, close_settings,
             get_asr_settings, set_asr_settings,

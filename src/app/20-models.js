@@ -62,6 +62,8 @@ let nemoDiarizationInstalled = false;
 let modelScope = 'normal';
 let modelCatalogCache = [];
 let modelPickerSelection = null;
+let trModelTouched = false;
+$('trModel').onchange = () => { trModelTouched = true; };
 function updateModelScope() {
   for (const button of document.querySelectorAll('[data-model-scope]')) {
     const active = button.dataset.modelScope === modelScope;
@@ -140,6 +142,8 @@ function renderModelDetails() {
   root.appendChild(details);
 }
 async function refreshModels() {
+  $('modelProgress').hidden = false;
+  $('modelList').setAttribute('aria-busy', 'true');
   try {
     const catalog = await invoke('model_catalog');
     const nemoStatus = await invoke('nemo_status');
@@ -156,6 +160,7 @@ async function refreshModels() {
     }
     modelCatalogCache = catalog;
     const normal = $('normalModel'), meeting = $('meetingModel');
+    const once = $('trModel').value;
     normal.innerHTML = ''; meeting.innerHTML = '';
     for (const m of catalog) {
       if (m.provider.includes('NeMo-Speech.cpp')) {
@@ -173,6 +178,9 @@ async function refreshModels() {
     const savedMeeting = settings.default_meeting_model || 'whisper-small';
     normal.value = [...normal.options].some(o => o.value === savedNormal) ? savedNormal : 'whisper-small';
     meeting.value = [...meeting.options].some(o => o.value === savedMeeting) ? savedMeeting : 'whisper-small';
+    // Auswahl am Transkript: nur installierte Modelle, gilt für diesen einen Lauf und ändert den Standard nicht.
+    $('trModel').replaceChildren(...catalog.filter(m => isBatchModel(m.id) && m.status.startsWith('installiert')).map(m => new Option(m.name, m.id)));
+    $('trModel').value = [...$('trModel').options].some(o => o.value === once) && trModelTouched ? once : normal.value;
     const picker = $('modelChoice');
     picker.replaceChildren();
     const scopeModels = modelsForScope();
@@ -189,6 +197,7 @@ async function refreshModels() {
     await refreshWhisper();
     updateMeetingEngine();
   } catch (e) { console.error(e); }
+  finally { $('modelProgress').hidden = true; $('modelList').removeAttribute('aria-busy'); }
 }
 document.querySelectorAll('[data-model-scope]').forEach(button => {
   button.onclick = async () => {

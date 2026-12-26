@@ -123,10 +123,13 @@
     <select id="normalModel" hidden aria-hidden="true"><option value="whisper-small">Whisper Small</option></select>
     <select id="meetingModel" hidden aria-hidden="true"><option value="whisper-small">Whisper Small</option></select>
     <label class="row model-choice-row">Modell <select class="model-picker" id="modelChoice" aria-label="Modell auswählen"></select></label>
+    <div class="progress indeterminate" id="modelProgress" role="progressbar" aria-label="Modelle werden geprüft" hidden><i></i></div>
     <div class="model-list" id="modelList" aria-live="polite"></div>
     <h2 class="sub">Transkript-KI</h2><p class="group-description">Für Bereinigung, Zusammenfassung und Fragen. Läuft lokal.</p>
     <label class="row model-choice-row">Modell <select id="aiModelSel" aria-label="Modell für die Transkript-KI"></select></label>
     <button class="btn small accent" id="aiModelInstall" hidden>Gewähltes Modell laden</button>
+    <button class="btn small" id="aiGpuInstall" hidden>NVIDIA-Beschleunigung laden</button>
+    <div class="progress indeterminate" id="aiModelProgress" role="progressbar" aria-label="Modell wird vorbereitet" hidden><i></i></div>
     <p class="hint" id="aiModelNote" role="status"></p>
   </section>
   <section class="settings-group" data-settings-group="appearance">
@@ -160,6 +163,7 @@
     <div class="tr-head">
       <b>Originaltranskript</b><span class="tr-state" id="trState"></span>
       <span class="tr-btns">
+        <label class="tr-model" id="trModelWrap" hidden>Modell <select id="trModel" title="Gilt für diesen Lauf; der Standard bleibt unverändert"></select></label>
         <button class="btn small accent" id="trBtn">Transkript erstellen</button>
         <button class="btn small accent" id="trSave" hidden title="Strg + S">Speichern</button>
         <button class="btn small" id="trDiscard" hidden>Verwerfen</button>
@@ -275,6 +279,7 @@
     <div class="ai-head"><h3>Fragen zum Gespräch</h3><span class="ai-status" data-ai-status role="status" aria-live="polite">Lokale KI wird geprüft …</span></div>
     <label class="ai-model">Modell <select data-ai-model aria-label="Modell für die Transkript-KI"></select></label>
     <button class="btn small accent" data-ai-install>Modell laden</button>
+    <button class="btn small" data-ai-gpu hidden>NVIDIA-Beschleunigung laden</button>
     <div class="ai-download-progress" data-ai-progress hidden><i></i></div>
     <p class="ai-wait" data-ai-wait hidden></p>
     <div class="ai-body" data-ai-body hidden>

@@ -89,6 +89,9 @@ kbd { font: 500 11px/1 var(--mono); color: var(--ash); padding: 4px 6px; backgro
 
 /* Progress */
 .progress, .ai-download-progress { height: 4px; margin-top: 12px; border-radius: var(--r-pill); background: var(--ink-4); overflow: hidden; }
+.progress.indeterminate i, .ai-download-progress.indeterminate i { width: 35%; animation: progress-slide 1.2s var(--ease) infinite; }
+@keyframes progress-slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@media (prefers-reduced-motion: reduce) { .progress.indeterminate i, .ai-download-progress.indeterminate i { width: 100%; opacity: .5; } }
 .progress i, .ai-download-progress i { display: block; width: 0; height: 100%; background: var(--bone); border-radius: inherit; transition: width var(--normal) var(--ease); }
 
 /* Inline status & toast */

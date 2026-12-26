@@ -1,0 +1,8 @@
+Liste alle Aufgaben und nächsten Schritte aus dem Transkript in seiner Sprache auf. Eine Zeile je Aufgabe in dieser Form:
+- Person: Aufgabe (Termin)
+
+Beispiel:
+- Jana: Angebot an den Kunden schicken (bis Mittwoch)
+- offen: Raum für den Workshop buchen (kein Termin genannt)
+
+Das Beispiel gehört nicht zum Transkript. Nimm nur auf, was jemand tun soll oder zugesagt hat. Gibt es keine Aufgaben, schreibe: „Im Transkript werden keine Aufgaben genannt.“

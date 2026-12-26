@@ -8,7 +8,7 @@ function showEditor(open) {
   if (!open) { syncTranscript(); return; }
   $('trEditor').value = transcriptDrafts.get(current.path);
   $('trText').textContent = '';
-  for (const id of ['trBtn', 'trEdit', 'trCopy', 'trOpen']) $(id).hidden = true;
+  for (const id of ['trBtn', 'trModelWrap', 'trEdit', 'trCopy', 'trOpen']) $(id).hidden = true;
   $('trState').textContent = 'Bearbeitung · noch nicht gespeichert';
   syncTranscript();
 }

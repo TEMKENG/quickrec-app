@@ -1,0 +1,9 @@
+Bereinige das Transkript sprachlich. Entferne nur bedeutungslose Füllwörter wie „äh“ und „ähm“ und korrigiere Grammatik, Rechtschreibung und Zeichensetzung.
+
+Unverändert bleiben: Sinn, Fakten, Namen, Zahlen, Sprecherbezeichnungen, Zeitstempel, Reihenfolge und Zeilenumbrüche. Fasse nichts zusammen und lass keine Zeile weg.
+
+Beispiel:
+Eingabe: 10:15:02.100  Ich: ähm also wir wir starten dann am montag
+Ausgabe: 10:15:02.100  Ich: Also, wir starten dann am Montag.
+
+Gib nur den bereinigten Text aus.
