@@ -11,4 +11,4 @@ description: QuickRec-Funktionen und Fehlerkorrekturen an Frontend oder Rust-Bac
 
 3. `npm run build:check` ausführen. `npm run test:affected` gibt einen Befehl aus. Diesen ausführen und bei Fehlern nur den betroffenen Test untersuchen.
 
-4. Bei nutzersichtbaren Änderungen unter Unreleased einen Satz ergänzen. Bei geänderten Verträgen den Aufgaben-Router nachführen. Im PR ausgeführte und ausgelassene Prüfungen nennen.
+4. Bei nutzersichtbaren Änderungen den Skill `changelog-pflege` aus `~/.agents/skills/changelog-pflege/SKILL.md` anwenden. Bei geänderten Verträgen den Aufgaben-Router nachführen. Im PR ausgeführte und ausgelassene Prüfungen nennen.
