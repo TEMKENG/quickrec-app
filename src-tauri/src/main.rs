@@ -66,6 +66,18 @@ fn rec_dir(app: &AppHandle) -> PathBuf {
 /// Ordner für die Video-Vorschau im Fenster freigeben (Asset-Protokoll)
 fn allow_preview(app: &AppHandle, dir: &Path) { let _ = app.asset_protocol_scope().allow_directory(dir, true); }
 
+/// Lädt die Einstellungen und gibt den Speicherort für die Vorschau frei.
+/// Als Plugin, weil Tauri Plugins vor den Fenstern startet, `setup` aber erst danach: Die Oberfläche
+/// ruft sofort Befehle auf, die `Cfg` brauchen. Fehlt es dann noch, stürzt die App ab oder bleibt leer.
+fn load_settings() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri::plugin::Builder::new("quickrec-settings").setup(|app, _| {
+        let s: Settings = fs::read_to_string(settings_file(app)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        app.manage(Cfg(Mutex::new(s)));
+        allow_preview(app, &rec_dir(app));
+        Ok(())
+    }).build()
+}
+
 #[derive(Serialize)]
 struct DirInfo { path: String, is_default: bool }
 
@@ -510,6 +522,7 @@ fn main() {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
+        .plugin(load_settings())
         .manage(Rec::default())
         .manage(transcribe::Job::default())
         .manage(transcribe::NemoServer::default())
@@ -517,11 +530,6 @@ fn main() {
         .manage(Bubble(Mutex::new((220.0, 1.0))))
         .setup(|app| {
             app.state::<transcript_ai::Worker>().start_idle_reaper();
-            // Gespeicherten Speicherort laden und für die Vorschau freigeben
-            let h = app.handle().clone();
-            let s: Settings = fs::read_to_string(settings_file(&h)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-            app.manage(Cfg(Mutex::new(s)));
-            allow_preview(&h, &rec_dir(&h));
             for l in ["main", "settings", "bubble", "bar"] { if let Some(w) = app.get_webview_window(l) { auto_allow_media(&w); } }
             // Startpositionen: Blase unten links, Leiste unten mittig (Arbeitsbereich des Hauptmonitors)
             if let (Some(b), Some(bar), Some(m)) = (app.get_webview_window("bubble"), app.get_webview_window("bar"), app.primary_monitor().ok().flatten()) {
