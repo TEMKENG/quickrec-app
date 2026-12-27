@@ -16,6 +16,11 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-27
+
+- Fixed an occasional failure at startup: the window could ask for the settings before they were loaded, which left the app stuck or closed it. Settings are now loaded before any window opens.
+- Updated the `windows` library to 0.101.0.
+
 ## [0.2.0] - 2026-12-26
 
 - Transcribe the same file again with another model, without choosing it again; each transcript shows the model that created it.
