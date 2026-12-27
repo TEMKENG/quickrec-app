@@ -772,10 +772,11 @@ const DIRECT_LIMIT: usize = 48_000;
 const NOTES_CHUNK: usize = 12_000;
 
 const ASK_RULES: &str = include_str!("prompts/ask.txt");
+const QUESTION_RULES: &str = include_str!("prompts/question.txt");
 const NOTES_RULES: &str = include_str!("prompts/notes.txt");
 const CLEANUP_RULES: &str = include_str!("prompts/cleanup.txt");
 
-/// Schnellaktionen bekommen eine feste Gliederung; freie Fragen bleiben, wie sie gestellt wurden.
+/// Schnellaktionen bekommen eine feste Gliederung; freie Fragen einen kurzen Hinweis am Ende, weil kleine Modelle Regeln weit vorn leicht vergessen.
 fn action_prompt(action: Option<&str>) -> Option<&'static str> {
     match action? {
         "summary" => Some(include_str!("prompts/summary.txt")),
@@ -791,7 +792,10 @@ fn build_messages(source: &str, history: Vec<ChatMessage>, action: Option<&str>,
     let mut messages = vec![ChatMessage { role: "system".into(), content: format!("{}\n\n<transkript>\n{}\n</transkript>", ASK_RULES.trim(), source.trim()) }];
     // Schnellaktionen werten nur das Transkript aus; frühere Antworten würden sie verfälschen.
     if action_prompt(action).is_none() { messages.extend(recent_history(history)); }
-    messages.push(ChatMessage { role: "user".into(), content: action_prompt(action).unwrap_or(question).trim().into() });
+    messages.push(ChatMessage { role: "user".into(), content: match action_prompt(action) {
+        Some(prompt) => prompt.trim().into(),
+        None => format!("{question}\n\n{}", QUESTION_RULES.trim()),
+    } });
     messages
 }
 
@@ -924,7 +928,7 @@ mod tests {
         let summary = build_messages("Ich: Hallo", history, Some("summary"), "");
         assert_eq!(first[0].content, next[0].content);
         assert_eq!(first[0].content, summary[0].content);
-        assert_eq!((next.len(), next[3].content.as_str()), (4, "Wann?"));
+        assert!(next.len() == 4 && next[3].content.starts_with("Wann?\n"));
         assert!(summary.len() == 2 && !summary[1].content.is_empty());
     }
 

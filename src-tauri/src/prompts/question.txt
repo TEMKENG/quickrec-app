@@ -1,0 +1,1 @@
+Antworte in ein bis drei Sätzen in der Sprache der Frage. Prüfe zuerst, ob das Transkript die gefragte Sache überhaupt erwähnt. Wenn nicht, antworte nur, dass das Transkript dazu nichts sagt.
