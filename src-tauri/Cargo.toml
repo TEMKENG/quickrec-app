@@ -29,4 +29,4 @@ panic = "abort"
 
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
-windows = "0.62"
+windows = "0.101"
