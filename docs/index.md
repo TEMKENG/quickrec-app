@@ -1,10 +1,11 @@
-# QuickRec Dokumentation
+# QuickRec Documentation
 
-QuickRec ist eine Windows-App für lokale Bildschirm-, Kamera- und Tonaufnahmen.
+QuickRec is a Windows app for local screen, camera and audio recording with transcription and local AI analysis.
 
-- [Anwenderhandbuch auf Deutsch](ANWENDERHANDBUCH.md)
-- [User guide in English](USER_GUIDE.md)
-- [Entwicklerhandbuch](DEVELOPER_GUIDE.md)
-- [Implementierungsstand und Einschränkungen](IMPLEMENTATION_REPORT.md)
+- [User guide](USER_GUIDE.md): installation, recording, transcripts, meetings, troubleshooting
+- [Developer guide](DEVELOPER_GUIDE.md): architecture, contracts, build, tests, release
+- [Interface design](UI_UX_DESIGN.md): layout, components, accessibility
+- [Transcript AI benchmark](performance/TRANSCRIPT_AI_BENCHMARK.md): measured model comparison
+- [Changelog](../CHANGELOG.md)
 
-Der Quellcode und die Versionshistorie stehen im [GitHub-Repository](https://github.com/TEMKENG/quickrec-app).
+The source code is on [GitHub](https://github.com/TEMKENG/quickrec-app).

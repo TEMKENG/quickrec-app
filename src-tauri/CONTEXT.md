@@ -1,9 +1,9 @@
-# src-tauri — Desktop-Backend
+# src-tauri — desktop backend
 ## Inputs
-Aufgaben-Router in agent.md; betroffene Rust-Quelle und Tauri-Konfiguration.
+Task router in agent.md; affected Rust source and Tauri configuration.
 ## Process
-Transkription: transcribe.rs und transcribe/nemo.rs teilen einen Modul-Scope. IPC-Verträge und Einstellungen erhalten.
+Transcription: transcribe.rs and transcribe/nemo.rs share one module scope; Parakeet is in transcribe/sherpa.rs. Start helper processes via hidden_command. Preserve IPC contracts and settings.
 ## Outputs
-Rust-Quellen und bei Vertragsänderungen agent.md.
+Rust sources, plus agent.md when contracts change.
 ## Check
 npm run test:affected; cargo test --manifest-path src-tauri/Cargo.toml --quiet.

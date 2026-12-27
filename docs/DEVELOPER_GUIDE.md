@@ -1,71 +1,217 @@
-# QuickRec Developer Guide (L3 Reference)
+# QuickRec Developer Guide
 
-Agent entry: [../AGENTS.md](../AGENTS.md) → [../agent.md](../agent.md) → [CONTEXT.md](CONTEXT.md).
+This is the detailed reference. Coding agents start with the short [agent.md](../agent.md) and open only the section they need here.
 
-## 1. Architecture, Windows, and IPC Contracts
+## 1. Overview
 
-- **Stack:** Tauri v2, Rust 2021 MSVC (`src-tauri/src/`), WebView2, bundler-free HTML/CSS/JS (`ui/`). All Tauri commands must remain `async` so WebView2 never stalls.
-- **Windows:** `main` (`ui/index.html`, min 640×540), `settings` (`ui/index.html?settings`, min 680×560, reuses real controls with exclusive categories), `bubble` (`ui/bubble.html`), `bar` (`ui/toolbar.html`). Script load order in `index.html`: **`icons.js` → `app.js` → `studio.js`**.
-- **Recording Pipeline:** WebView2 captures screen/camera/mic + `getDisplayMedia` system audio (no native WASAPI loopback), mixes audio via Web Audio, and streams `MediaRecorder` binary chunks (`rec_begin` → ordered `writeQueue` `rec_chunk` → `rec_end` atomic rename / `rec_abort`). Shutdown waits for pending stop/save completion. File stems use local start time `YYYYMMDD_HHMM_Aufnahme` (`free_name` handles collisions across video, TXT, and SRT).
-- **Settings Compatibility:** `%APPDATA%\app.quickrec.desktop\settings.json` must deserialize legacy files containing only `dir` (`#[serde(default)]` on every added field). Presentation preferences use `localStorage.quickrecAppearance`; legacy `localStorage.quickrec` remains intact. Changing/removing models never deletes user recordings or transcripts.
+| Layer | Technology | Location |
+|---|---|---|
+| Backend | Tauri v2, Rust 2021, MSVC | `src-tauri/src/` |
+| Frontend | HTML, CSS, JavaScript without a framework or bundler, in WebView2 | `src/app/` (source), `ui/` (served) |
+| Tools | Node scripts, PowerShell, Python for the docs | `scripts/`, `tools/`, `selftest.ps1` |
 
-## 2. ASR and Meeting Mode (`src-tauri/src/transcribe.rs`)
+`src/app/*.js` is concatenated in file-name order into `ui/app.js`. **Never edit `ui/app.js` or `src/INDEX.md`**; `npm run build` generates both. `ui/index.html` loads **`icons.js` → `app.js` → `studio.js`**, which share globals, so the order matters.
 
-- **Batch & Chunked Whisper:** Supports Whisper Small (default), Large V3 Q5_0, and Large V3 Turbo Q5_0 (pinned Hugging Face artifacts, SHA-256 verified before move). WebView2 decodes audio to **16-kHz mono PCM16** and sends a **raw binary IPC body** to `transcribe` (`x-path`, `x-lang`, `x-model` headers) or `transcribe_live_chunk` (`x-lang` header) — never combine raw binary IPC payloads with extra Tauri command arguments.
-- **Parakeet via sherpa-onnx** (`transcribe/sherpa.rs`, model id `sherpa-parakeet-v3`): pinned runtime (v2.0.4, unpacked with Windows `tar.exe`), int8 model files from a pinned Hugging Face revision, and `silero_vad.onnx`, all in `%LOCALAPPDATA%\app.quickrec.desktop\sherpa`. `sherpa-onnx-vad-with-offline-asr` segments long audio and prints `start -- end: text` lines, which become TXT and SRT. All CLI arguments are relative paths (non-ASCII user names). It reuses `whisper_model_status`/`whisper_model_install`.
-- **File import:** `transcribe_import` (raw PCM16 body; `x-name`, `x-lang`, `x-model` headers) writes `Quelle: <name>` + text and SRT as a new standalone entry in the recording folder via `free_name`. It never writes next to the source file. The window reads the file through `<input type="file">`, so no asset scope is widened.
-- **Nemotron 3.5 Realtime Streaming:** Managed via local `NeMo-Speech.cpp` bound to `127.0.0.1` (`/v1/audio/transcriptions/realtime` WebSocket; up to 3-min startup wait, diagnostics logged in app-local data dir, child stopped on exit). Model artifacts resolve from `%LOCALAPPDATA%\NeMoSpeech\models` (`NEMO_SPEECH_MODEL_DIR` / `NEMO_SPEECH_MODEL_INDEX`) and install via `nemo-speech pull`. Mic (`Ich`, no diarization) and system audio (`--diar-model nemotron-3-diarization`, word timestamps + stable speaker IDs) stream separately and merge chronologically.
-- **Boundaries:** `auto` language never translates. **Parakeet TDT 0.6B V3** (CC BY 4.0) is batch-only — never advertise it as live streaming. Nemotron 3.5 uses OpenMDW-1.1. Meeting audio persistence and crash recovery are not implemented.
+### Windows
 
-### Third-party components and models
+| Label | Page | Notes |
+|---|---|---|
+| `main` | `ui/index.html` | Minimum 640 × 540 |
+| `settings` | `ui/index.html?settings` | Minimum 680 × 560; same controls as the main window, one category at a time |
+| `bubble` | `ui/bubble.html` | Transparent, always on top; camera preview |
+| `bar` | `ui/toolbar.html` | Transparent, always on top; recording controls |
 
-QuickRec is MIT-licensed; Tauri, whisper.cpp, sherpa-onnx (Apache-2.0), Silero VAD (MIT), llama.cpp, and speech models carry separate licenses (`Parakeet TDT 0.6B V3`: CC BY 4.0; `Nemotron 3.5 ASR Streaming 0.6B`: OpenMDW-1.1). Verify model cards, redistribution rights, platform support, and published SHA-256 checksums before adding downloads or bundling artifacts.
+### Frontend parts
 
-## 3. Local Transcript AI (`src-tauri/src/transcript_ai.rs`)
+| File | Responsibility |
+|---|---|
+| `10-init.js` | Shared state, transcript AI panels and chat |
+| `20-models.js`, `30-controls.js` | Modes, settings, model lists and installation, devices |
+| `40-recording.js` | Recording, transcription, file import |
+| `50-library.js`, `55-edit.js`, `57-sync.js` | Library, transcript editor, playback sync |
+| `60-meeting.js`, `65-meeting-video.js`, `70-meeting-io.js` | Meeting transcript, video, streaming and saving |
+| `80-selftest.js`, `90-docs.js` | Native self-tests, documentation screenshots |
 
-- **Pinned Artifacts (SHA-256 verified):**
-  - Model: `Qwen2.5-0.5B-Instruct` GGUF, HF revision `9217f5db79a29953eb74d5343926648285ec7e67`, SHA-256 `74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db`.
-  - CPU runtime (Windows x64): `llama.cpp` `b12973`, SHA-256 `617e10f8d9ad0029660fa2507c330e2141f98fb29c8712af6f4e4af7a2b3785f`.
-  - Optional GPU runtime (attempted when `nvidia-smi -L` succeeds, falls back visibly to CPU): CUDA 12.4, SHA-256 `a66111df88e53aef4cfb17309be34b5f368b8a072168efbf8764b49a7dff7aa2`. AMD/Vulkan and Apple/Metal are unsupported on this target.
-- **Lifecycle & Safety:** `llama-server` binds only to `127.0.0.1` and stops after 5 idle minutes or shutdown. `ask_transcript_ai` and `cleanup_transcript` emit request-ID-correlated token events; cleanup chunks at text boundaries and outputs a **separate** result without overwriting original transcripts.
+`ui/studio.js` mirrors app state onto `<body>`: `data-view`, `data-phase` (from the `quickrec:phase` event), `data-scene` and `data-shape`. Do not put `data-mode` on ancestors, because `[data-mode=…]` selects the scene buttons. See [Interface design](UI_UX_DESIGN.md) for layout rules.
 
-### Model choice, transcript editing and meeting video
+### Backend modules
 
-- **AI model:** pinned catalog `MODELS` in `transcript_ai.rs`; the choice is `Settings.transcript_ai_model` (optional, written only by `set_transcript_ai_model`, so `set_asr_settings` cannot drop it). The running server is restarted when the selected model differs.
-- **Editing:** `save_transcript(path, text)` writes only inside the recording folder, keeps the first `.txt.orig`/`.srt.orig`, and rewrites SRT cue texts only when the non-header TXT lines match the cue count. `rename` and `trash_file` carry all sidecars.
-- **Meeting video:** `src/app/65-meeting-video.js` uses its own `MediaRecorder` over `rec_begin`/`rec_chunk`/`rec_end`; `save_meeting(..., video_path)` writes TXT/SRT as sidecars of that video, or a new entry if the existing sidecar was edited. Video saving starts at the stop click; on quit the already recognized text is stored first.
-- **Playback sync:** `transcript_timeline(path, text)` returns SRT cue times and, when entry and cue counts match, the TXT line range per cue (`entries()`, shared with `retext_srt`). `src/app/57-sync.js` renders it; the editor uses a mirror layer behind the textarea.
-- **Screen + camera:** composed on a canvas, driven by a worker timer so a minimized window keeps recording at full rate.
-- **Selftests:** `edit` and `meetingvideo` (the latter replaces `getDisplayMedia` with a canvas, so no screen is captured). `edit` writes the AI model choice to the real `settings.json` and restores the previous selection.
+| File | Responsibility |
+|---|---|
+| `main.rs` | Windows, recording files, library, settings, meeting storage, shutdown |
+| `transcribe.rs` | Whisper, model catalogue, import, transcript files and editing |
+| `transcribe/nemo.rs` | NeMo-Speech.cpp runtime, Nemotron models, live server |
+| `transcribe/sherpa.rs` | Parakeet through sherpa-onnx |
+| `transcript_ai.rs`, `prompts/*.txt` | Local language model: download, server, prompts, answers |
 
-## 4. “Sucher” Frontend (`ui/`)
+`transcribe.rs` and its submodules share one module scope.
 
-- Design concept and responsive rules: [UI_UX_DESIGN.md](UI_UX_DESIGN.md).
-- `ui/design-system.css` (ink/bone/tally tokens, 4 px spacing, focus, reduced-motion, forced-colors, high-contrast), `ui/app.css` (viewfinder + deck, review, library grid and list/detail, settings window, meeting room), `ui/icons.js` (local SVG line icons, also used by `bubble.html`/`toolbar.html`), `ui/app.js` (generated: media/IPC/ASR/AI/self-tests), `ui/studio.js` (views, viewfinder HUD, deck transport calling `stop()`/`togglePause()`, settings navigation, `inert` meeting modal).
-- `studio.js` mirrors app state onto `<body>`: `data-view` (`studio`/`library`), `data-phase` (`idle`/`preparing`/`recording`/`paused`/`saving` from `quickrec:phase`), `data-scene` and `data-shape`. CSS selects views from these plus `.has-result`; do not use `data-mode` on ancestors because `[data-mode=…]` selectors target the scene buttons.
-- Library caches `list` results, filters/sorts locally, paginates 24 items/page, disconnects its `IntersectionObserver` before rerender, and assigns video preview URLs lazily near the viewport. Confirm/rename dialogs build DOM via `textContent`.
+## 2. General contracts
 
-## 5. Build, Validation, and Versioning
+- **Commands are `async`.** A synchronous Tauri command blocks the UI thread and freezes WebView2.
+- **Helper processes start through `hidden_command`** in `main.rs`. It sets `CREATE_NO_WINDOW`; a plain `Command::new` makes a console window flash.
+- **Raw binary IPC:** audio is sent as the raw request body, and all parameters go into headers. Never combine a raw body with extra Tauri arguments.
+- **Local servers bind to `127.0.0.1`** and stop when idle or when the app closes.
+- **Downloads are pinned** by URL, size and SHA-256. They go to a `.part` file, are verified, and only then renamed.
+- **User data is preserved:** changing or removing models never deletes recordings or transcripts.
 
-Prerequisites: Windows 10/11 + WebView2, Node.js, Rust stable MSVC + VS C++ Build Tools.
+### Settings
+
+`%APPDATA%\app.quickrec.desktop\settings.json` holds the recording folder, the default transcription and meeting models, language, compute backend, model folder and `transcript_ai_model`. Every added field needs `#[serde(default)]`, so that files from older versions, which may contain only `dir`, still load. `transcript_ai_model` is written only by `set_transcript_ai_model`; `set_asr_settings` must not drop it.
+
+Interface preferences live in `localStorage` under `quickrec` and `quickrecAppearance`.
+
+### Files of an entry
+
+All files of an entry share one stem. New recordings and meetings use the local start time, `YYYYMMDD_HHMM_Aufnahme`; `free_name` avoids collisions across all types.
+
+| File | Content |
+|---|---|
+| `.mp4` / `.webm` | Video |
+| `.txt`, `.srt` | Transcript and subtitles |
+| `.model` | ID of the speech model that created the transcript |
+| `.txt.orig`, `.srt.orig` | Version before the first manual edit |
+
+`rename` and `trash_file` handle the complete sidecar list. Extend that list when you add a file type.
+
+## 3. Recording
+
+WebView2 captures screen, camera and microphone. System audio comes from `getDisplayMedia`; there is no native WASAPI loopback. Web Audio mixes the sources, and `MediaRecorder` delivers chunks:
+
+`rec_begin` → ordered `rec_chunk` calls (through `writeQueue`) → `rec_end` (atomic rename) or `rec_abort`
+
+Shutdown waits for a pending stop and save. Screen and camera in a meeting video are composed on a canvas that is driven by a worker timer, so a minimized window keeps recording at the full rate.
+
+## 4. Speech recognition
+
+| Model | Engine | Recordings and files | Live meeting |
+|---|---|---|---|
+| Whisper Small (default), Large V3 Q5_0, Large V3 Turbo Q5_0 | whisper.cpp | Yes | In sections, Whisper Small |
+| Parakeet TDT 0.6B V3 | sherpa-onnx | Yes | No |
+| Nemotron 3.5 ASR Streaming 0.6B | NeMo-Speech.cpp | No | Native streaming |
+
+The language `auto` never translates.
+
+### Recordings and files
+
+The frontend decodes audio to **16 kHz mono PCM16** and sends it as a raw body:
+
+| Command | Headers | Result |
+|---|---|---|
+| `transcribe` | `x-path`, `x-lang`, `x-model` | Sidecars of an entry in the recording folder |
+| `transcribe_import` | `x-name`, `x-lang`, `x-model` | New entry whose text starts with `Quelle: <name>`; never writes next to the source |
+| `transcribe_live_chunk` | `x-lang` | Text of one meeting section |
+
+`write_result` writes TXT, SRT and `.model` together and removes an outdated SRT. `transcribe` accepts only entries in the recording folder. A text-only entry can be transcribed again only if it has the `Quelle:` heading, which is kept.
+
+**Transcribing again:** for a recording, the frontend reads the video again. For an import, it keeps the selected `File` in `importSources` until the app closes. The model picker beside the button lists installed batch models. A failed run shows the previous transcript again.
+
+**Parakeet** uses the pinned runtime v2.0.4, int8 model files and `silero_vad.onnx` in `%LOCALAPPDATA%\app.quickrec.desktop\sherpa`. `sherpa-onnx-vad-with-offline-asr` splits long audio and prints `start -- end: text` lines. Its arguments are relative paths because of user names with non-ASCII characters.
+
+### Transcript editing and playback
+
+- `save_transcript(path, text)` writes only inside the recording folder and keeps the first `.orig` files. It rewrites subtitle text only if the number of text lines matches the number of cues.
+- `transcript_timeline(path, text)` returns cue times and, when the counts match, the text lines of each cue. It shares `entries()` with the subtitle update.
+
+### Live meetings
+
+NeMo-Speech.cpp runs as a local server with a WebSocket at `/v1/audio/transcriptions/realtime`. Startup may take up to three minutes; diagnostics go to the app data folder. Models are resolved from `%LOCALAPPDATA%\NeMoSpeech\models` (or `NEMO_SPEECH_MODEL_DIR` / `NEMO_SPEECH_MODEL_INDEX`) and installed with `nemo-speech pull`.
+
+Microphone (`Ich`) and system audio are separate streams. System audio can use `--diar-model nemotron-3-diarization` for speaker IDs. Finished turns are merged by time. `nemo_status` caches the runtime version per path and modification time.
+
+`save_meeting(…, video_path, model)` writes TXT and SRT beside the meeting video, or as a new entry if the existing transcript was edited.
+
+## 5. Transcript AI
+
+`transcript_ai.rs` runs `llama-server` (llama.cpp `b12973`) with a pinned GGUF model.
+
+- **Models:** the `MODELS` array. `MODELS[0]` is the default, also for unknown stored IDs. A model file must not exceed 2 GB. The measurements behind the default are in the [benchmark](performance/TRANSCRIPT_AI_BENCHMARK.md).
+- **Runtime:** a CPU build and an optional CUDA 12.4 build. The CUDA build also needs the separate `cudart` archive. **Without it, llama.cpp finds no GPU and silently computes on the CPU**, so `cuda_ready` checks for `cublas64_12.dll`. `transcript_ai_install_gpu` adds missing GPU parts. If the GPU server cannot start, the CPU server is used and a notice is shown.
+- **Lifecycle:** `transcript_ai_prepare` starts the server early. It stops after five idle minutes, on a model change (unless an answer is running) and on exit.
+- **Prompts:** `src-tauri/src/prompts/*.txt`. Rules and transcript form a constant system message, so that llama.cpp can reuse its prompt cache for the next question. Quick actions ignore the chat history.
+- **Long transcripts:** above `DIRECT_LIMIT` (48,000 bytes) the text is split into chunks of about `NOTES_CHUNK` (12,000 bytes), each condensed to notes. The notes are cached per model and text.
+- **Cleanup** works in chunks and returns a separate result. It never overwrites a transcript.
+
+| Event | Payload |
+|---|---|
+| `transcript-ai-progress` | Download progress (`kind`, `done`, `total`) |
+| `transcript-ai-phase` | Current step (`text`, `busy`) |
+| `transcript-ai-token` | `request_id`, `token` |
+| `transcript-ai-done` | `request_id`, `backend`, `model` |
+| `transcript-ai-error`, `transcript-ai-notice` | Failure, or fallback to the CPU |
+| `models-changed` | Installation or selection changed in any window |
+
+To compare models or prompts:
 
 ```powershell
-# Static & Rust checks (fast, no media capture):
-node tools/check-ui.mjs
-cargo check --manifest-path src-tauri/Cargo.toml
-cargo test --manifest-path src-tauri/Cargo.toml
-
-# Isolated E2E self-tests & genuine WebView2 CDP review (close any --keep-open demo first!):
-$env:CARGO_TARGET_DIR = "$env:TEMP\qrtarget"
-cargo build --manifest-path src-tauri/Cargo.toml
-powershell -ExecutionPolicy Bypass -File tools/validate-ui.ps1
-# Individual modes: selftest.ps1 -Mode <screencam|cam|screen|recclose|dir|transcribe|import|meetingipc|meetingblocked|meetingsegments|settingswindow|meetingnemo>
-powershell -ExecutionPolicy Bypass -File tools/ui-review.ps1
-node tools/ui-review.mjs 9338 docs/screenshots
-
-# Real window screenshots (fake devices, foreground privacy check) & NSIS installer:
-powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1 -Exe "$env:TEMP\qrtarget\debug\quickrec.exe"
-npm run build:installer
+node tools/bench-transcript-ai.mjs --backend cuda --runtime <runtime-folder> --prompts new name=path\to\model.gguf
 ```
 
-- **SemVer & Docs:** Align `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.lock` on release (plus `src-tauri/icons/` and `quickrec-installer-sidebar.bmp` when icons change). Log behavior changes in [../CHANGELOG.md](../CHANGELOG.md) (`Unreleased`), [USER_GUIDE.md](USER_GUIDE.md), and [ANWENDERHANDBUCH.md](ANWENDERHANDBUCH.md) without referencing ephemeral branches or commits.
+## 6. Build and test
+
+Requirements: Windows 10 or 11 with WebView2, Node.js 26, stable Rust (MSVC) and the Visual Studio C++ Build Tools.
+
+```powershell
+npm ci
+npm run build
+npm run build:check
+npm run test:smoke
+npm run test:affected
+cargo test --locked --manifest-path src-tauri/Cargo.toml
+python scripts/check_docs.py
+```
+
+`npm run test:affected` prints the commands that fit the current changes. Enable the pre-commit hook with `git config core.hooksPath .githooks`.
+
+### Native self-tests
+
+Build a debug version, close any running QuickRec (global shortcuts), then run a mode. Tests use a temporary recording folder through `QR_DIR`.
+
+```powershell
+$env:CARGO_TARGET_DIR = "$env:TEMP\qrtarget"
+cargo build --manifest-path src-tauri/Cargo.toml
+powershell -ExecutionPolicy Bypass -File selftest.ps1 -Mode meetingipc -RunId check1
+```
+
+| Modes | What they use |
+|---|---|
+| `meetingipc`, `meetingblocked`, `meetingsegments`, `settingswindow` | No recording |
+| `cam`, `edit`, `import`, `transcribe`, `dir`, `meetingnemo` | Simulated camera or microphone; some need installed models |
+| `meetingvideo` | A canvas instead of the screen |
+| `screen`, `screencam`, `recclose` | **Record the real screen and system audio** |
+
+`tools/validate-ui.ps1` runs a set of modes; its default set includes real screen recording. `tools/ui-review.ps1` with `tools/ui-review.mjs` drives the real app through the WebView2 debug port. Both write their results to `%TEMP%`.
+
+### Screenshots
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1
+```
+
+This starts the debug build with a test-pattern camera, synthetic speech and a temporary folder, and replaces everything in `docs/screenshots/`. It captures only the QuickRec windows and stops if another window covers them.
+
+### Documentation
+
+`mkdocs.yml` defines the website. Pushes to `main` and `develop` publish it.
+
+```powershell
+python -m pip install -r requirements-docs.txt
+python -m mkdocs build --strict
+```
+
+## 7. Release
+
+1. Choose the version by the policy in the [changelog](../CHANGELOG.md) and move the entries from `Unreleased`.
+2. Set it in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, and update both lockfiles.
+3. Run the checks above.
+4. Run `npm run build:installer`. The setup is copied to `installer/`.
+
+When icons change, also update `src-tauri/icons/`, including `quickrec-installer-sidebar.bmp`.
+
+## 8. Limits
+
+These are not implemented: native system audio capture (WASAPI), saving meeting audio without a video, crash recovery, live transcription with Parakeet, and GPU acceleration on AMD, Intel or Apple hardware. Speaker separation for system audio has not been tested end to end.
+
+## Third-party components and models
+
+QuickRec is MIT-licensed. Tauri, whisper.cpp, sherpa-onnx (Apache-2.0), Silero VAD (MIT), llama.cpp and the models have their own licenses: Parakeet TDT 0.6B V3 uses CC BY 4.0, Nemotron 3.5 ASR Streaming uses OpenMDW-1.1, and the Qwen models in the catalogue use Apache-2.0. Check license, redistribution rights and the published checksum before you add a download.
