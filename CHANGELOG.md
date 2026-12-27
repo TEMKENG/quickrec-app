@@ -19,6 +19,7 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 ## [0.2.1] - 2026-12-27
 
 - Fixed an occasional failure at startup: the window could ask for the settings before they were loaded, which left the app stuck or closed it. Settings are now loaded before any window opens.
+- Fixed a crash when QuickRec was reopened while the previous session was still shutting down, mostly on a busy PC. It now waits up to 10 seconds for that session to finish.
 - Updated the `windows` library to 0.101.0.
 
 ## [0.2.0] - 2026-12-26

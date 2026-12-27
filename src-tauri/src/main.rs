@@ -507,7 +507,22 @@ fn auto_allow_media(w: &WebviewWindow) {
 #[cfg(not(windows))]
 fn auto_allow_media(_: &WebviewWindow) {}
 
+/// Wartet beim schnellen Neustart, bis das WebView der vorigen Sitzung seinen Datenordner freigibt.
+/// Der Browserprozess lebt nach dem Schließen kurz weiter, bei ausgelastetem PC mehrere Sekunden. WebView2
+/// wartet selbst nur etwa zwei Sekunden und bricht dann mit 0x800700AA ab. Nach `max` geht es trotzdem weiter.
+fn wait_until_released(lockfile: &Path, max: Duration) {
+    let start = std::time::Instant::now();
+    // Chromium hält die Datei exklusiv offen und löscht sie am Ende; nach einem Stromausfall kann sie frei übrig bleiben.
+    let held = || matches!(fs::OpenOptions::new().write(true).open(lockfile), Err(e) if e.kind() != std::io::ErrorKind::NotFound);
+    while held() && start.elapsed() < max { std::thread::sleep(Duration::from_millis(50)); }
+}
+
 fn main() {
+    let context = tauri::generate_context!();
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        let data = Path::new(&local).join(&context.config().identifier).join("EBWebView");
+        wait_until_released(&data.join("lockfile"), Duration::from_secs(10));
+    }
     use tauri_plugin_global_shortcut::{Code, Modifiers, ShortcutState};
     tauri::Builder::default()
         .plugin(
@@ -591,15 +606,33 @@ fn main() {
             transcribe::nemo_live_start, transcribe::nemo_live_stop, transcribe::transcribe_live_chunk,
             selftest_mode, selftest_window_state, selftest_move_bubble, selftest_done, selftest_set_bounds, selftest_step
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("QuickRec konnte nicht starten");
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{free_meeting_stem, free_name, valid_meeting_stem, write_meeting, Settings};
+    use super::{free_meeting_stem, free_name, valid_meeting_stem, wait_until_released, write_meeting, Settings};
     use std::fs;
     use std::path::PathBuf;
+
+    #[test]
+    #[cfg(windows)]
+    fn start_waits_only_while_the_webview_data_is_in_use() {
+        use std::os::windows::fs::OpenOptionsExt;
+        use std::time::{Duration, Instant};
+        let file = std::env::temp_dir().join(format!("quickrec-lockfile-{}", std::process::id()));
+        let timed = |max| { let t = Instant::now(); wait_until_released(&file, Duration::from_millis(max)); t.elapsed().as_millis() };
+        assert!(timed(2000) < 500, "ohne Datei sofort weiter");
+        let lock = fs::OpenOptions::new().write(true).create(true).truncate(true).share_mode(1).open(&file).unwrap();
+        assert!(timed(300) >= 300, "belegt: bis zur Grenze warten");
+        let release = std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(300)); drop(lock); });
+        let waited = timed(5000);
+        assert!((200..2000).contains(&waited), "nach Freigabe weiter, gewartet {waited} ms");
+        release.join().unwrap();
+        assert!(timed(2000) < 500, "übrig gebliebene Datei hält nicht auf");
+        fs::remove_file(file).unwrap();
+    }
 
     #[test]
     fn old_settings_load_and_keep_the_ai_model_optional() {
