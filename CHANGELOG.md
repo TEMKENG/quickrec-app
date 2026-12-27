@@ -10,32 +10,39 @@ QuickRec versions use `MAJOR.MINOR.PATCH`:
 - `MINOR`: backward-compatible user-facing features.
 - `PATCH`: backward-compatible bug fixes and maintenance.
 
-Release versions must stay aligned in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.lock`. Do not assign a release version or date until the release is actually prepared. Keep unreleased work under `Unreleased`.
+Release versions must stay aligned in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package-lock.json`, and `src-tauri/Cargo.lock`. Do not assign a release version or date until the release is actually prepared. Keep unreleased work under `Unreleased`.
 
 The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+- Transcribe the same file again with another model, without choosing it again; each transcript shows the model that created it.
+- Switching models no longer opens flashing console windows; a progress bar shows what is happening.
+- Transcript questions can really use the NVIDIA GPU: QuickRec now installs the CUDA libraries that were missing, and one button adds them to existing installations.
+- New prompts for summaries, key points, tasks, questions and cleanup; long transcripts are condensed section by section first.
+- Each answer names its model and whether it ran on the GPU or CPU.
+- The documentation is now English only, shorter, and has new screenshots.
+
 ## [0.1.0] - 2026-12-16
 
-- Transkripte lassen sich direkt bearbeiten und speichern; Erkennungsergebnis und Untertitel bleiben als `.orig` erhalten.
-- Fragen zum Gespräch erscheinen als Chat-Verlauf je Transkript; **Enter** sendet. Die KI sieht jetzt die letzten statt der ersten zwölf Nachrichten.
-- Für die Transkript-KI ist zwischen Qwen 2.5 0.5B und 1.5B wählbar.
-- Im Meeting lässt sich zusätzlich Video aufnehmen: Bildschirm, Kamera oder beides in einem Bild; eine Vorschau zeigt, was aufgezeichnet wird.
-- Beim Abspielen ist der gerade gesprochene Beitrag im Transkript und im Editor markiert; ein Klick springt zur Stelle.
-- Heller und dunkler Modus, umschaltbar oben rechts oder unter Darstellung.
-- Beliebige Audio- und Videodateien vom PC lassen sich über **Datei transkribieren** in Text und Untertitel umwandeln; das Original bleibt unverändert.
-- Neue lokale Transkriptions-Engine **Parakeet TDT 0.6B V3** über sherpa-onnx für Aufnahmen und Dateien.
-- Fragen zum Transkript neu geordnet: Schnellaktionen, Verlauf und großes Eingabefeld; im Meeting steht der Bereich oben und wird nach dem Beenden freigeschaltet (auch wenn zuletzt kein neuer Text kam).
-- Oberfläche grundlegend neu gestaltet („Sucher“): Kamera-Sucher mit Szenen-Vorschau und Live-Zeitcode, Deck „Szene → Quellen → Aufnahme“ mit Stopp/Pause im Hauptfenster, Mediathek mit Liste und Detailansicht, eigener Meeting-Raum, neue Einstellungen, Steuerleiste und Kamera-Blase.
+- Edit and save transcripts directly; the original text and subtitles are kept as `.orig`.
+- Questions about a transcript appear as a chat per entry, and **Enter** sends. The AI now sees the last twelve messages instead of the first twelve.
+- Choose between Qwen 2.5 0.5B and 1.5B for transcript questions.
+- Record video in a meeting as well: screen, camera, or both in one picture, with a preview.
+- The entry being spoken is highlighted during playback; a click jumps to it.
+- Light and dark theme.
+- Turn any audio or video file on the PC into text and subtitles with **Datei transkribieren**; the original is not changed.
+- New local speech engine **Parakeet TDT 0.6B V3** for recordings and files.
+- Reordered question area with quick actions, history and a large input field; in meetings it unlocks after the meeting ends.
+- Redesigned interface with a camera viewfinder, a deck for scene, sources and recording, a library with list and detail, and a separate meeting room.
 
 ## [0.0.2] - 2026-12-11
 
-- Node 26 und automatisierte GitHub-Pages-Dokumentation einrichten.
-
-- NeMo-Transkription aufteilen und betroffene Rust-Tests gezielt auswählen.
-
-- Frontend-Quellteile, reproduzierbarer Build und gezielte Agentenprüfungen ergänzen.
+- Set up Node 26 and automated GitHub Pages documentation.
+- Split the NeMo transcription code and select the affected Rust tests.
+- Added frontend source parts, a reproducible build and targeted agent checks.
 
 ### Added
 
