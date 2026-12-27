@@ -222,7 +222,7 @@ body[data-view=studio] > main > .status { margin-top: -8px; }
 .item.selected .item-preview { border-color: var(--bone); box-shadow: 0 0 0 1px var(--bone); }
 .item .meta { padding: 12px 4px 0; min-width: 0; }
 .item .meta b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
-.item .meta small { display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; margin-top: 4px; color: var(--smoke); font: 500 11px/1.5 var(--mono); }
+.item .meta small { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; white-space: nowrap; overflow: hidden; margin-top: 4px; color: var(--smoke); font: 500 11px/1.5 var(--mono); }
 .item .meta .badge { font-size: 9px; padding: 0 6px; color: var(--ok); border-color: #92d8a640; background: var(--ok-soft); }
 .item .acts { display: flex; align-items: center; gap: 2px; padding: 8px 0 0; }
 .item .acts .btn { min-height: 32px; padding: 0 10px; border-color: transparent; color: var(--ash); font-size: 12px; }
