@@ -188,7 +188,7 @@ powershell -ExecutionPolicy Bypass -File selftest.ps1 -Mode meetingipc -RunId ch
 powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1
 ```
 
-This starts the debug build with a test-pattern camera, synthetic speech and a temporary folder, and replaces everything in `docs/screenshots/`. It captures only the QuickRec windows and stops if another window covers them.
+This starts the debug build with a test-pattern camera, synthetic speech and a temporary folder, and replaces everything in `docs/screenshots/`. Each window renders itself (`PrintWindow`); the screen is never photographed, so other windows cannot appear in a picture.
 
 ### Documentation
 

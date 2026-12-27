@@ -22,6 +22,7 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 - Switching models no longer opens flashing console windows; a progress bar shows what is happening.
 - Transcript questions can really use the NVIDIA GPU: QuickRec now installs the CUDA libraries that were missing, and one button adds them to existing installations.
 - New prompts for summaries, key points, tasks, questions and cleanup; long transcripts are condensed section by section first.
+- Qwen 2.5 1.5B is now the default for transcript questions because it answered clearly more accurately than 0.5B; a model you chose yourself stays selected.
 - Each answer names its model and whether it ran on the GPU or CPU.
 - The documentation is now English only, shorter, and has new screenshots.
 

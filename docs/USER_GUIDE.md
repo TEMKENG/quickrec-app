@@ -116,7 +116,12 @@ Answers appear while they are generated, together with the model and whether it 
 
 ### Models and speed
 
-<!-- ai-models -->
+| Model | Download | Notes |
+|---|---|---|
+| **Qwen 2.5 1.5B** | about 1.1 GB | Default. Clearly more accurate; in our [measurement](performance/TRANSCRIPT_AI_BENCHMARK.md) about half a second per short answer on an RTX 4060 Laptop GPU, several seconds on the CPU |
+| **Qwen 2.5 0.5B** | about 491 MB | For PCs with little memory. Often gets names, dates and tasks wrong |
+
+Choose the model under **Modell**.
 
 QuickRec downloads the chosen model and the llama.cpp runtime once. On PCs with an NVIDIA GPU, **NVIDIA-Beschleunigung laden** adds the GPU libraries. If the button is not shown, the libraries are already installed or no NVIDIA GPU was found. Without them, or if the GPU cannot start, QuickRec uses the CPU. AMD and Intel GPUs are not supported.
 
