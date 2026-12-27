@@ -3,9 +3,10 @@
  * The launcher uses an isolated demo folder and fake media devices, never user recordings.
  */
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 const port=process.argv[2]||'9338';
-const destination=process.argv[3]||'docs/screenshots';
+const destination=process.argv[3]||path.join(os.tmpdir(),'quickrec-ui-review');
 await fs.mkdir(destination,{recursive:true});
 let pages=[];
 for(let attempt=0;attempt<30;attempt++){try{pages=await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();}catch{}if(pages.some(p=>p.title==='QuickRec'&&!p.url.includes('?settings')))break;await new Promise(r=>setTimeout(r,500));}

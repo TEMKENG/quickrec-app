@@ -91,20 +91,17 @@ while (-not $p.HasExited -and -not (Test-Path "$out\result.json")) {
   [Win]::SetForegroundWindow($foreground) | Out-Null
   Start-Sleep -Milliseconds 700
   switch -Wildcard ($step) {
-    'main'     { Shot $main "$dest\hauptfenster.png" }
     'bubble-*' { Shot ([Win]::Find([uint32]$p.Id, 'QuickRec Kamera')) "$out\$step.png" 14 }
-    'bar'      { Shot ([Win]::Find([uint32]$p.Id, 'QuickRec Steuerung')) "$dest\steuerleiste.png" 10 }
-    'overview' { Shot $main "$dest\waehrend-der-aufnahme.png" }
-    'meeting'  { Shot $main "$dest\meeting-modus.png" }
+    'toolbar'  { Shot ([Win]::Find([uint32]$p.Id, 'QuickRec Steuerung')) "$dest\toolbar.png" 10 }
     'settings-*' { Shot ([Win]::Find([uint32]$p.Id, 'QuickRec – Einstellungen')) "$dest\$step.png" }
-    'review-*' { Shot $main "$dest\$step.png" }
+    default    { Shot $main "$dest\$step.png" }
   }
   Set-Content $ackFile $step -NoNewline
 }
 
 # Die vier Formen nebeneinander
 $shapes = 'circle', 'rounded', 'rect', 'wide'
-$labels = @{ circle = 'Kreis'; rounded = 'Abgerundet'; rect = 'Rechteck 4:3'; wide = 'Breitbild 16:9' }
+$labels = @{ circle = 'Circle'; rounded = 'Rounded'; rect = '4:3'; wide = '16:9' }
 $imgs = @($shapes | ForEach-Object { [System.Drawing.Image]::FromFile("$out\bubble-$_.png") })
 $gap = 24; $lab = 34
 $W = $gap * ($imgs.Count + 1); $maxH = 0
@@ -123,9 +120,9 @@ for ($i = 0; $i -lt $imgs.Count; $i++) {
   $g.DrawString($labels[$shapes[$i]], $font, $brush, (New-Object System.Drawing.RectangleF($x, ($H - $gap - $lab + 6), $im.Width, $lab)), $sf)
   $x += $im.Width + $gap
 }
-$bmp.Save("$dest\kamera-formen.png", [System.Drawing.Imaging.ImageFormat]::Png)
+$bmp.Save("$dest\camera-shapes.png", [System.Drawing.Imaging.ImageFormat]::Png)
 $g.Dispose(); $bmp.Dispose(); $imgs | ForEach-Object { $_.Dispose() }
-Write-Host "  📸 kamera-formen.png"
+Write-Host "  📸 camera-shapes.png"
 
 $null = [Win]::PostMessage([Win]::Find([uint32]$p.Id, 'QuickRec'), 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
 $null = $p.WaitForExit(8000)

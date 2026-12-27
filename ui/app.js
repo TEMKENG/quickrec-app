@@ -2217,6 +2217,17 @@ async function selftest(m) {
         await importFile(new File([await response.arrayBuffer()], name));
         out.dateien[name] = { eintrag: current?.name, ext: current?.ext, status: $('trState').textContent, text: $('trText').textContent, fragenBereit: aiContext(transcriptAiMain).transcript.length > 0 };
       }
+      // Dieselbe Datei ohne neue Auswahl mit einem anderen installierten Modell transkribieren
+      const otherModel = [...$('trModel').options].find(option => option.value !== $('normalModel').value);
+      if (otherModel) {
+        const entry = current.path, before = $('trState').textContent;
+        $('trModel').value = otherModel.value; $('trModel').dispatchEvent(new Event('change'));
+        $('trBtn').click(); await sleep(500);
+        while (trBusy) await sleep(300);
+        const listed = (await invoke('list')).find(file => file.path === entry);
+        out.neuTranskribiert = { modell: otherModel.text, vorher: before, status: $('trState').textContent, inMediathek: listed?.model, text: $('trText').textContent };
+        out.neuTranskribiert.valid = out.neuTranskribiert.status !== before && listed?.model && out.neuTranskribiert.status.includes(listed.model) && out.neuTranskribiert.text.length > 10;
+      }
       // Video aufnehmen (simulierte Kamera, kein Bildschirm) und anschließend transkribieren
       $('newBtn').click();
       document.querySelector('.mode[data-mode="cam"]').click();
@@ -2230,7 +2241,7 @@ async function selftest(m) {
       out.video.sync = Boolean(cue) && cue.classList.contains('now') && $('player').currentTime > 0;
       out.eintraege = (await invoke('list')).map(file => `${file.name}.${file.ext}`);
       out.valid = Object.values(out.dateien).every(d => d.ext === 'txt' && d.text.length > 10 && d.fragenBereit)
-        && out.video.ext !== 'txt' && out.video.text.length > 10 && out.video.sync;
+        && (out.neuTranskribiert?.valid ?? true) && out.video.ext !== 'txt' && out.video.text.length > 10 && out.video.sync;
     } catch (error) { out.FEHLER = String(error?.message || error); }
     finally { if (previousUi === null) localStorage.removeItem('quickrec'); else localStorage.setItem('quickrec', previousUi); }
     await invoke('selftest_done', {result:JSON.stringify(out, null, 1)});
@@ -2257,7 +2268,7 @@ async function selftest(m) {
       // Chat: zwei Fragen mit dem installierten Standardmodell, Verlauf beim Wechsel behalten
       const ai = await invoke('transcript_ai_status');
       previousModel = ai.selected;
-      if (ai.model_installed && ai.cpu_runtime_installed && ai.selected === 'qwen2.5-0.5b') {
+      if (ai.model_installed && ai.cpu_runtime_installed) {
         for (const question of ['Wann starten wir?', 'Und wann geht das Update raus?']) await runTranscriptAi(transcriptAiMain, question);
         const bubbles = () => transcriptAiMain.querySelectorAll('.ai-message').length;
         out.blasen = bubbles();
@@ -2265,15 +2276,16 @@ async function selftest(m) {
         current = saved; await showResult(saved); out.blasenZurueck = bubbles();
         out.antworten = [...transcriptAiMain.querySelectorAll('.ai-message.assistant .ai-content')].map(e => e.textContent.slice(0, 120));
       }
-      await invoke('set_transcript_ai_model', { model:'qwen2.5-1.5b' }); await sleep(800);
-      out.anderesModell = { installiert:(await invoke('transcript_ai_status')).models[1].installed, auswahl:transcriptAiMain.querySelector('[data-ai-model]').value,
+      const otherAi = ai.models.find(entry => entry.id !== ai.selected);
+      await invoke('set_transcript_ai_model', { model:otherAi.id }); await sleep(800);
+      out.anderesModell = { installiert:otherAi.installed, auswahl:transcriptAiMain.querySelector('[data-ai-model]').value,
         ladenAngeboten:!transcriptAiMain.querySelector('[data-ai-install]').hidden, fragenAusgeblendet:transcriptAiMain.querySelector('[data-ai-body]').hidden };
       await invoke('set_transcript_ai_model', { model:previousModel }); await sleep(500);
       // Offener Entwurf muss das Schließen des Fensters überleben
       $('trEdit').click(); await sleep(500);
       $('trEditor').value = edited.replace('Freitag', 'Donnerstag'); $('trEditor').dispatchEvent(new Event('input'));
       out.valid = out.editorOffen && out.entwurfBleibt && out.gespeichert && out.kiSiehtNeuenText && out.alsBearbeitetErkannt
-        && out.anderesModell.auswahl === 'qwen2.5-1.5b'
+        && out.anderesModell.auswahl === otherAi.id
         && out.anderesModell.ladenAngeboten === !out.anderesModell.installiert
         && (out.blasen === undefined || (out.blasen === 4 && out.blasenOhneEintrag === 0 && out.blasenZurueck === 4));
     } catch (error) { out.FEHLER = String(error?.message || error); }
@@ -2568,22 +2580,19 @@ async function docsScreens(out, sleep) {
     await invoke('selftest_set_bounds', { label: 'main', ...M });
     document.querySelector('.mode[data-mode="screencam"]').click(); setShape('circle'); await sleep(1000);
     bubbleWanted = false; await invoke('bubble_set', { show: false });
-    await renderLib(); await showResult(demo); window.scrollTo(0, 0); $('player').currentTime = 2;
-    await sleep(1500); await step('main');
-    // Genuine working UI states, captured by the native-window screenshot tool.
-    $('newBtn').click();
-    for (const selectedMode of ['screencam','screen','cam']) {
-      document.querySelector(`[data-mode="${selectedMode}"]`).click();
-      bubbleWanted = false; await invoke('bubble_set',{show:false});
-      await sleep(350); await step('review-mode-' + selectedMode);
+    await renderLib(); $('newBtn').click(); setView('studio'); window.scrollTo(0, 0);
+    await sleep(800); await step('main-window');
+    await showResult(demo); window.scrollTo(0, 0); $('player').currentTime = 2;
+    await sleep(1200); await step('result');
+    // Echte lokale Antwort zeigen, sofern das gewählte Modell installiert ist
+    if (aiContext(transcriptAiMain).installed) {
+      transcriptAiMain.querySelector('[data-ai-action="summary"]').click();
+      const started = Date.now(); await sleep(500);
+      while (aiContext(transcriptAiMain).busy && Date.now() - started < 180000) await sleep(300);
+      out.answer = transcriptAiMain.querySelector('.ai-message.assistant')?.textContent;
     }
-    document.querySelector('.advanced').open = true;
-    await step('review-devices'); document.querySelector('.advanced').open = false;
-    current = demo; await showResult(demo);
-    $('trPanel').scrollIntoView(); await step('review-analysis'); window.scrollTo(0,0);
-    setView('library'); $('newBtn').click(); await step('review-library');
-    void confirmTrash(demo.name); await step('review-dialog'); $('confirmDialog').close('cancel');
-    toast('Deine Aufnahme ist lokal gespeichert.'); await step('review-notification');
+    $('trPanel').scrollIntoView(); await sleep(500); await step('analysis'); window.scrollTo(0, 0);
+    setView('library'); $('newBtn').click(); setView('library'); await sleep(1000); await step('library');
     setView('studio'); current = demo; await showResult(demo);
     await invoke('open_settings');
     await invoke('selftest_set_bounds',{label:'settings',x:200,y:40,w:960,h:800});
@@ -2612,7 +2621,7 @@ async function docsScreens(out, sleep) {
     await invoke('selftest_set_bounds', { label: 'main', ...M });
     await invoke('selftest_set_bounds', { label: 'bubble', x: M.x + M.w - 300, y: M.y + M.h - 330 });
     await invoke('selftest_set_bounds', { label: 'bar', x: M.x + M.w / 2 - 250, y: M.y + M.h - 110 });
-    await sleep(1500); await step('bar'); await step('overview');
+    await sleep(1500); await step('toolbar'); await step('recording');
     cancel(); await sleep(2000);
     out.ok = true;
   } catch (e) { out.FEHLER = String(e?.message || e); }

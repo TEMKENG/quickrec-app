@@ -22,7 +22,7 @@ foreach($mode in $Modes){
   $results+=@{mode=$mode;result=$result;unfinishedFiles=$parts.Count}
 
 }
-$dest=Join-Path $root 'docs\testing'
+$dest=Join-Path $env:TEMP 'quickrec-validate-ui'
 New-Item -ItemType Directory $dest -Force|Out-Null
 $json=$results|ConvertTo-Json -Depth 10
 $json=$json.Replace($env:TEMP.Replace('\','\\'),'%TEMP%').Replace($env:USERPROFILE.Replace('\','\\'),'%USERPROFILE%')

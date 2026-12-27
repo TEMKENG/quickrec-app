@@ -13,6 +13,17 @@ async function selftest(m) {
         await importFile(new File([await response.arrayBuffer()], name));
         out.dateien[name] = { eintrag: current?.name, ext: current?.ext, status: $('trState').textContent, text: $('trText').textContent, fragenBereit: aiContext(transcriptAiMain).transcript.length > 0 };
       }
+      // Dieselbe Datei ohne neue Auswahl mit einem anderen installierten Modell transkribieren
+      const otherModel = [...$('trModel').options].find(option => option.value !== $('normalModel').value);
+      if (otherModel) {
+        const entry = current.path, before = $('trState').textContent;
+        $('trModel').value = otherModel.value; $('trModel').dispatchEvent(new Event('change'));
+        $('trBtn').click(); await sleep(500);
+        while (trBusy) await sleep(300);
+        const listed = (await invoke('list')).find(file => file.path === entry);
+        out.neuTranskribiert = { modell: otherModel.text, vorher: before, status: $('trState').textContent, inMediathek: listed?.model, text: $('trText').textContent };
+        out.neuTranskribiert.valid = out.neuTranskribiert.status !== before && listed?.model && out.neuTranskribiert.status.includes(listed.model) && out.neuTranskribiert.text.length > 10;
+      }
       // Video aufnehmen (simulierte Kamera, kein Bildschirm) und anschließend transkribieren
       $('newBtn').click();
       document.querySelector('.mode[data-mode="cam"]').click();
@@ -26,7 +37,7 @@ async function selftest(m) {
       out.video.sync = Boolean(cue) && cue.classList.contains('now') && $('player').currentTime > 0;
       out.eintraege = (await invoke('list')).map(file => `${file.name}.${file.ext}`);
       out.valid = Object.values(out.dateien).every(d => d.ext === 'txt' && d.text.length > 10 && d.fragenBereit)
-        && out.video.ext !== 'txt' && out.video.text.length > 10 && out.video.sync;
+        && (out.neuTranskribiert?.valid ?? true) && out.video.ext !== 'txt' && out.video.text.length > 10 && out.video.sync;
     } catch (error) { out.FEHLER = String(error?.message || error); }
     finally { if (previousUi === null) localStorage.removeItem('quickrec'); else localStorage.setItem('quickrec', previousUi); }
     await invoke('selftest_done', {result:JSON.stringify(out, null, 1)});
@@ -53,7 +64,7 @@ async function selftest(m) {
       // Chat: zwei Fragen mit dem installierten Standardmodell, Verlauf beim Wechsel behalten
       const ai = await invoke('transcript_ai_status');
       previousModel = ai.selected;
-      if (ai.model_installed && ai.cpu_runtime_installed && ai.selected === 'qwen2.5-0.5b') {
+      if (ai.model_installed && ai.cpu_runtime_installed) {
         for (const question of ['Wann starten wir?', 'Und wann geht das Update raus?']) await runTranscriptAi(transcriptAiMain, question);
         const bubbles = () => transcriptAiMain.querySelectorAll('.ai-message').length;
         out.blasen = bubbles();
@@ -61,15 +72,16 @@ async function selftest(m) {
         current = saved; await showResult(saved); out.blasenZurueck = bubbles();
         out.antworten = [...transcriptAiMain.querySelectorAll('.ai-message.assistant .ai-content')].map(e => e.textContent.slice(0, 120));
       }
-      await invoke('set_transcript_ai_model', { model:'qwen2.5-1.5b' }); await sleep(800);
-      out.anderesModell = { installiert:(await invoke('transcript_ai_status')).models[1].installed, auswahl:transcriptAiMain.querySelector('[data-ai-model]').value,
+      const otherAi = ai.models.find(entry => entry.id !== ai.selected);
+      await invoke('set_transcript_ai_model', { model:otherAi.id }); await sleep(800);
+      out.anderesModell = { installiert:otherAi.installed, auswahl:transcriptAiMain.querySelector('[data-ai-model]').value,
         ladenAngeboten:!transcriptAiMain.querySelector('[data-ai-install]').hidden, fragenAusgeblendet:transcriptAiMain.querySelector('[data-ai-body]').hidden };
       await invoke('set_transcript_ai_model', { model:previousModel }); await sleep(500);
       // Offener Entwurf muss das Schließen des Fensters überleben
       $('trEdit').click(); await sleep(500);
       $('trEditor').value = edited.replace('Freitag', 'Donnerstag'); $('trEditor').dispatchEvent(new Event('input'));
       out.valid = out.editorOffen && out.entwurfBleibt && out.gespeichert && out.kiSiehtNeuenText && out.alsBearbeitetErkannt
-        && out.anderesModell.auswahl === 'qwen2.5-1.5b'
+        && out.anderesModell.auswahl === otherAi.id
         && out.anderesModell.ladenAngeboten === !out.anderesModell.installiert
         && (out.blasen === undefined || (out.blasen === 4 && out.blasenOhneEintrag === 0 && out.blasenZurueck === 4));
     } catch (error) { out.FEHLER = String(error?.message || error); }

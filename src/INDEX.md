@@ -10,5 +10,5 @@
 - [60-meeting.js](app/60-meeting.js): 268 Zeilen; setMeetingStatus, meetingErrorMessage, releaseMeetingCapture, floatSamplesToPcm, meetingStamp, meetingClock, meetingFilenameStem, meetingSpeakerColor, meetingSpeaker, joinMeetingText, orderedMeetingSegments, refreshMeetingActions, renderMeetingTranscript, appendMeetingWords, meetingNemoMessage
 - [65-meeting-video.js](app/65-meeting-video.js): 128 Zeilen; RECORD_LABEL, RECORD_HINT, showRecordHint, showMeetingPreview, composeScreenCam, prepareMeetingVideo, pauseMeetingVideo, videoOffset, finishMeetingVideo, abortMeetingVideo
 - [70-meeting-io.js](app/70-meeting-io.js): 458 Zeilen; connectNemoOnce, connectNemo, transcribeMeetingChunk, commitMeetingNemo, stopMeeting, runMeetingStop, storeMeeting
-- [80-selftest.js](app/80-selftest.js): 348 Zeilen; selftest
-- [90-docs.js](app/90-docs.js): 109 Zeilen; docsScreens, selftestExtra
+- [80-selftest.js](app/80-selftest.js): 360 Zeilen; selftest
+- [90-docs.js](app/90-docs.js): 106 Zeilen; docsScreens, selftestExtra
