@@ -1,6 +1,6 @@
 ﻿# Erzeugt die Screenshots für die Doku (docs/screenshots) aus der ECHTEN App.
 # - Kamera = Testbild, Mikrofon = Windows-Sprachausgabe, Aufnahmen in einem Temp-Demo-Ordner
-# - Fotografiert wird nur innerhalb des App-Fensters (kein privater Desktop im Bild)
+# - Jedes Fenster zeichnet sich selbst (PrintWindow); der Bildschirm wird nie fotografiert, fremde Fenster können nicht ins Bild
 # Aufruf (im Projektordner):  powershell -ExecutionPolicy Bypass -File tools\screenshots.ps1 [-Exe pfad\zu\quickrec.exe]
 param([string]$Exe = "$env:TEMP\qrtarget\debug\quickrec.exe")
 $ErrorActionPreference = 'Stop'
@@ -20,21 +20,10 @@ public static class Win {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int s);
-  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
-  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT p);
-  [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, uint f);
-  // Gehört jeder Punkt des Bereichs zu Fenstern dieses Prozesses (oder seinem WebView2)? Sonst: fremdes Fenster im Bild.
-  public static string Foreign(int l, int t, int r, int b, uint pid, uint[] allowed) {
-    for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) {
-      POINT p; p.X = l + (r - l) * (2 * i + 1) / 10; p.Y = t + (b - t) * (2 * j + 1) / 10;
-      IntPtr root = GetAncestor(WindowFromPoint(p), 2); uint wp; GetWindowThreadProcessId(root, out wp);
-      if (Array.IndexOf(allowed, wp) < 0) { var sb = new StringBuilder(256); GetWindowText(root, sb, 256); return p.X + "," + p.Y + " -> " + sb; }
-    }
-    return null;
-  }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint flags);
   public static IntPtr Find(uint pid, string title) { IntPtr f = IntPtr.Zero; EnumWindows((h, l) => { uint p; GetWindowThreadProcessId(h, out p);
     var sb = new StringBuilder(256); GetWindowText(h, sb, 256); if (p == pid && sb.ToString() == title) { f = h; return false; } return true; }, IntPtr.Zero); return f; }
   // Sichtbarer Fensterrahmen ohne Schatten
@@ -58,22 +47,27 @@ $env:QR_DIR = "$out\Aufnahmen"; $env:QR_SELFTEST_OUT = "$out\result.json"
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--use-fake-device-for-media-stream --use-fake-ui-for-media-stream --use-file-for-fake-audio-capture=`"$wav`""
 $p = Start-Process $Exe -PassThru
 
-function Shot([IntPtr]$h, [string]$file, [int]$pad = 0) {
-  $r = [Win]::Bounds($h)
-  $w = $r.R - $r.L + 2 * $pad; $hh = $r.B - $r.T + 2 * $pad
-  # Datenschutz-Prüfung: nur speichern, wenn im ganzen Bereich ausschließlich QuickRec zu sehen ist
-  $allowed = @([uint32]$p.Id) + @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -match 'app.quickrec.desktop' } | ForEach-Object { [uint32]$_.ProcessId })
-  $deadline = (Get-Date).AddSeconds(3)
-  do {
-    $fremd = [Win]::Foreign($r.L - $pad, $r.T - $pad, $r.R + $pad, $r.B + $pad, [uint32]$p.Id, [uint32[]]$allowed)
-    if ($fremd) { Start-Sleep -Milliseconds 200 }
-  } while ($fremd -and (Get-Date) -lt $deadline)
-  if ($fremd) { Stop-Process -Id $p.Id -Force; throw "Abbruch: fremdes Fenster im Bildbereich ($fremd) – nichts gespeichert." }
-  $bmp = New-Object System.Drawing.Bitmap $w, $hh
-  $g = [System.Drawing.Graphics]::FromImage($bmp)
-  $g.CopyFromScreen($r.L - $pad, $r.T - $pad, 0, 0, $bmp.Size)
-  $g.Dispose(); $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
-  Write-Host "  📸 $(Split-Path $file -Leaf) ($w x $hh)"
+# Fensterinhalt ohne Schatten; 2 = PW_RENDERFULLCONTENT (nötig für WebView2)
+function Grab([IntPtr]$h) {
+  if ($h -eq [IntPtr]::Zero) { throw 'QuickRec-Fenster nicht gefunden.' }
+  $outer = New-Object Win+RECT; $null = [Win]::GetWindowRect($h, [ref]$outer); $r = [Win]::Bounds($h)
+  $full = New-Object System.Drawing.Bitmap ($outer.R - $outer.L), ($outer.B - $outer.T)
+  $g = [System.Drawing.Graphics]::FromImage($full); $dc = $g.GetHdc()
+  $ok = [Win]::PrintWindow($h, $dc, 2); $g.ReleaseHdc($dc); $g.Dispose()
+  if (-not $ok) { throw 'Fensterinhalt konnte nicht gelesen werden.' }
+  $area = New-Object System.Drawing.Rectangle ($r.L - $outer.L), ($r.T - $outer.T), ($r.R - $r.L), ($r.B - $r.T)
+  $bmp = $full.Clone($area, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb); $full.Dispose()
+  return @{ Image = $bmp; Rect = $r }
+}
+function Shot([IntPtr]$h, [string]$file, [IntPtr[]]$overlays = @()) {
+  $shot = Grab $h
+  $g = [System.Drawing.Graphics]::FromImage($shot.Image)
+  foreach ($o in $overlays) {
+    $top = Grab $o; $top.Image.MakeTransparent([System.Drawing.Color]::Black)
+    $g.DrawImage($top.Image, ($top.Rect.L - $shot.Rect.L), ($top.Rect.T - $shot.Rect.T), $top.Image.Width, $top.Image.Height); $top.Image.Dispose()
+  }
+  $g.Dispose(); $shot.Image.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
+  Write-Host "  $(Split-Path $file -Leaf) ($($shot.Image.Width) x $($shot.Image.Height))"; $shot.Image.Dispose()
 }
 
 $stepFile = "$out\result.json.step"; $ackFile = "$out\result.json.ack"
@@ -87,24 +81,20 @@ while (-not $p.HasExited -and -not (Test-Path "$out\result.json")) {
   if ($seen[$step]) { continue }
   $seen[$step] = $true
   $main = [Win]::Find([uint32]$p.Id, 'QuickRec')
-  $foreground = if ($step -like 'settings-*') { [Win]::Find([uint32]$p.Id, 'QuickRec – Einstellungen') } else { $main }
-  [Win]::SetForegroundWindow($foreground) | Out-Null
   Start-Sleep -Milliseconds 700
   switch -Wildcard ($step) {
-    'main'     { Shot $main "$dest\hauptfenster.png" }
-    'bubble-*' { Shot ([Win]::Find([uint32]$p.Id, 'QuickRec Kamera')) "$out\$step.png" 14 }
-    'bar'      { Shot ([Win]::Find([uint32]$p.Id, 'QuickRec Steuerung')) "$dest\steuerleiste.png" 10 }
-    'overview' { Shot $main "$dest\waehrend-der-aufnahme.png" }
-    'meeting'  { Shot $main "$dest\meeting-modus.png" }
+    'bubble-*' { Shot ([Win]::Find([uint32]$p.Id, 'QuickRec Kamera')) "$out\$step.png" }
+    'toolbar'  { Shot ([Win]::Find([uint32]$p.Id, 'QuickRec Steuerung')) "$dest\toolbar.png" }
+    'recording' { Shot $main "$dest\recording.png" @([Win]::Find([uint32]$p.Id, 'QuickRec Kamera'), [Win]::Find([uint32]$p.Id, 'QuickRec Steuerung')) }
     'settings-*' { Shot ([Win]::Find([uint32]$p.Id, 'QuickRec – Einstellungen')) "$dest\$step.png" }
-    'review-*' { Shot $main "$dest\$step.png" }
+    default    { Shot $main "$dest\$step.png" }
   }
   Set-Content $ackFile $step -NoNewline
 }
 
 # Die vier Formen nebeneinander
 $shapes = 'circle', 'rounded', 'rect', 'wide'
-$labels = @{ circle = 'Kreis'; rounded = 'Abgerundet'; rect = 'Rechteck 4:3'; wide = 'Breitbild 16:9' }
+$labels = @{ circle = 'Circle'; rounded = 'Rounded'; rect = '4:3'; wide = '16:9' }
 $imgs = @($shapes | ForEach-Object { [System.Drawing.Image]::FromFile("$out\bubble-$_.png") })
 $gap = 24; $lab = 34
 $W = $gap * ($imgs.Count + 1); $maxH = 0
@@ -123,9 +113,9 @@ for ($i = 0; $i -lt $imgs.Count; $i++) {
   $g.DrawString($labels[$shapes[$i]], $font, $brush, (New-Object System.Drawing.RectangleF($x, ($H - $gap - $lab + 6), $im.Width, $lab)), $sf)
   $x += $im.Width + $gap
 }
-$bmp.Save("$dest\kamera-formen.png", [System.Drawing.Imaging.ImageFormat]::Png)
+$bmp.Save("$dest\camera-shapes.png", [System.Drawing.Imaging.ImageFormat]::Png)
 $g.Dispose(); $bmp.Dispose(); $imgs | ForEach-Object { $_.Dispose() }
-Write-Host "  📸 kamera-formen.png"
+Write-Host "  camera-shapes.png"
 
 $null = [Win]::PostMessage([Win]::Find([uint32]$p.Id, 'QuickRec'), 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
 $null = $p.WaitForExit(8000)

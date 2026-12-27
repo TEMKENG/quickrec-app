@@ -104,10 +104,8 @@ pub async fn nemo_model_install(app: AppHandle, model: String) -> Result<(), Str
     })?;
     let alias = alias.to_string();
     let output = tauri::async_runtime::spawn_blocking(move || {
-        let mut command = Command::new(cli);
+        let mut command = crate::hidden_command(cli);
         command.args(["pull", &alias]).stdout(Stdio::piped()).stderr(Stdio::piped());
-        #[cfg(windows)]
-        { use std::os::windows::process::CommandExt; command.creation_flags(CREATE_NO_WINDOW); }
         command.output()
     }).await.map_err(|e| e.to_string())?.map_err(|e| format!("NVIDIA-Modell konnte nicht gestartet werden: {e}"))?;
     if !output.status.success() {
@@ -127,13 +125,24 @@ pub async fn nemo_status() -> Result<NemoStatus, String> {
     let Some(path) = nemo_cli_path() else {
         return Ok(NemoStatus { installed:false, path:None, detail:"NeMo-Speech.cpp ist nicht installiert.".into() });
     };
+    // Der Status wird bei jedem Modellwechsel aus mehreren Fenstern abgefragt: Version nur einmal je Installation ermitteln.
+    static VERSION: Mutex<Option<(PathBuf, std::time::SystemTime, String)>> = Mutex::new(None);
+    let modified = fs::metadata(&path).and_then(|m| m.modified()).ok();
+    if let (Some(modified), Ok(cache)) = (modified, VERSION.lock()) {
+        if let Some((_, _, detail)) = cache.as_ref().filter(|(p, m, _)| *p == path && *m == modified) {
+            return Ok(NemoStatus { installed:true, path:Some(path.to_string_lossy().into()), detail:detail.clone() });
+        }
+    }
     let command_path = path.clone();
     let output = tauri::async_runtime::spawn_blocking(move || {
-        Command::new(command_path).arg("--version").stdout(Stdio::piped()).stderr(Stdio::piped()).output()
+        crate::hidden_command(command_path).arg("--version").stdout(Stdio::piped()).stderr(Stdio::piped()).output()
     }).await.map_err(|e| e.to_string())?;
     match output {
         Ok(result) => {
             let detail = String::from_utf8_lossy(if result.status.success() { &result.stdout } else { &result.stderr }).trim().to_string();
+            if let (true, Some(modified), Ok(mut cache)) = (result.status.success(), modified, VERSION.lock()) {
+                *cache = Some((path.clone(), modified, detail.clone()));
+            }
             Ok(NemoStatus { installed: result.status.success(), path: Some(path.to_string_lossy().into()), detail })
         }
         Err(e) => Ok(NemoStatus { installed:false, path:Some(path.to_string_lossy().into()), detail:e.to_string() }),
@@ -182,14 +191,12 @@ pub async fn nemo_live_start(app: AppHandle, server: State<'_, NemoServer>, diar
     let stdout = log.try_clone().map_err(|e| e.to_string())?;
     let port_arg = port.to_string();
     let child = tauri::async_runtime::spawn_blocking(move || {
-        let mut command = Command::new(&cli);
+        let mut command = crate::hidden_command(&cli);
         command.args(["serve", "--asr-model", "nemotron-3.5"]);
         if diarization { command.args(["--diar-model", "nemotron-3-diarization"]); }
         command.args(["--host", "127.0.0.1", "--port", &port_arg, "--no-ui"])
             .current_dir(cli.parent().unwrap_or_else(|| Path::new(".")))
             .stdin(Stdio::null()).stdout(Stdio::from(stdout)).stderr(Stdio::from(log));
-        #[cfg(windows)]
-        { use std::os::windows::process::CommandExt; command.creation_flags(CREATE_NO_WINDOW); }
         let mut child = command.spawn().map_err(|e| format!("NeMo-Speech.cpp konnte nicht gestartet werden: {e}"))?;
         let address = format!("127.0.0.1:{port}").parse::<SocketAddr>().map_err(|e| e.to_string())?;
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
@@ -240,10 +247,8 @@ pub async fn nemo_install(app: AppHandle) -> Result<(), String> {
     {
         let script = r#"Set-ExecutionPolicy -Scope Process Bypass -Force; iex "& {$(irm https://raw.githubusercontent.com/NVIDIA/NeMo-Speech.cpp/main/scripts/install.ps1)} -BinaryOnly""#;
         let status = tauri::async_runtime::spawn_blocking(move || {
-            let mut cmd = Command::new("powershell");
+            let mut cmd = crate::hidden_command("powershell");
             cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script]);
-            #[cfg(windows)]
-            { use std::os::windows::process::CommandExt; cmd.creation_flags(CREATE_NO_WINDOW); }
             cmd.status()
         }).await.map_err(|e| e.to_string())?.map_err(|e| e.to_string())?;
         if !status.success() { return Err("NeMo-Speech.cpp konnte nicht installiert werden.".into()); }

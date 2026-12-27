@@ -1,9 +1,9 @@
-# scripts — Prüf- und Buildwerkzeuge
+# scripts — check and build tools
 ## Inputs
-Quellteile unter src/app und geänderte Git-Dateien.
+Source parts under src/app and changed Git files.
 ## Process
-build-bundles.mjs verkettet unverändert; affected-tests.mjs empfiehlt Prüfungen.
+build-bundles.mjs concatenates unchanged; affected-tests.mjs recommends checks.
 ## Outputs
-ui/app.js, src/INDEX.md beziehungsweise Prüfbefehle.
+ui/app.js, src/INDEX.md, or check commands.
 ## Check
 npm run build:check; npm run test:affected; node --test tests/affected-tests.test.mjs; python scripts/check_docs.py.

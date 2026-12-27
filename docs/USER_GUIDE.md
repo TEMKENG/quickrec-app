@@ -1,93 +1,179 @@
 # QuickRec User Guide
 
-QuickRec records screen and camera video with microphone and optional system audio. Recordings are saved on your Windows PC. Whisper Small can create local transcripts and subtitle files.
+QuickRec records your screen and camera with microphone and system audio, turns speech into text, and answers questions about it. Recordings, transcripts and AI processing stay on your Windows PC.
 
-![QuickRec running on Windows](screenshots/hauptfenster.png)
+The app interface is German. This guide quotes the German labels in **bold** and explains them in English.
 
-> Meeting Mode and NVIDIA Nemotron support are experimental. Check the [implementation report](IMPLEMENTATION_REPORT.md) for what has and has not been verified.
+![Main window](screenshots/main-window.png)
 
-## Requirements and installation
+> Meeting Mode is experimental. Live transcription from a microphone has been tested with synthetic speech. Speaker separation for system audio has not been tested end to end.
 
-- Windows 10 (version 2004 or later) or Windows 11
-- Microsoft Edge WebView2
-- Install QuickRec using the per-user Windows installer. Administrator access is not normally required.
+## Install
+
+- Windows 10 (version 2004 or later) or Windows 11 with Microsoft Edge WebView2, which Windows 11 normally includes.
+- Run the QuickRec setup. It installs for the current user and normally needs no administrator rights. Windows may show a warning because the installer is not signed.
 
 ## Make a recording
 
-1. Under **Szene**, select **Bildschirm + Kamera**, **Nur Bildschirm**, or **Nur Kamera**. The viewfinder above previews the scene and the camera shape.
-2. Under **Quellen**, choose the microphone, camera, and system audio.
-3. Select the round **Aufnahme starten** button.
-4. In the Windows sharing dialog, select a screen or window. Enable system audio there if you need it.
-5. While recording, the viewfinder shows `REC` and the running time. Stop or pause directly in the main window (**Stoppen & speichern**, **Pause**) or use the floating control bar, which can also discard the recording.
+1. Under **Szene** choose **Bildschirm + Kamera** (screen and camera), **Nur Bildschirm** (screen only) or **Nur Kamera** (camera only). The viewfinder previews the scene.
+2. Under **Quellen** choose microphone and camera, and turn on **Systemton mitschneiden** to include system audio.
+3. Select **Aufnahme starten**.
+4. In the Windows sharing dialog, pick a screen or window. For system audio, also enable it in this dialog.
+5. Stop with **Stoppen & speichern** or pause with **Pause**, in the main window or on the floating toolbar. The toolbar can also discard the recording.
 
-The saved video appears in the recording library. Rename it or open its location from the main window.
+![Recording in progress](screenshots/recording.png)
 
-## Your workspace
+**Feinschliff** holds camera shape, countdown and file format.
 
-- **Aufnehmen** shows the viewfinder and the deck: scene, sources, and the start button. **Feinschliff** expands camera shape, countdown, and format options. After a take, the video, transcript, and analysis replace the viewfinder; **Neue Aufnahme** (or the **Aufnehmen** tab) returns to it.
-- The preflight message distinguishes selected sources from verified device access; permissions are requested when capture starts. Screen sharing and system audio still use the real Windows chooser.
-- **Mediathek** opens your full collection. Search by title, filter videos/transcript-only entries/items with transcripts, and sort by date or title. Large libraries load in groups of 24, with video previews loaded only near the viewport.
-- Open an item to play it or read its transcript; the library then shows a compact list beside the selected item. Edit its title and press Enter to rename it. The folder action shows its location; the delete action confirms before sending the file and sidecars to the Windows Recycle Bin.
-- The sun/moon button at the top right (or **Darstellung & Kürzel → Farbschema**) switches between the light and dark theme; dark is the default. The floating camera bubble and toolbar stay dark.
-- Settings under **Darstellung & Kürzel** provide reduced animation and higher contrast. Windows' reduced-motion preference is always honored. Appearance preferences synchronize across all windows.
+With **Bildschirm + Kamera**, the camera bubble is part of the video only if you share the entire screen. If you share a single window, the bubble is not recorded.
 
-![Searchable library](screenshots/mediathek.png)
+### Camera bubble and toolbar
+
+Drag the bubble to move it. Its controls change the shape (circle, rounded square, 4:3, 16:9) and size, or hide it.
+
+![Camera shapes](screenshots/camera-shapes.png)
+
+The toolbar shows the recording state, the elapsed time and which audio sources are actually being captured.
+
+![Recording toolbar](screenshots/toolbar.png)
+
+### Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Alt` + `Shift` + `R` | Start or stop a recording |
+| `Alt` + `Shift` + `P` | Pause or resume |
+
+## Library
+
+**Mediathek** lists all recordings, meetings and imported transcripts. Search by title, filter by type, and sort by date or title. Opening an entry shows it beside the list.
+
+- Rename an entry by editing its title and pressing `Enter`.
+- The folder icon shows the file in Explorer.
+- The trash icon asks first, then moves the video and its transcripts to the Windows Recycle Bin.
+
+![Library](screenshots/library.png)
 
 ## Transcripts
 
-QuickRec supports local transcription with Whisper Small, Whisper Large V3, and Whisper Large V3 Turbo:
+### Set up a model
 
-- Automatic transcription can run after a recording.
-- You can create a transcript later from the recording view.
-- TXT and SRT sidecar files are created beside the video.
-- Install models from **Einstellungen → KI-Modelle → Nach der Aufnahme**. Large V3 and Large V3 Turbo use Q5_0 quantized downloads (about 1.1 GB and 575 MB); downloads are SHA-256 verified.
+Open **Einstellungen → KI-Modelle → Nach der Aufnahme**, choose a model and install it. This needs an internet connection once. Downloads are checked against a fixed SHA-256 checksum.
 
-The first setup requires an Internet connection; transcription then runs locally. Meeting Mode can also use NVIDIA Nemotron 3.5 ASR Streaming after installing NeMo-Speech.cpp. Install the runtime and Nemotron model separately; QuickRec checks the local model cache before offering a download. Mic-only streaming has been tested with synthetic speech on this machine; system-audio diarization and other hardware configurations still need end-to-end validation.
+| Model | Download | Notes |
+|---|---|---|
+| Whisper Small | about 490 MB | Default |
+| Whisper Large V3 Turbo | about 575 MB | Larger Whisper model |
+| Whisper Large V3 | about 1.1 GB | Largest Whisper model |
+| Parakeet TDT 0.6B V3 | about 705 MB | Runs on the CPU and detects the language itself; the language setting is ignored |
 
-Open the settings icon at the top right to use the separate settings window. Choose **Aufnahme & Geräte**, **Speicherort**, **Transkription**, **KI-Modelle**, or **Darstellung & Kürzel** in its category navigation. Switch between **After recording** and **Live meeting** to see only models relevant to that workflow. Choose a model from the dropdown to inspect its details; unavailable models remain selectable so their installation action can be shown. The language setting supports German, English, French, Spanish, Italian, and **Automatic / multiple languages**. For a conversation that switches languages, choose the automatic option: QuickRec transcribes the original spoken words and does not translate them into a single target language.
+![AI model settings](screenshots/settings-models.png)
 
-**Parakeet TDT 0.6B V3** (via sherpa-onnx) is a second engine for saved recordings and files. Install it under **KI-Modelle → Nach der Aufnahme** (about 705 MB, SHA-256 verified) and select it as default. It runs on the CPU, detects the language itself, and is not offered for live meetings.
+Under **Transkription** choose the spoken language and whether new recordings are transcribed automatically. For conversations that switch languages, choose **Automatisch / mehrere Sprachen**. QuickRec writes down what was said and does not translate it.
 
-## Transcribe any file on your PC
+### Create a transcript
 
-Use **Datei transkribieren** (below the record button and above the library) to pick a local audio or video file, for example a WhatsApp voice message (`.ogg`, `.opus`), `.m4a`, `.mp3`, `.wav`, or `.mp4`. The result is saved as its own transcript entry (TXT and SRT) in your recording folder. The source file is not changed and existing entries are never overwritten. Formats that WebView2 cannot decode (such as `.amr`) are rejected with a message.
+- **For a recording:** open it and select **Transkript erstellen**.
+- **For any other file:** select **Datei transkribieren** and pick an audio or video file, such as a WhatsApp voice message (`.ogg`, `.opus`), `.m4a`, `.mp3`, `.wav` or `.mp4`. The result becomes its own library entry. The source file is not changed. Formats that Windows cannot decode, such as `.amr`, are rejected with a message, and very large files can run out of memory.
 
-## Edit a transcript
+QuickRec stores the text as TXT and the subtitles as SRT.
 
-Open an entry with a transcript and choose **Bearbeiten**. **Speichern** (`Ctrl` + `S`) rewrites the TXT file, **Verwerfen** returns to the saved text. An unsaved draft survives switching entries and is saved when the app closes. Before the first change QuickRec keeps the original as `<name>.txt.orig` (and `<name>.srt.orig`). Subtitles are updated as long as the number of text lines is unchanged; otherwise they keep the old wording and QuickRec says so. Re-transcribing asks before replacing an edit.
+![Result with transcript](screenshots/result.png)
 
-While a video with subtitles plays, the entry being spoken is highlighted in the transcript and in the editor; click an entry to jump there. Highlighting is per entry, not per word.
+### Try another model
 
-## Local transcript analysis
+Above each transcript you can see which model created it. To compare models, pick another one under **Modell** and select **Neu transkribieren**. You do not need to choose the file again. The new transcript replaces the old one; if you edited the old one, QuickRec asks first. If the run fails, the old transcript stays.
 
-Open a completed transcript to use **Fragen zum Gespräch**. Four quick actions (summary, key points, action items, cleanup) sit above the conversation and a large question field (**Fragen** or `Enter`; `Shift` + `Enter` adds a line). In Meeting Mode the block is at the top of the side panel and becomes usable after you end the meeting. Questions and answers form a chat, kept per transcript until you quit. Pick **Qwen 2.5 0.5B** (about 491 MB, default) or **1.5B** (about 1.1 GB, slower, more memory) under **Modell**; the choice is saved and each model is downloaded once on request. Cleanup produces a separate result and does not overwrite the source transcript.
+Two limits apply:
 
-The first use downloads the Qwen2.5-0.5B-Instruct model (about 491 MB) and a local llama.cpp CPU runtime. If an NVIDIA GPU is detected, QuickRec also downloads its CUDA runtime (about 376 MB) and uses it automatically; if that runtime cannot start, the CPU runtime is used. An Internet connection is needed for setup, but transcript content and questions are processed locally. The model worker exits after five minutes without use. The current Windows build supports NVIDIA/CUDA acceleration; AMD/Vulkan and Apple/Metal are not supported.
+- Transcripts from earlier versions show **Modell nicht gespeichert** because the model was not recorded then.
+- QuickRec remembers the source of an imported file only until you close the app. After a restart, choose the file again with **Datei transkribieren**.
 
-## Meeting Mode
+### Edit a transcript
 
-Open **Meeting** in the top navigation, give the meeting a title, select a microphone, then select Whisper Small or NVIDIA Nemotron, then choose microphone, system audio, or both. Uninstalled models remain in the meeting dropdown; selecting Nemotron reveals the missing runtime/model installation action in **Models and speaker separation**. The diarization model is a separate, selectable add-on (not an ASR engine): choose **Nemotron 3 Diarization** there for system-audio meetings, then install it from the same panel if needed. Nemotron streams live audio through NeMo-Speech.cpp's local realtime service. Microphone and system audio use separate realtime streams: the microphone is labeled **Ich**, while system audio is diarized into speakers. Parakeet TDT V3 is batch-only and is not offered for live meetings.
+Select **Bearbeiten**, change the text, and save with **Speichern** or `Ctrl` + `S`. **Verwerfen** returns to the saved text. Before the first change QuickRec keeps the original as `<name>.txt.orig` and `<name>.srt.orig`.
 
-Whisper Small remains available as the established Meeting Mode alternative. Meeting audio is processed locally by the selected runtime, and the transcript can be saved as TXT/SRT. Live partial text displays an approximate local timestamp while speech is being recognized; finalized turns use word-level timestamps and are interleaved by time across microphone and system audio. Click a speaker badge to rename it for the current meeting. TXT uses local clock time and SRT uses elapsed meeting time. If the runtime omits word-level timing, QuickRec marks the fallback timestamp with `~`.
+Subtitles follow your edits as long as the number of text lines stays the same. Otherwise they keep the old wording and QuickRec tells you so. An unsaved draft survives switching entries and is saved when you close the app.
 
-Meeting transcript files use the local start time in `YYYYMMDD_HHMM_Aufnahme` format. Saved meeting transcripts appear in the recording library and can be reopened for local analysis.
+### Follow along with the video
 
-Under **Aufzeichnung** choose transcript only (default), **Bildschirm**, **Kamera** or **Bildschirm + Kamera** before starting; the last one places the camera at the bottom right of the same video. A live preview shows what is being recorded. Video, TXT and SRT are saved under one name and appear as one library entry; paused time is removed from video and subtitles. A full-screen capture also shows the QuickRec window. If you close the app while recording, the video is saved, but the last seconds of speech may be missing from the transcript.
+While a video with subtitles plays, the current entry is highlighted. Click an entry to jump to it.
+
+## Ask questions about a transcript
+
+**Fragen zum Gespräch** offers four quick actions and a field for your own questions. `Enter` sends, `Shift` + `Enter` adds a line.
+
+| Action | Result |
+|---|---|
+| **Zusammenfassung** | Summary |
+| **Wichtige Punkte** | Key points |
+| **Aufgaben** | Action items |
+| **Text bereinigen** | Cleaned-up text, shown separately; the transcript is not changed |
+
+![Questions and answers](screenshots/analysis.png)
+
+Answers appear while they are generated, together with the model and whether it ran on the GPU or CPU. They are kept until you close the app. Local models make mistakes, so check important statements against the transcript.
+
+### Models and speed
+
+| Model | Download | Notes |
+|---|---|---|
+| **Qwen 2.5 1.5B** | about 1.1 GB | Default. Clearly more accurate; in our [measurement](performance/TRANSCRIPT_AI_BENCHMARK.md) about half a second per short answer on an RTX 4060 Laptop GPU, several seconds on the CPU |
+| **Qwen 2.5 0.5B** | about 491 MB | For PCs with little memory. Often gets names, dates and tasks wrong |
+
+Choose the model under **Modell**.
+
+QuickRec downloads the chosen model and the llama.cpp runtime once. On PCs with an NVIDIA GPU, **NVIDIA-Beschleunigung laden** adds the GPU libraries. If the button is not shown, the libraries are already installed or no NVIDIA GPU was found. Without them, or if the GPU cannot start, QuickRec uses the CPU. AMD and Intel GPUs are not supported.
+
+The first answer takes longer because the model has to load; a progress bar shows this. After five minutes without questions QuickRec unloads the model. Very long transcripts are first condensed section by section, which also makes the first answer slower.
+
+## Meetings
+
+1. Open **Meeting**, enter a title, and choose the audio source and microphone.
+2. Under **Transkription** choose Whisper Small (in sections) or NVIDIA Nemotron (live streaming). If a component is missing, QuickRec offers to install it under **Modelle und Sprechertrennung**.
+3. Under **Aufzeichnung** choose transcript only, or also record the screen, the camera, or both.
+4. Select **Meeting starten**. For system audio, share a screen in the Windows dialog and enable system audio there.
+5. Select **Beenden** when finished, then **TXT & SRT speichern**.
+
+![Meeting](screenshots/meeting.png)
+
+- With Nemotron, your microphone is labelled **Ich**. System audio can be split into speakers with the separate **Nemotron 3 Diarization** model. Click a speaker label to rename it.
+- A `~` before a time means the time is approximate.
+- **Zwischenstand speichern** saves the finished parts without interrupting the meeting.
+- A meeting video is saved under the same name as its TXT and SRT files. Pauses are removed from video and subtitles. If you share the entire screen, the QuickRec window is visible in the video.
+- If you close the app during a meeting, the video is saved, but the last seconds may be missing from the transcript.
+- Without a video, meeting audio is not saved.
+
+Get the consent of everyone involved before you record or transcribe a meeting.
+
+## Settings
+
+Open the settings with the gear icon at the top right.
+
+| Section | Content |
+|---|---|
+| **Aufnahme & Geräte** | Scene, devices, countdown, format |
+| **Speicherort** | Recording folder |
+| **Transkription** | Language and automatic transcription |
+| **KI-Modelle** | Speech models and the model for questions |
+| **Darstellung & Kürzel** | Light or dark theme, reduced motion, higher contrast, shortcuts |
+
+Recordings are stored in `Videos\QuickRec` unless you choose another folder. Changing the folder does not move existing recordings. Files are named after their local start time, for example `20260512_1435_Aufnahme.mp4`, with a counter if two start in the same minute.
+
+All controls can be reached with `Tab`. The meeting view keeps the focus inside until you close it; `Esc` closes it once the meeting has ended.
+
+## Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| The share button in the Windows dialog is disabled | Click a preview image first. |
+| The camera bubble is missing from the video | Share the entire screen instead of a single window. |
+| Camera or microphone is in use | Close other apps such as Teams or Zoom and try again. |
+| No system audio in the video | Enable system audio in QuickRec and in the sharing dialog. |
+| QuickRec finds no readable audio track | Record with a microphone or system audio. For imported files use a common format such as M4A, MP3, OGG, WAV or MP4. |
+| Setting up a model fails | Check the internet connection and start again. A download with a wrong checksum is discarded. |
+| Answers are slow | Check that the answer says NVIDIA-GPU, not CPU. Install the GPU libraries or choose a smaller model. |
 
 ## Privacy
 
-QuickRec stores recordings, transcripts, and settings locally. Initial Whisper or Nemotron setup requires an Internet connection to download the runtime/model. Meeting participants should be informed and their required consent obtained before audio capture.
-
-New recording filenames use the local start date and time in `YYYYMMDD_HHMM_Aufnahme` format (for example, `20260512_1435_Aufnahme.mp4`). Seconds are omitted; QuickRec adds a counter if two recordings start in the same minute.
-
-## Help
-
-For detailed instructions and troubleshooting in German, see the [Anwenderhandbuch](ANWENDERHANDBUCH.md). For current feature availability, see the [implementation report](IMPLEMENTATION_REPORT.md).
-
-## Recording controls and keyboard access
-
-The floating toolbar displays a text recording/paused status, elapsed time, and indicators for the audio streams actually captured. Use Pause, Stop (save), or Discard. Camera controls remain visible at rest and also reveal fully on keyboard focus; cycle among circle, rounded square, 4:3 and 16:9, resize, or hide directly on the bubble.
-
-Use Tab/Shift+Tab to reach controls. Meeting Studio keeps focus inside its workspace while open; Escape closes it only after the meeting has ended. Speaker renaming and deletion use keyboard-accessible dialogs. During a live meeting, **Zwischenstand speichern** saves the finalized turns so far without interrupting capture. Stop the meeting before saving the complete final TXT/SRT transcript. Live draft text is visually distinct from finalized speaker turns. The timer displays session duration, including pauses, and stops when the meeting ends.
-
-The app's current interface is German; English labels in this guide describe the corresponding German controls. This redesign does not introduce an interface language selector, online transcription, meeting audio persistence, or new model capabilities.
+Recordings, transcripts and questions are processed and stored on your PC. QuickRec uses the internet only to download models and runtimes that you install.

@@ -1,4 +1,4 @@
-site_name: QuickRec Dokumentation
+site_name: QuickRec Documentation
 site_url: https://temkeng.github.io/quickrec-app/
 repo_url: https://github.com/TEMKENG/quickrec-app
 repo_name: TEMKENG/quickrec-app
@@ -6,12 +6,11 @@ docs_dir: docs
 site_dir: site
 nav:
   - Start: index.md
-  - Deutsch: ANWENDERHANDBUCH.md
-  - English: USER_GUIDE.md
-  - Entwicklung: DEVELOPER_GUIDE.md
-  - Design: UI_UX_DESIGN.md
-  - Implementierung: IMPLEMENTATION_REPORT.md
+  - User guide: USER_GUIDE.md
+  - Developer guide: DEVELOPER_GUIDE.md
+  - Interface design: UI_UX_DESIGN.md
+  - AI benchmark: performance/TRANSCRIPT_AI_BENCHMARK.md
 exclude_docs: |
-  README.md
+  CONTEXT.md
 hooks:
   - scripts/mkdocs_hooks.py

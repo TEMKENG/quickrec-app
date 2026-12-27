@@ -60,6 +60,10 @@ $env:QR_SELFTEST_KEEP = '1'          # App bleibt nach dem Test offen -> wir sch
 $env:QR_SELFTEST_OUT = "$out\result.json"
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $fakeArgs
 
+# Tests ändern Einstellungen (z. B. das KI-Modell); danach gilt wieder genau die Datei von vorher.
+$settingsFile = Join-Path $env:APPDATA 'app.quickrec.desktop\settings.json'
+$settingsBefore = if (Test-Path $settingsFile) { [IO.File]::ReadAllBytes($settingsFile) }
+
 $p = Start-Process $Exe -PassThru
 $haenger = 0
 for ($i = 0; $i -lt 1200 -and -not (Test-Path "$out\result.json"); $i++) {
@@ -90,6 +94,7 @@ $dauer = [math]::Round(((Get-Date) - $t).TotalSeconds, 1)
 $beendet = $p.HasExited
 if (-not $beendet) { Stop-Process -Id $p.Id -Force }
 Start-Sleep 1
+if ($settingsBefore) { [IO.File]::WriteAllBytes($settingsFile, $settingsBefore) }
 $restFenster = @(Get-Process quickrec -ErrorAction SilentlyContinue).Count
 
 $dateien = @(Get-ChildItem $out -Recurse -File -Include *.mp4, *.webm, *.txt, *.srt, *.part | Select-Object @{n = 'Name'; e = { $_.FullName.Substring($out.Length + 1) } }, @{n = 'KB'; e = { [math]::Round($_.Length / 1KB) } })

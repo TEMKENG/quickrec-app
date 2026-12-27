@@ -1,41 +1,39 @@
-# QuickRec — Aufgaben- und Wirkungs-Landkarte (L1)
+# QuickRec — task and impact map (L1)
 
-Regeln und projektspezifische Skills: [AGENTS.md](AGENTS.md) · Doku-Katalog: [docs/CONTEXT.md](docs/CONTEXT.md).
-Lokales Windows-Desktop-Aufnahmestudio (Tauri v2, Rust 2021 MSVC, WebView2, bundlerfreies HTML/CSS/JS unter `ui/`). Nur die passende Zeile und direkte Zielquellen öffnen; keine Arbeitsbranch-Namen in Dokumenten hinterlassen.
+Rules and skills: [AGENTS.md](AGENTS.md) · Docs catalog: [docs/CONTEXT.md](docs/CONTEXT.md) · Details: [DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md).
+Local Windows recording studio (Tauri v2, Rust 2021 MSVC, WebView2, bundler-free HTML/CSS/JS in `ui/`). Open only the matching row and its direct sources.
+`src/app/*.js` is the JS source (index: `src/INDEX.md`); `ui/app.js` is generated.
 
-## Aufgaben-Routing und Wirkungskette (Hits)
+## Task routing and impact
 
-| Aufgabe | Kontrakt / Doku (L2/L3) | Primäre Quellen | Mitbeachten (Hits) & Prüfung |
-|---|---|---|---|
-| Studio-UI, Mediathek, Settings-Ansicht, Overlays | [DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md), [UI_UX_DESIGN.md](docs/UI_UX_DESIGN.md) | `ui/index.html`, `ui/design-system.css`, `ui/app.css`, `ui/icons.js`, `ui/studio.js`, `ui/bubble.html`, `ui/toolbar.html` | Script-Reihenfolge in `index.html` strikt **`icons.js` → `app.js` → `studio.js`** (geteilte Globals). `settings` nutzt dieselben echten Controls (`index.html?settings`). Ansichten hängen an `body[data-view|data-phase|data-scene|data-shape]` + `.has-result`. Test: `node tools/check-ui.mjs` |
-| Aufnahme-Engine, Medien-Mix, Fenster-IPC & Shutdown | [DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) | `src/app/*.js` (Index: `src/INDEX.md`; `ui/app.js` ist generiert), `src-tauri/src/main.rs`, `src-tauri/tauri.conf.json`, `src-tauri/capabilities/default.json` | Tauri-Commands **immer `async`** (kein UI-Thread-Block); `rec_begin` → binäre `rec_chunk` (`writeQueue`) → `rec_end`/`rec_abort`; Shutdown wartet auf offene Saves; `settings.json` rückwärtskompatibel (`serde(default)`). Test: `cargo check --manifest-path src-tauri/Cargo.toml` |
-| Batch-ASR (Whisper, Parakeet/sherpa-onnx), Datei-Import & Meeting-Streaming (Nemotron) | [DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) | `src-tauri/src/transcribe.rs`, `src-tauri/src/transcribe/nemo.rs`, `src-tauri/src/transcribe/sherpa.rs`, `src/app/*.js` (Index: `src/INDEX.md`; `ui/app.js` ist generiert) | WebView2 liefert 16-kHz-Mono-PCM16 als **rohen Binärbody** an `transcribe` bzw. `transcribe_import` (Parameter nur über Header `x-path`/`x-name`, `x-lang`, `x-model` — nie separate Argumente!); Import schreibt nur in den Aufnahmeordner, nie neben die Quelle. NeMo-Prozess nur Loopback, Stopp beim Ende; Parakeet ist **nur Batch** |
-| Lokale Transkript-KI (Qwen / llama.cpp) | [DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) | `src-tauri/src/transcript_ai.rs`, `src/app/*.js` (Index: `src/INDEX.md`; `ui/app.js` ist generiert) | Gepinnte SHA-256-Artefakte, Server nur `127.0.0.1` + 5-min-Idle-Stopp; `cleanup_transcript` überschreibt niemals das Originaltranskript; Modellwahl `transcript_ai_model` nur über `set_transcript_ai_model`; Wiedergabe-Zeitmarken über `transcript_timeline` (dieselbe Beitragsgruppierung wie `save_transcript`); Nutzer-Bearbeitungen nur über `save_transcript` (erstes `.orig` bleibt, Sidecar-Liste in `rename`/`trash_file`); CUDA-12.4 mit CPU-Fallback (kein Vulkan/Metal) |
-| Selbsttests, WebView2-Review, Screenshots, Installer | [DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) | `selftest.ps1`, `tools/check-ui.mjs`, `tools/validate-ui.ps1`, `tools/ui-review.ps1`, `tools/ui-review.mjs`, `tools/screenshots.ps1` | Vor E2E keine offene `--keep-open`-Demo laufen lassen (globale Hotkeys); Tests immer mit isoliertem `QR_DIR`; Debugport nie in Produktion öffnen |
-| Release & Versionierung | [DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md), [CHANGELOG.md](CHANGELOG.md) | `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.lock`, `tools/build-installer.ps1` | Alle 4 Versionsstellen beim Release synchron halten; Icons in `src-tauri/icons/` inkl. `quickrec-installer-sidebar.bmp` |
-| Anwenderhandbücher (EN / DE) | [USER_GUIDE.md](docs/USER_GUIDE.md), [ANWENDERHANDBUCH.md](docs/ANWENDERHANDBUCH.md) | `docs/screenshots/` | Keine experimentellen/ungeprüften Pfade als allgemein verfügbar bewerben |
+| Task | Primary sources | Contracts and checks |
+|---|---|---|
+| Studio UI, library, settings view, overlays ([design](docs/UI_UX_DESIGN.md)) | `ui/index.html`, `ui/design-system.css`, `ui/app.css`, `ui/icons.js`, `ui/studio.js`, `ui/bubble.html`, `ui/toolbar.html` | Script order strictly **`icons.js` → `app.js` → `studio.js`** (shared globals). `settings` reuses the same real controls (`index.html?settings`). Views depend on `body[data-view\|data-phase\|data-scene\|data-shape]` + `.has-result`. Test: `node tools/check-ui.mjs` |
+| Recording engine, media mix, window IPC, shutdown | `src/app/*.js`, `src-tauri/src/main.rs`, `src-tauri/tauri.conf.json`, `src-tauri/capabilities/default.json` | Tauri commands **always `async`** (never block the UI thread); `rec_begin` → binary `rec_chunk` (`writeQueue`) → `rec_end`/`rec_abort`; shutdown waits for pending saves; `settings.json` stays backward compatible (`serde(default)`). Every helper process goes through `hidden_command` (no console windows). Test: `cargo check --manifest-path src-tauri/Cargo.toml` |
+| Batch ASR (Whisper, Parakeet/sherpa-onnx), file import, re-transcription, meeting streaming (Nemotron) | `src-tauri/src/transcribe.rs`, `src-tauri/src/transcribe/nemo.rs`, `src-tauri/src/transcribe/sherpa.rs`, `src/app/*.js` | WebView2 sends 16-kHz mono PCM16 as a **raw binary body** to `transcribe` / `transcribe_import` (parameters only via headers `x-path`/`x-name`, `x-lang`, `x-model`, never separate arguments). Import writes only to the recording folder, never beside the source. Each transcript stores its model in a `<name>.model` sidecar. NeMo process is loopback-only and stops on exit; Parakeet is **batch only** |
+| Local transcript AI (llama.cpp) | `src-tauri/src/transcript_ai.rs`, `src-tauri/src/prompts/*.txt`, `src/app/*.js` | SHA-256-pinned artifacts; default model is `MODELS[0]`; server only on `127.0.0.1`, stops after 5 idle minutes; model choice `transcript_ai_model` only via `set_transcript_ai_model`; `cleanup_transcript` never overwrites the original; CUDA 12.4 (runtime **and** cudart libraries) with CPU fallback, no Vulkan/Metal. Compare prompts and models with `tools/bench-transcript-ai.mjs` ([results](docs/performance/TRANSCRIPT_AI_BENCHMARK.md)) |
+| Transcript editing and playback sync | `src-tauri/src/transcribe.rs`, `src-tauri/src/main.rs`, `src/app/55-edit.js`, `src/app/57-sync.js` | User edits only via `save_transcript` (first `.orig` is kept); sidecar list in `rename`/`trash_file`; time marks via `transcript_timeline` (same entry grouping as `save_transcript`) |
+| Self-tests, WebView2 review, screenshots, installer | `selftest.ps1`, `tools/check-ui.mjs`, `tools/validate-ui.ps1`, `tools/ui-review.ps1`, `tools/ui-review.mjs`, `tools/screenshots.ps1` | Close any `--keep-open` demo before E2E (global hotkeys); always isolate with `QR_DIR`; never open the debug port in production. `validate-ui.ps1` and `ui-review.*` write results to `%TEMP%`, never to `docs/` |
+| Release and versioning | `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `package-lock.json`, `src-tauri/Cargo.lock`, `tools/build-installer.ps1`, [CHANGELOG.md](CHANGELOG.md) | Keep all version locations in sync; icons in `src-tauri/icons/` incl. `quickrec-installer-sidebar.bmp` |
+| User guide | [USER_GUIDE.md](docs/USER_GUIDE.md), `docs/screenshots/` | English, German UI labels quoted. Never present experimental or untested paths as generally available |
 
-## Systemgrenzen (Live vs. Nicht implementiert)
+## System boundaries
 
-- **Vier Tauri-Fenster:** `main` (`index.html`, min. 640×540), `settings` (`index.html?settings`, min. 680×560), `bubble` (`bubble.html`), `bar` (`toolbar.html`); die letzten zwei sind transparente Always-on-top-Overlays.
-- **Dateinamen & Persistenz:** Aufnahmen/Meetings starten mit `YYYYMMDD_HHMM_Aufnahme` (Kollisionsschutz über Rust `free_name`, TXT/SRT-Sidecars synchron umbenennen/löschen). Einstellungen: `%APPDATA%\app.quickrec.desktop\settings.json` + Browser-`localStorage` (`quickrec`, `quickrecAppearance`).
-- **Bewusst NICHT implementiert (`ghost` – niemals als vorhanden ausgeben):** Native WASAPI-Loopback-Aufnahme (Systemton nutzt `getDisplayMedia`), reine Meeting-Audiopersistenz (Ton bleibt nur im optionalen Meeting-Video), Crash-Recovery, Parakeet-Live-Streaming, AMD-Vulkan-/Apple-Metal-GPU-Beschleunigung.
+- **Four Tauri windows:** `main` (`index.html`, min 640×540), `settings` (`index.html?settings`, min 680×560), `bubble` (`bubble.html`), `bar` (`toolbar.html`); the last two are transparent always-on-top overlays.
+- **File names and persistence:** Recordings/meetings start with `YYYYMMDD_HHMM_Aufnahme` (collisions handled by Rust `free_name`; rename/delete sidecars together). Settings: `%APPDATA%\app.quickrec.desktop\settings.json` + `localStorage` (`quickrec`, `quickrecAppearance`).
+- **Deliberately NOT implemented (never claim it exists):** native WASAPI loopback capture (system audio uses `getDisplayMedia`), standalone meeting audio persistence (audio survives only in the optional meeting video), crash recovery, Parakeet live streaming, AMD Vulkan / Apple Metal acceleration.
 
-## Dokumentation veröffentlichen
+## Build and checks
 
-`mkdocs.yml` und `docs/index.md` steuern die GitHub Pages; Pushes auf main und develop veröffentlichen die zuletzt gebaute Dokumentation. Lokal: `python -m pip install -r requirements-docs.txt` und `python -m mkdocs build --strict`.
-
-## Build und gezielte Prüfung
-
-`npm run build` erzeugt das Bündel und den Index; `npm run build:check` prüft beide. `npm run test:affected` gibt einen ausführbaren Prüfbefehl aus und wählt Rust-Tests nach Modul; gemeinsame Konfiguration löst die gesamte Rust-Suite aus. Hook aktivieren: `git config core.hooksPath .githooks`. Große Rust-Dateien nur gezielt durchsuchen und ausschnittweise lesen.
-
-## Schnellprüfung
+`npm run build` generates bundle and index; `npm run build:check` verifies both. `npm run test:affected` prints a runnable check command and selects Rust tests by module; shared configuration triggers the full Rust suite. Enable the hook: `git config core.hooksPath .githooks`. Search large Rust files and read excerpts only.
 
 ```powershell
 node tools/check-ui.mjs
 cargo check --manifest-path src-tauri/Cargo.toml
 cargo test --manifest-path src-tauri/Cargo.toml
 python scripts/check_docs.py
-# Isolierte native E2E-Suite nur auf Windows mit aktuellem Build ($env:CARGO_TARGET_DIR = "$env:TEMP\qrtarget"):
+# Isolated native E2E suite, Windows with a current build only ($env:CARGO_TARGET_DIR = "$env:TEMP\qrtarget"):
 # powershell -ExecutionPolicy Bypass -File tools/validate-ui.ps1
 ```
+
+Published docs: `mkdocs.yml` and `docs/index.md` drive GitHub Pages; pushes to main and develop publish. Locally: `python -m pip install -r requirements-docs.txt`, then `python -m mkdocs build --strict`.

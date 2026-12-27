@@ -1,9 +1,9 @@
-# src — Quellteile
+# src — source parts
 ## Inputs
-Betroffenen Teil über INDEX.md und agent.md finden; ui/app.js ist generiert.
+Find the affected part via INDEX.md and agent.md; ui/app.js is generated.
 ## Process
-Quellteile in Dateinamen-Reihenfolge bearbeiten, dann npm run build.
+Edit the source parts in file-name order, then npm run build.
 ## Outputs
-Quellteile, Bündel und Index zusammen aktualisieren.
+Update source parts, bundle, and index together.
 ## Check
-npm run build:check und npm run test:smoke.
+npm run build:check and npm run test:smoke.

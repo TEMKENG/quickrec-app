@@ -1,12 +1,13 @@
 ---
 name: quickrec-modellupdate
-description: Sprachmodelle und lokale KI-Runtimes in QuickRec aktualisieren und Artefakte, Modellkatalog und unterstützte Betriebsarten abgleichen.
+description: Update speech models and local AI runtimes in QuickRec and align artifacts, model catalog, and supported operating modes.
 ---
 
-# Modell oder Runtime aktualisieren
+# Update a model or runtime
 
-1. Modell-ID und Anbieter mit `rg -n` im Backend suchen. Whisper-Artefakte und ASR-Katalog liegen in `src-tauri/src/transcribe.rs`, die NeMo-Installation in `src-tauri/src/transcribe/nemo.rs`, Qwen und llama.cpp in `src-tauri/src/transcript_ai.rs`.
-2. Revision, Lizenz und benötigte Hardware anhand der offiziellen Veröffentlichung prüfen. Bei direkt heruntergeladenen Artefakten URL, Dateiname, Größe und SHA-256 mit den Angaben für genau diese Datei abgleichen. Fehlt ein belastbarer Digest, die Prüfsumme vor der Änderung klären. Bei NeMo die vom Runtime-Installer unterstützte Modell-ID prüfen.
-3. Bei ASR-Änderungen `model_catalog`, Installationsstatus und Auswahl in den Frontend-Quellteilen unter `src/app/` abgleichen. Bestehende gespeicherte IDs weiter auflösen. Batch, abschnittsweise Whisper-Erkennung, natives Nemotron-Streaming und optionale Sprechertrennung jeweils nur dort anbieten, wo der Ausführungspfad sie unterstützt.
-4. Bei geänderten JS-Teilen `npm run build` ausführen. Mit `npm run build:check`, `npm run test:smoke` und `cargo test --locked --manifest-path src-tauri/Cargo.toml` prüfen. Für IPC und fehlende Modelle die passenden Modi im [Selbsttest](../quickrec-selbsttest/SKILL.md) verwenden.
-5. Geänderte Voraussetzungen und Betriebsarten in der Entwicklerreferenz und bei Bedarf im Handbuch nachführen. Im Bericht angeben, ob Inferenz mit installiertem Modell geprüft wurde. Große Modell- und Runtime-Downloads benötigen einen ausdrücklichen Auftrag.
+1. Search the backend for model ID and vendor with `rg -n`. Whisper artifacts and the ASR catalog are in `src-tauri/src/transcribe.rs`, Parakeet and sherpa-onnx in `src-tauri/src/transcribe/sherpa.rs`, the NeMo installation in `src-tauri/src/transcribe/nemo.rs`, transcript AI models and llama.cpp in `src-tauri/src/transcript_ai.rs`.
+2. Check revision, license, and required hardware against the official release. For directly downloaded artifacts, compare URL, file name, size, and SHA-256 with the details for exactly that file. If there is no reliable digest, clarify the checksum before the change. For NeMo, check the model ID supported by the runtime installer.
+3. For ASR changes, align `model_catalog`, installation status, and selection in the frontend parts under `src/app/`. Keep resolving existing stored IDs. Offer batch, chunked Whisper recognition, native Nemotron streaming, and optional speaker separation only where the execution path supports them.
+4. For transcript AI models or prompts (`src-tauri/src/prompts/*.txt`), compare candidates with `tools/bench-transcript-ai.mjs` and record measured values only in `docs/performance/TRANSCRIPT_AI_BENCHMARK.md`.
+5. Run `npm run build` when JS parts changed. Check with `npm run build:check`, `npm run test:smoke`, and `cargo test --locked --manifest-path src-tauri/Cargo.toml`. For IPC and missing models, use the matching modes in the [self-test](../quickrec-selbsttest/SKILL.md).
+6. Update changed requirements and operating modes in the developer reference and, if needed, in the user guide. State in the report whether inference was checked with an installed model. Large model and runtime downloads require an explicit request.

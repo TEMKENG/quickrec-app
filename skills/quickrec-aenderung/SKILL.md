@@ -1,14 +1,14 @@
 ---
 name: quickrec-aenderung
-description: QuickRec-Funktionen und Fehlerkorrekturen an Frontend oder Rust-Backend umsetzen und gezielt prüfen.
+description: Implement QuickRec features and bug fixes in the frontend or Rust backend and check them selectively.
 ---
 
-# Änderung umsetzen
+# Implement a change
 
-1. Mit `git status -sb` fremde Änderungen erkennen. Arbeitsbranch aus `develop` verwenden. In `agent.md` die Zeile für den betroffenen Funktionsbereich wählen.
+1. Detect other people's changes with `git status -sb`. Use a working branch created from `develop`. In `agent.md`, pick the row for the affected area.
 
-2. Frontend-Symbole mit `rg -n <Symbol> src/INDEX.md` finden. Den passenden Teil unter `src/app/` ändern und mit `npm run build` Bündel und Index zusammen erzeugen. Bei Rust-Änderungen den zugehörigen IPC-Vertrag im Entwicklerhandbuch prüfen.
+2. Find frontend symbols with `rg -n <symbol> src/INDEX.md`. Change the matching part under `src/app/` and generate bundle and index together with `npm run build`. For Rust changes, check the related IPC contract in the developer guide.
 
-3. `npm run build:check` ausführen. `npm run test:affected` gibt einen Befehl aus. Diesen ausführen und bei Fehlern nur den betroffenen Test untersuchen.
+3. Run `npm run build:check`. `npm run test:affected` prints a command. Run it and, on failures, investigate only the affected test.
 
-4. Bei nutzersichtbaren Änderungen unter Unreleased einen Satz ergänzen. Bei geänderten Verträgen den Aufgaben-Router nachführen. Im PR ausgeführte und ausgelassene Prüfungen nennen.
+4. For user-visible changes, apply the `changelog-pflege` skill from `~/.agents/skills/changelog-pflege/SKILL.md`. When contracts change, update the task router. In the PR, list executed and skipped checks.

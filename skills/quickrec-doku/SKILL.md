@@ -1,14 +1,14 @@
 ---
 name: quickrec-doku
-description: QuickRec-Handbücher, Entwicklerreferenz und die mit MkDocs veröffentlichte Dokumentation aktualisieren.
+description: Update the QuickRec user guide, developer reference, and the documentation published with MkDocs.
 ---
 
-# Dokumentation pflegen
+# Maintain documentation
 
-1. In `docs/CONTEXT.md` die Zielgruppe bestimmen. Bedienung im deutschen oder englischen Handbuch beschreiben, technische Verträge in `docs/DEVELOPER_GUIDE.md`. Aussagen über verfügbare Funktionen mit dem aktuellen Code abgleichen.
+1. Determine the audience in `docs/CONTEXT.md`. Write everything in English and quote German UI labels unchanged. Describe usage in `docs/USER_GUIDE.md`, technical contracts in `docs/DEVELOPER_GUIDE.md`; keep `agent.md` short. Verify statements about available features against the current code.
 
-2. Bei neuen öffentlichen Seiten Navigation in `mkdocs.yml` und Einstieg in `docs/index.md` prüfen. Quellen unter `docs/` bearbeiten. Der Build erzeugt `site/`.
+2. For new public pages, check the navigation in `mkdocs.yml` and the entry in `docs/index.md`. Edit sources under `docs/`. The build generates `site/`.
 
-3. `python scripts/check_docs.py` ausführen. Mit den Abhängigkeiten aus `requirements-docs.txt` anschließend `python -m mkdocs build --strict` ausführen.
+3. Run `python scripts/check_docs.py`. Then, with the dependencies from `requirements-docs.txt`, run `python -m mkdocs build --strict`.
 
-4. Im PR den Workflow Documentation prüfen. Nach einem beauftragten Merge oder Push auf main oder develop den Deployment-Job kontrollieren, wenn die Veröffentlichung Teil des Auftrags ist.
+4. In the PR, check the Documentation workflow. After a requested merge or push to main or develop, check the deployment job if publication is part of the task.

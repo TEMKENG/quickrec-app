@@ -13,32 +13,29 @@ async function docsScreens(out, sleep) {
     await rec(6, 'Bug-Report Login-Seite');
     const demo = await rec(15, 'Produkt-Demo QuickRec');
     current = demo; await transcribeFile(demo);
+    const entry = current = (await invoke('list')).find(file => file.path === demo.path); // mit Modellangabe
     await invoke('selftest_set_bounds', { label: 'main', ...M });
     document.querySelector('.mode[data-mode="screencam"]').click(); setShape('circle'); await sleep(1000);
     bubbleWanted = false; await invoke('bubble_set', { show: false });
-    await renderLib(); await showResult(demo); window.scrollTo(0, 0); $('player').currentTime = 2;
-    await sleep(1500); await step('main');
-    // Genuine working UI states, captured by the native-window screenshot tool.
-    $('newBtn').click();
-    for (const selectedMode of ['screencam','screen','cam']) {
-      document.querySelector(`[data-mode="${selectedMode}"]`).click();
-      bubbleWanted = false; await invoke('bubble_set',{show:false});
-      await sleep(350); await step('review-mode-' + selectedMode);
+    await renderLib(); $('newBtn').click(); setView('studio'); window.scrollTo(0, 0);
+    await sleep(800); await step('main-window');
+    current = entry; await showResult(entry); window.scrollTo(0, 0); $('player').currentTime = 2;
+    await sleep(1200); await step('result');
+    // Echte lokale Antwort zeigen, sofern das gewählte Modell installiert ist
+    if (aiContext(transcriptAiMain).installed) {
+      transcriptAiMain.querySelector('[data-ai-action="summary"]').click();
+      const started = Date.now(); await sleep(500);
+      while (aiContext(transcriptAiMain).busy && Date.now() - started < 180000) await sleep(300);
+      out.answer = transcriptAiMain.querySelector('.ai-message.assistant')?.textContent;
     }
-    document.querySelector('.advanced').open = true;
-    await step('review-devices'); document.querySelector('.advanced').open = false;
-    current = demo; await showResult(demo);
-    $('trPanel').scrollIntoView(); await step('review-analysis'); window.scrollTo(0,0);
-    setView('library'); $('newBtn').click(); await step('review-library');
-    void confirmTrash(demo.name); await step('review-dialog'); $('confirmDialog').close('cancel');
-    toast('Deine Aufnahme ist lokal gespeichert.'); await step('review-notification');
-    setView('studio'); current = demo; await showResult(demo);
+    $('trPanel').scrollIntoView(); await sleep(500); await step('analysis'); window.scrollTo(0, 0);
+    setView('library'); $('newBtn').click(); setView('library'); await sleep(1000); await step('library');
+    setView('studio'); current = entry; await showResult(entry);
     await invoke('open_settings');
     await invoke('selftest_set_bounds',{label:'settings',x:200,y:40,w:960,h:800});
-    for (const category of ['recording','storage','transcription','models','appearance']) {
+    for (const category of ['models']) {
       await emitTo('settings','settings:section',category); await sleep(500); await step('settings-' + category);
     }
-    await invoke('close_settings');
     await invoke('selftest_set_bounds', { label:'main', ...M });
 
     $('meetingModel').value = 'whisper-small';
@@ -60,7 +57,7 @@ async function docsScreens(out, sleep) {
     await invoke('selftest_set_bounds', { label: 'main', ...M });
     await invoke('selftest_set_bounds', { label: 'bubble', x: M.x + M.w - 300, y: M.y + M.h - 330 });
     await invoke('selftest_set_bounds', { label: 'bar', x: M.x + M.w / 2 - 250, y: M.y + M.h - 110 });
-    await sleep(1500); await step('bar'); await step('overview');
+    await sleep(1500); await step('toolbar'); await step('recording');
     cancel(); await sleep(2000);
     out.ok = true;
   } catch (e) { out.FEHLER = String(e?.message || e); }

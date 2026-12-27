@@ -188,7 +188,8 @@ function trUi(state, text) {
   // state: none | busy | done | error | other
   $('trPanel').hidden = false;
   $('trBtn').hidden = state === 'busy' || state === 'other';
-  $('trBtn').textContent = state === 'done' ? 'Neu erstellen' : 'Transkript erstellen';
+  $('trBtn').textContent = state === 'done' ? 'Neu transkribieren' : 'Transkript erstellen';
+  $('trModelWrap').hidden = $('trBtn').hidden || !$('trModel').options.length;
   $('trCopy').hidden = $('trOpen').hidden = state !== 'done';
   $('trCancel').hidden = state !== 'busy';
   $('trProg').hidden = state !== 'busy';
@@ -198,7 +199,7 @@ function trUi(state, text) {
   showEditor(false);
   $('trState').textContent = {
     none: whisperReady ? 'Noch kein Transkript.' : 'Einrichtung unter Einstellungen → Transkription.',
-    busy: 'Wird vorbereitet …', done: '', error: text, other: 'Eine andere Aufnahme wird gerade transkribiert …',
+    busy: 'Wird vorbereitet …', done: current?.model ? `Erstellt mit ${current.model}` : 'Modell nicht gespeichert', error: text, other: 'Eine andere Aufnahme wird gerade transkribiert …',
   }[state];
 }
 
@@ -218,10 +219,13 @@ async function decodePcm16k(data) {
   return new Uint8Array(out.buffer);
 }
 
-async function transcribeFile(f) {
-  if (f.ext?.toLowerCase() === 'txt') return;
-  if (!whisperReady) {
-    trUi('error', `Das ausgewählte Modell ${$('normalModel').value} ist noch nicht installiert. Öffne Einstellungen → KI-Modelle und installiere es zuerst.`);
+// Importierte Dateien dieser Sitzung (Eintragspfad → Datei): So lässt sich ohne erneute Auswahl neu transkribieren.
+const importSources = new Map();
+const canRetranscribe = f => f.ext?.toLowerCase() !== 'txt' || importSources.has(f.path);
+async function transcribeFile(f, model = $('normalModel').value) {
+  if (!canRetranscribe(f)) return;
+  if (!whisperReady && model === $('normalModel').value) {
+    trUi('error', `Das ausgewählte Modell ${model} ist noch nicht installiert. Öffne Einstellungen → KI-Modelle und installiere es zuerst.`);
     return;
   }
   if (trBusy) return;
@@ -229,15 +233,25 @@ async function transcribeFile(f) {
   if (current?.path === f.path) trUi('busy');
   try {
     if (current?.path === f.path) { $('trState').textContent = 'Ton wird gelesen …'; $('trBar').style.width = '3%'; }
-    const pcm = await decodePcm16k(await (await fetch(convertFileSrc(f.path))).arrayBuffer());
-    const text = await invoke('transcribe', pcm, { headers: { 'x-path': encodeURIComponent(f.path), 'x-lang': $('langSel').value, 'x-model': $('normalModel').value } });
+    const pcm = await decodePcm16k(await (importSources.get(f.path) || await fetch(convertFileSrc(f.path))).arrayBuffer());
+    const text = await invoke('transcribe', pcm, { headers: { 'x-path': encodeURIComponent(f.path), 'x-lang': $('langSel').value, 'x-model': model } });
+    f.model = [...$('trModel').options].find(o => o.value === model)?.text || model;
     if (current?.path === f.path) {
+      current.model = f.model;
       trUi('done', text || '(Keine Sprache erkannt)');
       setAiTranscript(transcriptAiMain, text || '', 'recording', f.path);
     }
     toast('Transkript fertig');
   } catch (e) {
-    if (current?.path === f.path) trUi(String(e) === 'abgebrochen' ? 'none' : 'error', 'Fehler: ' + e);
+    // Ein fehlgeschlagener oder abgebrochener Lauf ändert nichts: das vorhandene Transkript wieder zeigen.
+    const cancelled = String(e) === 'abgebrochen';
+    trBusy = null;
+    if (current?.path === f.path) {
+      const text = await invoke('read_transcript', { path: f.path }).catch(() => null);
+      trUi(text != null ? 'done' : cancelled ? 'none' : 'error', text ?? 'Fehler: ' + e);
+      setAiTranscript(transcriptAiMain, text || '', 'recording', f.path);
+      if (text != null && !cancelled) toast('Neu transkribieren fehlgeschlagen: ' + e);
+    }
   }
   trBusy = null;
   renderLib();
@@ -245,8 +259,8 @@ async function transcribeFile(f) {
 $('trBtn').onclick = async () => {
   const f = current;
   if (!f) return;
-  if (await invoke('transcript_edited', { path: f.path }) && !await askConfirm('Neu erstellen?', 'Deine Bearbeitung wird durch eine neue Erkennung ersetzt.', 'Die allererste Fassung bleibt als .orig-Datei erhalten.', 'Neu erstellen')) return;
-  transcribeFile(f);
+  if (await invoke('transcript_edited', { path: f.path }) && !await askConfirm('Neu transkribieren?', 'Deine Bearbeitung wird durch eine neue Erkennung ersetzt.', 'Die allererste Fassung bleibt als .orig-Datei erhalten.', 'Neu transkribieren')) return;
+  transcribeFile(f, $('trModel').value || undefined);
 };
 $('trCancel').onclick = () => { importCancelled = true; invoke('transcribe_cancel'); };
 
@@ -273,6 +287,7 @@ async function importFile(file) {
     const pcm = await decodePcm16k(await file.arrayBuffer().catch(() => { throw 'Die Datei konnte nicht gelesen werden (zu groß oder gesperrt).'; }));
     if (importCancelled) throw 'abgebrochen';
     const saved = await invoke('transcribe_import', pcm, { headers: { 'x-name': encodeURIComponent(file.name), 'x-lang': $('langSel').value, 'x-model': $('normalModel').value } });
+    importSources.set(saved.path, file);
     trBusy = null;
     const viewing = importViewing;
     await renderLib();

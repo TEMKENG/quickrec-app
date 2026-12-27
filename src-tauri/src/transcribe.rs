@@ -10,7 +10,7 @@ use std::fs::{self, File};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::net::{SocketAddr, TcpListener, TcpStream};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -28,9 +28,6 @@ const LARGE_V3_TURBO_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/r
 const LARGE_V3_TURBO_SHA256: &str = "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2";
 const LARGE_V3_TURBO_FILE: &str = "ggml-large-v3-turbo-q5_0.bin";
 const LARGE_V3_TURBO_SIZE: u64 = 574_041_195;
-
-#[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// PID des laufenden whisper-Prozesses (zum Abbrechen)
 #[derive(Default)]
@@ -291,13 +288,11 @@ async fn run_engine(app: &AppHandle, job: &Job, model_id: &str, lang: &str, pcm:
     write_wav(&wav, pcm)?;
     let threads = std::thread::available_parallelism().map(|n| n.get().min(8)).unwrap_or(4).to_string();
     let lang = if ["de", "en", "auto", "fr", "es", "it"].contains(&lang) { lang } else { "auto" };
-    let mut cmd = Command::new(&cli);
+    let mut cmd = crate::hidden_command(&cli);
     cmd.args(["-m", &model.to_string_lossy(), "-f", &wav.to_string_lossy(), "-l", &lang, "-t", &threads,
               "-otxt", "-osrt", "-of", &base.to_string_lossy(), "-pp"])
         .current_dir(cli.parent().unwrap())
         .stdout(Stdio::null()).stderr(Stdio::piped());
-    #[cfg(windows)]
-    { use std::os::windows::process::CommandExt; cmd.creation_flags(CREATE_NO_WINDOW); }
     let mut child = cmd.spawn().map_err(|e| format!("whisper konnte nicht gestartet werden: {e}"))?;
     *job.0.lock().unwrap() = Some(child.id());
     let stderr = child.stderr.take().unwrap();
@@ -329,17 +324,56 @@ async fn run_engine(app: &AppHandle, job: &Job, model_id: &str, lang: &str, pcm:
     Ok((text, srt))
 }
 
-/// Transkript für ein Video erstellen → schreibt <name>.txt und <name>.srt neben das Video, gibt den Text zurück.
+/// Anzeigename einer Engine; unbekannte Kennungen bleiben lesbar stehen.
+fn model_label(id: &str) -> &str {
+    match id {
+        "whisper-small" => "Whisper Small",
+        "whisper-large-v3" => "Whisper Large V3",
+        "whisper-large-v3-turbo" => "Whisper Large V3 Turbo",
+        SHERPA_ID => "Parakeet TDT 0.6B V3",
+        "nemotron-3.5" => "Nemotron 3.5 ASR",
+        other => other,
+    }
+}
+
+/// Mit welchem Modell das Transkript entstand, steht als Kennung in `<name>.model`.
+/// Lässt sie sich nicht schreiben, verschwindet auch die alte: lieber keine als eine falsche Angabe.
+pub fn record_model(entry: &Path, model: Option<&str>) {
+    let file = sidecar(entry, "model");
+    if !model.is_some_and(|id| fs::write(&file, id).is_ok()) { let _ = fs::remove_file(file); }
+}
+
+pub fn recorded_model(entry: &Path) -> Option<String> {
+    let id = fs::read_to_string(sidecar(entry, "model")).ok()?;
+    let id = id.trim();
+    (!id.is_empty() && sidecar(entry, "txt").is_file()).then(|| model_label(id).to_string())
+}
+
+/// Kopfzeile eines importierten Transkripts. Reine Meeting-Transkripte haben keine Tonquelle und bleiben gesperrt.
+fn import_heading(entry: &Path) -> Result<Option<String>, String> {
+    if !entry.extension().is_some_and(|e| e.eq_ignore_ascii_case("txt")) { return Ok(None); }
+    let text = fs::read_to_string(entry).map_err(|e| e.to_string())?;
+    text.lines().next().filter(|line| line.starts_with("Quelle: ")).map(|line| Some(line.to_string()))
+        .ok_or_else(|| "Zu diesem Transkript gibt es keine Tonquelle.".into())
+}
+
+/// Transkript für einen Eintrag (neu) erstellen → schreibt <name>.txt, <name>.srt und <name>.model, gibt den Text zurück.
+/// Bei einer importierten Datei ist der Eintrag die TXT selbst; ihre Kopfzeile „Quelle: …“ bleibt stehen.
 /// Body: 16-kHz-Mono-PCM (i16 LE) vom Fenster · Header: x-path (Video, URI-kodiert), x-lang (de/en/auto …), x-model
 #[tauri::command]
 pub async fn transcribe(app: AppHandle, job: State<'_, Job>, request: tauri::ipc::Request<'_>) -> Result<String, String> {
     let (model_id, lang, pcm) = asr_request(&app, &request)?;
     let path = header_value(&request, "x-path");
     let video = PathBuf::from(&path);
-    if !video.exists() { return Err("Video nicht gefunden".into()); }
+    if video.parent() != Some(crate::rec_dir(&app).as_path()) || !video.is_file() { return Err("Eintrag nicht gefunden".into()); }
+    let heading = import_heading(&video)?;
     let (text, srt) = run_engine(&app, &job, &model_id, &lang, pcm, &path).await?;
-    fs::write(sidecar(&video, "txt"), &text).map_err(|e| e.to_string())?;
-    if !srt.is_empty() { let _ = fs::write(sidecar(&video, "srt"), &srt); }
+    let text = match heading {
+        Some(_) if text.trim().is_empty() => return Err("In der Datei wurde keine Sprache erkannt.".into()),
+        Some(heading) => format!("{heading}\n\n{text}"),
+        None => text,
+    };
+    write_result(&video, &text, &srt, &model_id)?;
     let _ = app.emit("transcribe-progress", Progress { path, phase: "fertig", pct: 100 });
     Ok(text)
 }
@@ -354,8 +388,18 @@ pub async fn transcribe_import(app: AppHandle, job: State<'_, Job>, request: tau
     let (text, srt) = run_engine(&app, &job, &model_id, &lang, pcm, &name).await?;
     if text.trim().is_empty() { return Err("In der Datei wurde keine Sprache erkannt.".into()); }
     let saved = save_import(&crate::rec_dir(&app), &name, &text, &srt)?;
+    record_model(&saved, Some(&model_id));
     let _ = app.emit("transcribe-progress", Progress { path: name, phase: "fertig", pct: 100 });
     crate::info(&saved)
+}
+
+/// Text zuerst: Erst wenn er steht, werden Untertitel und Modellangabe passend dazu ersetzt.
+fn write_result(entry: &Path, text: &str, srt: &str, model: &str) -> Result<(), String> {
+    replace_file(&sidecar(entry, "txt"), text)?;
+    let cues = sidecar(entry, "srt");
+    if srt.is_empty() { let _ = fs::remove_file(cues); } else { fs::write(cues, srt).map_err(|e| e.to_string())?; }
+    record_model(entry, Some(model));
+    Ok(())
 }
 
 fn save_import(dir: &Path, name: &str, text: &str, srt: &str) -> Result<PathBuf, String> {
@@ -370,10 +414,8 @@ fn save_import(dir: &Path, name: &str, text: &str, srt: &str) -> Result<PathBuf,
 #[tauri::command]
 pub async fn transcribe_cancel(job: State<'_, Job>) -> Result<(), String> {
     if let Some(pid) = job.0.lock().unwrap().take() {
-        let mut c = Command::new("taskkill");
+        let mut c = crate::hidden_command("taskkill");
         c.args(["/PID", &pid.to_string(), "/F"]);
-        #[cfg(windows)]
-        { use std::os::windows::process::CommandExt; c.creation_flags(CREATE_NO_WINDOW); }
         let _ = c.status();
     }
     Ok(())
@@ -397,11 +439,9 @@ pub async fn transcribe_live_chunk(app: AppHandle, request: tauri::ipc::Request<
     let base = tmp.join("chunk");
     write_wav(&wav, pcm)?;
     let threads = std::thread::available_parallelism().map(|n| n.get().min(4).to_string()).unwrap_or_else(|_| "2".into());
-    let mut cmd = Command::new(&cli);
+    let mut cmd = crate::hidden_command(&cli);
     cmd.args(["-m", &model.to_string_lossy(), "-f", &wav.to_string_lossy(), "-l", &lang, "-t", &threads, "-otxt", "-of", &base.to_string_lossy(), "-np"])
         .current_dir(cli.parent().unwrap()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    #[cfg(windows)]
-    { use std::os::windows::process::CommandExt; cmd.creation_flags(CREATE_NO_WINDOW); }
     let output = tauri::async_runtime::spawn_blocking(move || cmd.output()).await.map_err(|e| e.to_string())?
         .map_err(|e| format!("Live-Transkription konnte nicht gestartet werden: {e}"))?;
     let _ = fs::remove_file(&wav);
@@ -414,7 +454,7 @@ pub async fn transcribe_live_chunk(app: AppHandle, request: tauri::ipc::Request<
 
 #[cfg(test)]
 mod tests {
-    use super::{timeline, live_language, parse_sherpa_line, retext_srt, save_import, srt_time, write_edited, SHERPA_FILES, SHERPA_RUNTIME_SHA256};
+    use super::{import_heading, record_model, recorded_model, write_result, timeline, live_language, parse_sherpa_line, retext_srt, save_import, srt_time, write_edited, SHERPA_FILES, SHERPA_RUNTIME_SHA256};
     use std::fs;
 
     #[test]
@@ -435,6 +475,24 @@ mod tests {
         assert_eq!(fs::read_to_string(dir.join("Notiz.txt")).unwrap(), "alt");
         assert_eq!(fs::read_to_string(&saved).unwrap(), "Quelle: Notiz.opus\n\nHallo");
         assert!(dir.join("Notiz (2).srt").is_file());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn retranscribing_replaces_text_subtitles_and_model_together() {
+        let dir = std::env::temp_dir().join(format!("quickrec-model-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let entry = save_import(&dir, "Notiz.opus", "alt", "1\n").unwrap();
+        assert_eq!(recorded_model(&entry), None);
+        assert_eq!(import_heading(&entry).unwrap().unwrap(), "Quelle: Notiz.opus");
+        assert_eq!(import_heading(&dir.join("Clip.mp4")).unwrap(), None);
+        write_result(&entry, "neu", "", "sherpa-parakeet-v3").unwrap();
+        assert_eq!(fs::read_to_string(&entry).unwrap(), "neu");
+        assert!(!dir.join("Notiz.srt").exists());
+        assert_eq!(recorded_model(&entry).unwrap(), "Parakeet TDT 0.6B V3");
+        assert!(import_heading(&entry).is_err());
+        record_model(&entry, None);
+        assert_eq!(recorded_model(&entry), None);
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -608,7 +666,7 @@ pub async fn transcript_timeline(path: String, text: String) -> Result<Option<Ti
 }
 
 /// Meeting-Zeilen beginnen mit "~12:30:01.123  "; diese Uhrzeit gehört nicht in die Untertitel.
-fn strip_clock(line: &str) -> &str {
+pub(crate) fn strip_clock(line: &str) -> &str {
     let rest = line.strip_prefix('~').unwrap_or(line);
     let b = rest.as_bytes();
     let is_clock = b.len() > 12 && b[..12].iter().enumerate().all(|(i, c)| match i {
@@ -620,9 +678,7 @@ fn strip_clock(line: &str) -> &str {
 #[tauri::command]
 pub async fn open_transcript(path: String) -> Result<(), String> {
     let p = sidecar(Path::new(&path), "txt");
-    let mut c = Command::new("cmd");
+    let mut c = crate::hidden_command("cmd");
     c.args(["/C", "start", "", &p.to_string_lossy()]);
-    #[cfg(windows)]
-    { use std::os::windows::process::CommandExt; c.creation_flags(CREATE_NO_WINDOW); }
     c.spawn().map(|_| ()).map_err(|e| e.to_string())
 }

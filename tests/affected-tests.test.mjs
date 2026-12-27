@@ -12,7 +12,7 @@ test('configuration changes run the complete Rust suite once', () => {
   assert.deepEqual(commands.filter(c => c.startsWith('cargo test')), ['cargo test --manifest-path src-tauri/Cargo.toml --quiet']);
 });
 test('documentation and selection changes include their checks', () => {
-  const commands = commandsFor(['docs/README.md', 'scripts/affected-tests.mjs']);
+  const commands = commandsFor(['docs/index.md', 'scripts/affected-tests.mjs']);
   assert.ok(commands.includes('python scripts/check_docs.py'));
   assert.ok(commands.includes('node --test tests/affected-tests.test.mjs'));
 });

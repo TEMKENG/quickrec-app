@@ -15,9 +15,11 @@ async function quitApp() {
   invoke('quit');
 }
 
+let shownPath = null;
 async function showResult(f) {
   importViewing = false;
   document.body.classList.add('has-result');
+  if (shownPath !== f.path) { shownPath = f.path; trModelTouched = false; $('trModel').value = $('normalModel').value; }
   const isTranscriptOnly = f.ext?.toLowerCase() === 'txt';
   const p = $('player');
   if (isTranscriptOnly) {
@@ -30,13 +32,13 @@ async function showResult(f) {
   $('nameInput').value = f.name; $('result').classList.add('show');
   if (trBusy) {
     trUi(trBusy === f.path ? 'busy' : 'other');
-    $('trBtn').hidden = isTranscriptOnly;
+    if (!canRetranscribe(f)) $('trBtn').hidden = $('trModelWrap').hidden = true;
     setAiTranscript(transcriptAiMain, '', 'recording', f.path, false);
     return;
   }
   const text = await invoke('read_transcript', { path: f.path });
   trUi(text != null ? 'done' : 'none', text);
-  $('trBtn').hidden = isTranscriptOnly;
+  if (!canRetranscribe(f)) $('trBtn').hidden = $('trModelWrap').hidden = true;
   setAiTranscript(transcriptAiMain, text || '', 'recording', f.path);
   if (transcriptDrafts.has(f.path)) showEditor(true);
 }
@@ -98,7 +100,7 @@ function paintLibrary() {
     const small = document.createElement('small');
     small.textContent = `${new Date(f.mtime).toLocaleString('de-DE', {dateStyle:'short',timeStyle:'short'})} · ${fmtSize(f.size)}`;
     if (f.transcript) {
-      const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = 'Transkript'; small.appendChild(badge);
+      const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = f.model || 'Transkript'; badge.title = f.model ? `Transkript mit ${f.model}` : 'Transkript vorhanden'; small.appendChild(badge);
     }
     meta.append(title,small); el.appendChild(meta);
     const acts = document.createElement('div'); acts.className = 'acts';
@@ -115,7 +117,7 @@ function paintLibrary() {
       if (!await confirmTrash(f.name)) return;
       try {
         if (current?.path === f.path) $('newBtn').click();
-        transcriptDrafts.delete(f.path);
+        transcriptDrafts.delete(f.path); importSources.delete(f.path);
         await invoke('trash_file',{path:f.path}); await renderLib(); toast('In den Papierkorb verschoben.');
       } catch(error) { toast(`Löschen fehlgeschlagen: ${error}`); }
     };
@@ -161,6 +163,7 @@ $('nameInput').onchange = async () => {
     current = await invoke('rename', { path: from, name: $('nameInput').value });
     if (transcriptDrafts.has(from)) { transcriptDrafts.set(current.path, transcriptDrafts.get(from)); transcriptDrafts.delete(from); }
     renameAiThread(from, current.path);
+    if (importSources.has(from)) { importSources.set(current.path, importSources.get(from)); importSources.delete(from); }
     toast('Umbenannt');
   }
   catch (e) { toast('Umbenennen fehlgeschlagen: ' + e); }

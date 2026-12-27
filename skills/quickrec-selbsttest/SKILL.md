@@ -1,29 +1,29 @@
 ---
 name: quickrec-selbsttest
-description: Native Windows-Regressionen in QuickRec mit isolierten Daten prüfen und den passenden WebView2-Testmodus auswählen.
+description: Check native Windows regressions in QuickRec with isolated data and select the matching WebView2 test mode.
 ---
 
-# Nativen Selbsttest ausführen
+# Run a native self-test
 
-1. Betroffene Funktion zuordnen und den aktuellen Debug-Build mit `cargo build --locked --manifest-path src-tauri/Cargo.toml` erstellen. Eine offene Demo kann globale Hotkeys belegen.
-2. Für einen Test ohne echte Aufnahme und Modelldownload einen dieser Modi wählen:
+1. Identify the affected feature and create the current debug build with `cargo build --locked --manifest-path src-tauri/Cargo.toml`. An open demo can occupy global hotkeys.
+2. For a test without real recording or model download, choose one of these modes:
 
-   | Modus | Erwartung in result.json |
+   | Mode | Expected in result.json |
    |---|---|
-   | meetingipc | rawPcmIpcAccepted bestätigt den binären Audioaufruf. |
-   | meetingblocked | missingNemoRuntimeVisible, nemoSetupOffered und setupOffered bestätigen die Hinweise bei fehlenden Komponenten. |
-   | meetingsegments | valid bestätigt Sprecherwechsel, Zeitstempel und das Speichern synthetischer Segmente. |
-   | settingswindow | gearOpened, settingsButtonOpened und closed bestätigen beide Öffnungswege und das Schließen. |
+   | meetingipc | rawPcmIpcAccepted confirms the binary audio call. |
+   | meetingblocked | missingNemoRuntimeVisible, nemoSetupOffered, and setupOffered confirm the hints for missing components. |
+   | meetingsegments | valid confirms speaker changes, timestamps, and saving synthetic segments. |
+   | settingswindow | gearOpened, settingsButtonOpened, and closed confirm both ways to open the window and closing it. |
 
-3. Aus dem Repository-Stamm in PowerShell starten. Für jeden Lauf eine neue Kennung verwenden, da das Skript seinen vorherigen Ausgabeordner leert.
+3. Start from the repository root in PowerShell. Use a new ID for every run because the script empties its previous output folder.
 
    ```powershell
    $runId = [guid]::NewGuid().ToString('N')
    $exe = 'src-tauri/target/debug/quickrec.exe'
    powershell -NoProfile -File selftest.ps1 -Exe $exe -Mode meetingsegments -RunId $runId
    $result = Get-Content -Raw "$env:TEMP/qrtest-out-$runId/result.json" | ConvertFrom-Json
-   if (-not $result.valid) { throw 'Segmentprüfung fehlgeschlagen' }
+   if (-not $result.valid) { throw 'Segment check failed' }
    ```
 
-4. Bei abweichendem Cargo-Zielverzeichnis den EXE-Pfad anpassen. Modus und Ergebnisfelder gemeinsam wechseln. `selftest.ps1` setzt für diese Modi `QR_DIR` auf den temporären Aufnahmeordner. Auf fehlende Ergebnisse, FEHLER und verbliebene Prozesse prüfen.
-5. Die Standardauswahl von `tools/validate-ui.ps1` enthält Aufnahmetests. Echte Bildschirm-/Tonaufnahmen und große Downloads nur im ausdrücklich beauftragten Umfang ausführen. Im Bericht Modus und Ergebnis nennen.
+4. Adjust the EXE path for a different Cargo target directory. Change mode and result fields together. `selftest.ps1` sets `QR_DIR` to the temporary recording folder for these modes. Check for missing results, FEHLER, and leftover processes.
+5. The default selection of `tools/validate-ui.ps1` includes recording tests. Run real screen/audio recordings and large downloads only within an explicitly requested scope. State mode and result in the report.

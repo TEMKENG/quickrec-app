@@ -1,9 +1,9 @@
-# tests — Werkzeugtests
+# tests — tool tests
 ## Inputs
-Skripte unter scripts und ihre erwarteten Prüfbefehle.
+Scripts under scripts and their expected check commands.
 ## Process
-Öffentliches Verhalten mit kleinen, isolierten Fällen prüfen.
+Check public behavior with small, isolated cases.
 ## Outputs
-Automatisierte Node-Tests ohne Zugriff auf Nutzerdaten.
+Automated Node tests without access to user data.
 ## Check
 node --test tests/affected-tests.test.mjs.

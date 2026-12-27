@@ -65,15 +65,19 @@ async function refreshAiStatus(panel) {
     const status = await invoke('transcript_ai_status');
     const context = aiContext(panel);
     context.installed = status.model_installed && status.cpu_runtime_installed;
+    for (const button of [panel.querySelector('[data-ai-gpu]'), $('aiGpuInstall')]) {
+      button.hidden = !status.gpu_setup_available || !context.installed;
+      button.textContent = `NVIDIA-Beschleunigung laden (${Math.round(status.gpu_setup_size / 1e6)} MB)`;
+    }
     for (const select of [panel.querySelector('[data-ai-model]'), $('aiModelSel')]) {
       select.replaceChildren(...status.models.map(m => new Option(`${m.label}${m.installed ? '' : ` · nicht geladen (${Math.round(m.size / 1e6)} MB)`}`, m.id)));
       select.value = status.selected;
     }
     $('aiModelInstall').hidden = context.installed;
     panel.querySelector('[data-ai-install]').textContent = `Modell laden (ca. ${Math.round(status.model_size / 1e6)} MB)`;
-    panel.querySelector('[data-ai-progress]').hidden = context.installed;
+    if (!aiPhaseBusy) panel.querySelector('[data-ai-progress]').hidden = context.installed;
     const line = panel.querySelector('[data-ai-status]');
-    line.textContent = context.installed
+    if (!aiPhaseBusy) line.textContent = context.installed
       ? 'Lokal bereit'
       : `Lokales Modell benötigt ca. ${Math.round(status.model_size / 1e6)} MB; CPU-Fallback und optionale NVIDIA-Runtime werden automatisch eingerichtet.`;
     line.title = 'Antworten entstehen auf deinem PC. Das Original bleibt unverändert. NVIDIA-CUDA wird bei vorhandener GPU genutzt.';
@@ -130,7 +134,7 @@ function appendAiMessage(panel, role, content = '') {
   scrollAiThread(list);
   return message;
 }
-async function runTranscriptAi(panel, question, cleanup = false) {
+async function runTranscriptAi(panel, question, cleanup = false, action = null) {
   const context = aiContext(panel);
   if (!context.installed) {
     panel.querySelector('[data-ai-status]').textContent = 'Lade zuerst das gewählte lokale Modell herunter.';
@@ -147,10 +151,10 @@ async function runTranscriptAi(panel, question, cleanup = false) {
   const answer = appendAiMessage(panel, 'assistant');
   answer.classList.add('streaming');
   const output = answer.querySelector('.ai-content');
-  transcriptAiRequests.set(requestId, { answer:output, content:'' });
+  transcriptAiRequests.set(requestId, { answer:output, content:'', message:answer });
   try {
     if (cleanup) await invoke('cleanup_transcript', { requestId, transcript:context.transcript });
-    else await invoke('ask_transcript_ai', { requestId, transcript:context.transcript, question, history });
+    else await invoke('ask_transcript_ai', { requestId, transcript:context.transcript, question, history, action });
     const response = transcriptAiRequests.get(requestId)?.content.trim() || '';
     output.textContent = response || 'Die lokale KI hat keine Antwort zurückgegeben.';
     if (response) {
@@ -172,6 +176,7 @@ async function runTranscriptAi(panel, question, cleanup = false) {
   } finally {
     transcriptAiRequests.delete(requestId);
     context.busy = false;
+    showAiPhase({ text:panel.querySelector('[data-ai-status]').textContent, busy:false });
     panel.setAttribute('aria-busy','false');
     answer.classList.remove('streaming');
     scrollAiThread(panel.querySelector('[data-ai-messages]'));
@@ -179,10 +184,40 @@ async function runTranscriptAi(panel, question, cleanup = false) {
   }
 }
 async function chooseAiModel(model) {
-  try { await invoke('set_transcript_ai_model', { model }); }
-  catch (error) { toast(`Modellwahl fehlgeschlagen: ${error?.message || String(error)}`); }
+  showAiPhase({ text:'Modell wird gewechselt …', busy:true });
+  try {
+    await invoke('set_transcript_ai_model', { model });
+    // Gleich starten: Der Fortschritt ist sichtbar und die erste Frage muss nicht mehr darauf warten.
+    const status = await invoke('transcript_ai_status');
+    if (status.model_installed && status.cpu_runtime_installed) await invoke('transcript_ai_prepare');
+    else showAiPhase({ text:'Gewähltes Modell ist noch nicht geladen.', busy:false });
+  } catch (error) {
+    showAiPhase({ text:`Modellwechsel fehlgeschlagen: ${error?.message || String(error)}`, busy:false });
+  }
+}
+// Modellstart und lange Transkripte: laufender Balken ohne Prozentwert, in allen Fenstern gleich.
+let aiPhaseBusy = false;
+function showAiPhase({ text, busy }) {
+  aiPhaseBusy = busy;
+  $('aiModelNote').textContent = text;
+  $('aiModelProgress').hidden = !busy;
+  for (const panel of [transcriptAiMain, transcriptAiMeeting]) {
+    panel.querySelector('[data-ai-status]').textContent = text;
+    const bar = panel.querySelector('[data-ai-progress]');
+    bar.hidden = !busy;
+    bar.classList.toggle('indeterminate', busy);
+  }
+}
+listen('transcript-ai-phase', ({ payload }) => showAiPhase(payload));
+async function installAiGpu(button) {
+  button.disabled = true;
+  try { await invoke('transcript_ai_install_gpu'); showAiPhase({ text:'NVIDIA-Beschleunigung ist eingerichtet.', busy:false }); }
+  catch (error) { showAiPhase({ text:`Installation fehlgeschlagen: ${error?.message || String(error)}`, busy:false }); }
+  finally { button.disabled = false; }
 }
 document.addEventListener('click', async event => {
+  const gpuButton = event.target.closest('[data-ai-gpu], #aiGpuInstall');
+  if (gpuButton) return installAiGpu(gpuButton);
   const button = event.target.closest('[data-ai-install], [data-ai-action], [data-ai-ask]');
   if (!button) return;
   const panel = button.closest('.ai-panel');
@@ -215,7 +250,7 @@ document.addEventListener('click', async event => {
   };
   if (button.hasAttribute('data-ai-action')) {
     const action = button.dataset.aiAction;
-    await runTranscriptAi(panel, actions[action] || '', action === 'cleanup');
+    await runTranscriptAi(panel, actions[action] || '', action === 'cleanup', action);
     return;
   }
   const input = panel.querySelector('[data-ai-question]');
@@ -237,6 +272,10 @@ listen('transcript-ai-token', ({ payload }) => {
   const list = request.answer.closest('[data-ai-messages]');
   if (list) scrollAiThread(list);
 });
+listen('transcript-ai-done', ({ payload }) => {
+  const time = transcriptAiRequests.get(payload.request_id)?.message.querySelector('.ai-time');
+  if (time && !time.dataset.model) { time.dataset.model = payload.model; time.textContent = `${payload.model} · ${payload.backend} · ${time.textContent}`; }
+});
 document.addEventListener('change', event => {
   if (event.target.matches('[data-ai-model], #aiModelSel')) chooseAiModel(event.target.value);
 });
@@ -250,8 +289,10 @@ $('aiModelInstall').onclick = async () => {
 listen('transcript-ai-progress', ({ payload }) => {
   const kind = payload.kind === 'model' ? 'Modell' : payload.kind === 'runtime-cuda' ? 'NVIDIA-Runtime' : 'CPU-Runtime';
   const percent = payload.total ? Math.min(100, Math.round(payload.done / payload.total * 100)) : 0;
+  $('aiModelNote').textContent = `${kind} wird geladen … ${percent}%`;
   for (const panel of [transcriptAiMain, transcriptAiMeeting]) {
     panel.querySelector('[data-ai-progress]').hidden = false;
+    panel.querySelector('[data-ai-progress]').classList.remove('indeterminate');
     panel.querySelector('[data-ai-progress] i').style.width = `${percent}%`;
     panel.querySelector('[data-ai-status]').textContent = `${kind} wird geladen … ${percent}%`;
   }
@@ -334,6 +375,8 @@ let nemoDiarizationInstalled = false;
 let modelScope = 'normal';
 let modelCatalogCache = [];
 let modelPickerSelection = null;
+let trModelTouched = false;
+$('trModel').onchange = () => { trModelTouched = true; };
 function updateModelScope() {
   for (const button of document.querySelectorAll('[data-model-scope]')) {
     const active = button.dataset.modelScope === modelScope;
@@ -412,6 +455,8 @@ function renderModelDetails() {
   root.appendChild(details);
 }
 async function refreshModels() {
+  $('modelProgress').hidden = false;
+  $('modelList').setAttribute('aria-busy', 'true');
   try {
     const catalog = await invoke('model_catalog');
     const nemoStatus = await invoke('nemo_status');
@@ -428,6 +473,7 @@ async function refreshModels() {
     }
     modelCatalogCache = catalog;
     const normal = $('normalModel'), meeting = $('meetingModel');
+    const once = $('trModel').value;
     normal.innerHTML = ''; meeting.innerHTML = '';
     for (const m of catalog) {
       if (m.provider.includes('NeMo-Speech.cpp')) {
@@ -445,6 +491,9 @@ async function refreshModels() {
     const savedMeeting = settings.default_meeting_model || 'whisper-small';
     normal.value = [...normal.options].some(o => o.value === savedNormal) ? savedNormal : 'whisper-small';
     meeting.value = [...meeting.options].some(o => o.value === savedMeeting) ? savedMeeting : 'whisper-small';
+    // Auswahl am Transkript: nur installierte Modelle, gilt für diesen einen Lauf und ändert den Standard nicht.
+    $('trModel').replaceChildren(...catalog.filter(m => isBatchModel(m.id) && m.status.startsWith('installiert')).map(m => new Option(m.name, m.id)));
+    $('trModel').value = [...$('trModel').options].some(o => o.value === once) && trModelTouched ? once : normal.value;
     const picker = $('modelChoice');
     picker.replaceChildren();
     const scopeModels = modelsForScope();
@@ -461,6 +510,7 @@ async function refreshModels() {
     await refreshWhisper();
     updateMeetingEngine();
   } catch (e) { console.error(e); }
+  finally { $('modelProgress').hidden = true; $('modelList').removeAttribute('aria-busy'); }
 }
 document.querySelectorAll('[data-model-scope]').forEach(button => {
   button.onclick = async () => {
@@ -868,7 +918,8 @@ function trUi(state, text) {
   // state: none | busy | done | error | other
   $('trPanel').hidden = false;
   $('trBtn').hidden = state === 'busy' || state === 'other';
-  $('trBtn').textContent = state === 'done' ? 'Neu erstellen' : 'Transkript erstellen';
+  $('trBtn').textContent = state === 'done' ? 'Neu transkribieren' : 'Transkript erstellen';
+  $('trModelWrap').hidden = $('trBtn').hidden || !$('trModel').options.length;
   $('trCopy').hidden = $('trOpen').hidden = state !== 'done';
   $('trCancel').hidden = state !== 'busy';
   $('trProg').hidden = state !== 'busy';
@@ -878,7 +929,7 @@ function trUi(state, text) {
   showEditor(false);
   $('trState').textContent = {
     none: whisperReady ? 'Noch kein Transkript.' : 'Einrichtung unter Einstellungen → Transkription.',
-    busy: 'Wird vorbereitet …', done: '', error: text, other: 'Eine andere Aufnahme wird gerade transkribiert …',
+    busy: 'Wird vorbereitet …', done: current?.model ? `Erstellt mit ${current.model}` : 'Modell nicht gespeichert', error: text, other: 'Eine andere Aufnahme wird gerade transkribiert …',
   }[state];
 }
 
@@ -898,10 +949,13 @@ async function decodePcm16k(data) {
   return new Uint8Array(out.buffer);
 }
 
-async function transcribeFile(f) {
-  if (f.ext?.toLowerCase() === 'txt') return;
-  if (!whisperReady) {
-    trUi('error', `Das ausgewählte Modell ${$('normalModel').value} ist noch nicht installiert. Öffne Einstellungen → KI-Modelle und installiere es zuerst.`);
+// Importierte Dateien dieser Sitzung (Eintragspfad → Datei): So lässt sich ohne erneute Auswahl neu transkribieren.
+const importSources = new Map();
+const canRetranscribe = f => f.ext?.toLowerCase() !== 'txt' || importSources.has(f.path);
+async function transcribeFile(f, model = $('normalModel').value) {
+  if (!canRetranscribe(f)) return;
+  if (!whisperReady && model === $('normalModel').value) {
+    trUi('error', `Das ausgewählte Modell ${model} ist noch nicht installiert. Öffne Einstellungen → KI-Modelle und installiere es zuerst.`);
     return;
   }
   if (trBusy) return;
@@ -909,15 +963,25 @@ async function transcribeFile(f) {
   if (current?.path === f.path) trUi('busy');
   try {
     if (current?.path === f.path) { $('trState').textContent = 'Ton wird gelesen …'; $('trBar').style.width = '3%'; }
-    const pcm = await decodePcm16k(await (await fetch(convertFileSrc(f.path))).arrayBuffer());
-    const text = await invoke('transcribe', pcm, { headers: { 'x-path': encodeURIComponent(f.path), 'x-lang': $('langSel').value, 'x-model': $('normalModel').value } });
+    const pcm = await decodePcm16k(await (importSources.get(f.path) || await fetch(convertFileSrc(f.path))).arrayBuffer());
+    const text = await invoke('transcribe', pcm, { headers: { 'x-path': encodeURIComponent(f.path), 'x-lang': $('langSel').value, 'x-model': model } });
+    f.model = [...$('trModel').options].find(o => o.value === model)?.text || model;
     if (current?.path === f.path) {
+      current.model = f.model;
       trUi('done', text || '(Keine Sprache erkannt)');
       setAiTranscript(transcriptAiMain, text || '', 'recording', f.path);
     }
     toast('Transkript fertig');
   } catch (e) {
-    if (current?.path === f.path) trUi(String(e) === 'abgebrochen' ? 'none' : 'error', 'Fehler: ' + e);
+    // Ein fehlgeschlagener oder abgebrochener Lauf ändert nichts: das vorhandene Transkript wieder zeigen.
+    const cancelled = String(e) === 'abgebrochen';
+    trBusy = null;
+    if (current?.path === f.path) {
+      const text = await invoke('read_transcript', { path: f.path }).catch(() => null);
+      trUi(text != null ? 'done' : cancelled ? 'none' : 'error', text ?? 'Fehler: ' + e);
+      setAiTranscript(transcriptAiMain, text || '', 'recording', f.path);
+      if (text != null && !cancelled) toast('Neu transkribieren fehlgeschlagen: ' + e);
+    }
   }
   trBusy = null;
   renderLib();
@@ -925,8 +989,8 @@ async function transcribeFile(f) {
 $('trBtn').onclick = async () => {
   const f = current;
   if (!f) return;
-  if (await invoke('transcript_edited', { path: f.path }) && !await askConfirm('Neu erstellen?', 'Deine Bearbeitung wird durch eine neue Erkennung ersetzt.', 'Die allererste Fassung bleibt als .orig-Datei erhalten.', 'Neu erstellen')) return;
-  transcribeFile(f);
+  if (await invoke('transcript_edited', { path: f.path }) && !await askConfirm('Neu transkribieren?', 'Deine Bearbeitung wird durch eine neue Erkennung ersetzt.', 'Die allererste Fassung bleibt als .orig-Datei erhalten.', 'Neu transkribieren')) return;
+  transcribeFile(f, $('trModel').value || undefined);
 };
 $('trCancel').onclick = () => { importCancelled = true; invoke('transcribe_cancel'); };
 
@@ -953,6 +1017,7 @@ async function importFile(file) {
     const pcm = await decodePcm16k(await file.arrayBuffer().catch(() => { throw 'Die Datei konnte nicht gelesen werden (zu groß oder gesperrt).'; }));
     if (importCancelled) throw 'abgebrochen';
     const saved = await invoke('transcribe_import', pcm, { headers: { 'x-name': encodeURIComponent(file.name), 'x-lang': $('langSel').value, 'x-model': $('normalModel').value } });
+    importSources.set(saved.path, file);
     trBusy = null;
     const viewing = importViewing;
     await renderLib();
@@ -990,9 +1055,11 @@ async function quitApp() {
   invoke('quit');
 }
 
+let shownPath = null;
 async function showResult(f) {
   importViewing = false;
   document.body.classList.add('has-result');
+  if (shownPath !== f.path) { shownPath = f.path; trModelTouched = false; $('trModel').value = $('normalModel').value; }
   const isTranscriptOnly = f.ext?.toLowerCase() === 'txt';
   const p = $('player');
   if (isTranscriptOnly) {
@@ -1005,13 +1072,13 @@ async function showResult(f) {
   $('nameInput').value = f.name; $('result').classList.add('show');
   if (trBusy) {
     trUi(trBusy === f.path ? 'busy' : 'other');
-    $('trBtn').hidden = isTranscriptOnly;
+    if (!canRetranscribe(f)) $('trBtn').hidden = $('trModelWrap').hidden = true;
     setAiTranscript(transcriptAiMain, '', 'recording', f.path, false);
     return;
   }
   const text = await invoke('read_transcript', { path: f.path });
   trUi(text != null ? 'done' : 'none', text);
-  $('trBtn').hidden = isTranscriptOnly;
+  if (!canRetranscribe(f)) $('trBtn').hidden = $('trModelWrap').hidden = true;
   setAiTranscript(transcriptAiMain, text || '', 'recording', f.path);
   if (transcriptDrafts.has(f.path)) showEditor(true);
 }
@@ -1073,7 +1140,7 @@ function paintLibrary() {
     const small = document.createElement('small');
     small.textContent = `${new Date(f.mtime).toLocaleString('de-DE', {dateStyle:'short',timeStyle:'short'})} · ${fmtSize(f.size)}`;
     if (f.transcript) {
-      const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = 'Transkript'; small.appendChild(badge);
+      const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = f.model || 'Transkript'; badge.title = f.model ? `Transkript mit ${f.model}` : 'Transkript vorhanden'; small.appendChild(badge);
     }
     meta.append(title,small); el.appendChild(meta);
     const acts = document.createElement('div'); acts.className = 'acts';
@@ -1090,7 +1157,7 @@ function paintLibrary() {
       if (!await confirmTrash(f.name)) return;
       try {
         if (current?.path === f.path) $('newBtn').click();
-        transcriptDrafts.delete(f.path);
+        transcriptDrafts.delete(f.path); importSources.delete(f.path);
         await invoke('trash_file',{path:f.path}); await renderLib(); toast('In den Papierkorb verschoben.');
       } catch(error) { toast(`Löschen fehlgeschlagen: ${error}`); }
     };
@@ -1136,6 +1203,7 @@ $('nameInput').onchange = async () => {
     current = await invoke('rename', { path: from, name: $('nameInput').value });
     if (transcriptDrafts.has(from)) { transcriptDrafts.set(current.path, transcriptDrafts.get(from)); transcriptDrafts.delete(from); }
     renameAiThread(from, current.path);
+    if (importSources.has(from)) { importSources.set(current.path, importSources.get(from)); importSources.delete(from); }
     toast('Umbenannt');
   }
   catch (e) { toast('Umbenennen fehlgeschlagen: ' + e); }
@@ -1162,7 +1230,7 @@ function showEditor(open) {
   if (!open) { syncTranscript(); return; }
   $('trEditor').value = transcriptDrafts.get(current.path);
   $('trText').textContent = '';
-  for (const id of ['trBtn', 'trEdit', 'trCopy', 'trOpen']) $(id).hidden = true;
+  for (const id of ['trBtn', 'trModelWrap', 'trEdit', 'trCopy', 'trOpen']) $(id).hidden = true;
   $('trState').textContent = 'Bearbeitung · noch nicht gespeichert';
   syncTranscript();
 }
@@ -2107,7 +2175,7 @@ async function storeMeeting() {
     srt += `${i+1}\n${meetingStamp(at(s.startOffsetMs))} --> ${meetingStamp(at(s.endOffsetMs))}\n${speaker}${s.text}\n\n`;
   });
   const startedAt = meetingFilenameStem(meetingStartedAt);
-  await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt, videoPath: meetingVideoPath });
+  await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt, videoPath: meetingVideoPath, model: $('meetingEngine').value });
   await renderLib();
 }
 $('meetingSave').onclick = async () => {
@@ -2149,6 +2217,17 @@ async function selftest(m) {
         await importFile(new File([await response.arrayBuffer()], name));
         out.dateien[name] = { eintrag: current?.name, ext: current?.ext, status: $('trState').textContent, text: $('trText').textContent, fragenBereit: aiContext(transcriptAiMain).transcript.length > 0 };
       }
+      // Dieselbe Datei ohne neue Auswahl mit einem anderen installierten Modell transkribieren
+      const otherModel = [...$('trModel').options].find(option => option.value !== $('normalModel').value);
+      if (otherModel) {
+        const entry = current.path, before = $('trState').textContent;
+        $('trModel').value = otherModel.value; $('trModel').dispatchEvent(new Event('change'));
+        $('trBtn').click(); await sleep(500);
+        while (trBusy) await sleep(300);
+        const listed = (await invoke('list')).find(file => file.path === entry);
+        out.neuTranskribiert = { modell: otherModel.text, vorher: before, status: $('trState').textContent, inMediathek: listed?.model, text: $('trText').textContent };
+        out.neuTranskribiert.valid = out.neuTranskribiert.status !== before && listed?.model && out.neuTranskribiert.status.includes(listed.model) && out.neuTranskribiert.text.length > 10;
+      }
       // Video aufnehmen (simulierte Kamera, kein Bildschirm) und anschließend transkribieren
       $('newBtn').click();
       document.querySelector('.mode[data-mode="cam"]').click();
@@ -2162,7 +2241,7 @@ async function selftest(m) {
       out.video.sync = Boolean(cue) && cue.classList.contains('now') && $('player').currentTime > 0;
       out.eintraege = (await invoke('list')).map(file => `${file.name}.${file.ext}`);
       out.valid = Object.values(out.dateien).every(d => d.ext === 'txt' && d.text.length > 10 && d.fragenBereit)
-        && out.video.ext !== 'txt' && out.video.text.length > 10 && out.video.sync;
+        && (out.neuTranskribiert?.valid ?? true) && out.video.ext !== 'txt' && out.video.text.length > 10 && out.video.sync;
     } catch (error) { out.FEHLER = String(error?.message || error); }
     finally { if (previousUi === null) localStorage.removeItem('quickrec'); else localStorage.setItem('quickrec', previousUi); }
     await invoke('selftest_done', {result:JSON.stringify(out, null, 1)});
@@ -2189,7 +2268,7 @@ async function selftest(m) {
       // Chat: zwei Fragen mit dem installierten Standardmodell, Verlauf beim Wechsel behalten
       const ai = await invoke('transcript_ai_status');
       previousModel = ai.selected;
-      if (ai.model_installed && ai.cpu_runtime_installed && ai.selected === 'qwen2.5-0.5b') {
+      if (ai.model_installed && ai.cpu_runtime_installed) {
         for (const question of ['Wann starten wir?', 'Und wann geht das Update raus?']) await runTranscriptAi(transcriptAiMain, question);
         const bubbles = () => transcriptAiMain.querySelectorAll('.ai-message').length;
         out.blasen = bubbles();
@@ -2197,15 +2276,16 @@ async function selftest(m) {
         current = saved; await showResult(saved); out.blasenZurueck = bubbles();
         out.antworten = [...transcriptAiMain.querySelectorAll('.ai-message.assistant .ai-content')].map(e => e.textContent.slice(0, 120));
       }
-      await invoke('set_transcript_ai_model', { model:'qwen2.5-1.5b' }); await sleep(800);
-      out.anderesModell = { installiert:(await invoke('transcript_ai_status')).models[1].installed, auswahl:transcriptAiMain.querySelector('[data-ai-model]').value,
+      const otherAi = ai.models.find(entry => entry.id !== ai.selected);
+      await invoke('set_transcript_ai_model', { model:otherAi.id }); await sleep(800);
+      out.anderesModell = { installiert:otherAi.installed, auswahl:transcriptAiMain.querySelector('[data-ai-model]').value,
         ladenAngeboten:!transcriptAiMain.querySelector('[data-ai-install]').hidden, fragenAusgeblendet:transcriptAiMain.querySelector('[data-ai-body]').hidden };
       await invoke('set_transcript_ai_model', { model:previousModel }); await sleep(500);
       // Offener Entwurf muss das Schließen des Fensters überleben
       $('trEdit').click(); await sleep(500);
       $('trEditor').value = edited.replace('Freitag', 'Donnerstag'); $('trEditor').dispatchEvent(new Event('input'));
       out.valid = out.editorOffen && out.entwurfBleibt && out.gespeichert && out.kiSiehtNeuenText && out.alsBearbeitetErkannt
-        && out.anderesModell.auswahl === 'qwen2.5-1.5b'
+        && out.anderesModell.auswahl === otherAi.id
         && out.anderesModell.ladenAngeboten === !out.anderesModell.installiert
         && (out.blasen === undefined || (out.blasen === 4 && out.blasenOhneEintrag === 0 && out.blasenZurueck === 4));
     } catch (error) { out.FEHLER = String(error?.message || error); }
@@ -2497,32 +2577,29 @@ async function docsScreens(out, sleep) {
     await rec(6, 'Bug-Report Login-Seite');
     const demo = await rec(15, 'Produkt-Demo QuickRec');
     current = demo; await transcribeFile(demo);
+    const entry = current = (await invoke('list')).find(file => file.path === demo.path); // mit Modellangabe
     await invoke('selftest_set_bounds', { label: 'main', ...M });
     document.querySelector('.mode[data-mode="screencam"]').click(); setShape('circle'); await sleep(1000);
     bubbleWanted = false; await invoke('bubble_set', { show: false });
-    await renderLib(); await showResult(demo); window.scrollTo(0, 0); $('player').currentTime = 2;
-    await sleep(1500); await step('main');
-    // Genuine working UI states, captured by the native-window screenshot tool.
-    $('newBtn').click();
-    for (const selectedMode of ['screencam','screen','cam']) {
-      document.querySelector(`[data-mode="${selectedMode}"]`).click();
-      bubbleWanted = false; await invoke('bubble_set',{show:false});
-      await sleep(350); await step('review-mode-' + selectedMode);
+    await renderLib(); $('newBtn').click(); setView('studio'); window.scrollTo(0, 0);
+    await sleep(800); await step('main-window');
+    current = entry; await showResult(entry); window.scrollTo(0, 0); $('player').currentTime = 2;
+    await sleep(1200); await step('result');
+    // Echte lokale Antwort zeigen, sofern das gewählte Modell installiert ist
+    if (aiContext(transcriptAiMain).installed) {
+      transcriptAiMain.querySelector('[data-ai-action="summary"]').click();
+      const started = Date.now(); await sleep(500);
+      while (aiContext(transcriptAiMain).busy && Date.now() - started < 180000) await sleep(300);
+      out.answer = transcriptAiMain.querySelector('.ai-message.assistant')?.textContent;
     }
-    document.querySelector('.advanced').open = true;
-    await step('review-devices'); document.querySelector('.advanced').open = false;
-    current = demo; await showResult(demo);
-    $('trPanel').scrollIntoView(); await step('review-analysis'); window.scrollTo(0,0);
-    setView('library'); $('newBtn').click(); await step('review-library');
-    void confirmTrash(demo.name); await step('review-dialog'); $('confirmDialog').close('cancel');
-    toast('Deine Aufnahme ist lokal gespeichert.'); await step('review-notification');
-    setView('studio'); current = demo; await showResult(demo);
+    $('trPanel').scrollIntoView(); await sleep(500); await step('analysis'); window.scrollTo(0, 0);
+    setView('library'); $('newBtn').click(); setView('library'); await sleep(1000); await step('library');
+    setView('studio'); current = entry; await showResult(entry);
     await invoke('open_settings');
     await invoke('selftest_set_bounds',{label:'settings',x:200,y:40,w:960,h:800});
-    for (const category of ['recording','storage','transcription','models','appearance']) {
+    for (const category of ['models']) {
       await emitTo('settings','settings:section',category); await sleep(500); await step('settings-' + category);
     }
-    await invoke('close_settings');
     await invoke('selftest_set_bounds', { label:'main', ...M });
 
     $('meetingModel').value = 'whisper-small';
@@ -2544,7 +2621,7 @@ async function docsScreens(out, sleep) {
     await invoke('selftest_set_bounds', { label: 'main', ...M });
     await invoke('selftest_set_bounds', { label: 'bubble', x: M.x + M.w - 300, y: M.y + M.h - 330 });
     await invoke('selftest_set_bounds', { label: 'bar', x: M.x + M.w / 2 - 250, y: M.y + M.h - 110 });
-    await sleep(1500); await step('bar'); await step('overview');
+    await sleep(1500); await step('toolbar'); await step('recording');
     cancel(); await sleep(2000);
     out.ok = true;
   } catch (e) { out.FEHLER = String(e?.message || e); }

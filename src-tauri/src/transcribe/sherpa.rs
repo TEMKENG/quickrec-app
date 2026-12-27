@@ -50,10 +50,8 @@ fn unpack_sherpa_runtime(dir: &Path) -> Result<(), String> {
     let _ = fs::remove_dir_all(&extract);
     fs::create_dir_all(&extract).map_err(|e| e.to_string())?;
     let tar = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into())).join("System32").join("tar.exe");
-    let mut cmd = Command::new(tar);
+    let mut cmd = crate::hidden_command(tar);
     cmd.args(["-xjf", "runtime.tar.bz2", "-C", "extract"]).current_dir(dir);
-    #[cfg(windows)]
-    { use std::os::windows::process::CommandExt; cmd.creation_flags(CREATE_NO_WINDOW); }
     let status = cmd.status().map_err(|e| format!("sherpa-onnx konnte nicht entpackt werden: {e}"))?;
     if !status.success() { return Err("sherpa-onnx konnte nicht entpackt werden.".into()); }
     let bin = fs::read_dir(&extract).map_err(|e| e.to_string())?.flatten()
@@ -96,7 +94,7 @@ async fn run_sherpa(app: &AppHandle, job: &Job, pcm: &[u8], progress_path: &str)
     write_wav(&tmp.join("audio.wav"), pcm)?;
     let log = File::create(tmp.join("sherpa.log")).map_err(|e| e.to_string())?;
     let threads = std::thread::available_parallelism().map(|n| n.get().min(8)).unwrap_or(4);
-    let mut cmd = Command::new(&cli);
+    let mut cmd = crate::hidden_command(&cli);
     cmd.args([
             "--silero-vad-model=silero_vad.onnx", "--silero-vad-max-speech-duration=20",
             "--tokens=tokens.txt", "--encoder=encoder.int8.onnx", "--decoder=decoder.int8.onnx", "--joiner=joiner.int8.onnx",
@@ -104,8 +102,6 @@ async fn run_sherpa(app: &AppHandle, job: &Job, pcm: &[u8], progress_path: &str)
         ])
         .arg(format!("--num-threads={threads}")).arg(format!("{tmp_name}/audio.wav"))
         .current_dir(&dir).stdout(Stdio::piped()).stderr(Stdio::from(log));
-    #[cfg(windows)]
-    { use std::os::windows::process::CommandExt; cmd.creation_flags(CREATE_NO_WINDOW); }
     let mut child = cmd.spawn().map_err(|e| format!("sherpa-onnx konnte nicht gestartet werden: {e}"))?;
     *job.0.lock().unwrap() = Some(child.id());
     let stdout = child.stdout.take().unwrap();
