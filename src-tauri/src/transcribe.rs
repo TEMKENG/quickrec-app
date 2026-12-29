@@ -103,8 +103,8 @@ pub async fn model_catalog(app: AppHandle) -> Result<Vec<ModelInfo>, String> {
         ModelInfo { id:"whisper-large-v3", name:"Whisper Large V3", provider:"OpenAI / whisper.cpp", description:"Höhere Transkriptionsqualität; Q5_0-Quantisierung (ca. 1,1 GB).", languages:"Mehrsprachig", normal:true, streaming:false, execution:"Lokal", license:"MIT", hardware:"Mehr RAM/VRAM empfohlen", status: if large_v3 {"installiert · Q5_0".into()} else {"nicht installiert · Q5_0".into()}, selected_normal:normal=="whisper-large-v3", selected_meeting:false },
         ModelInfo { id:"whisper-large-v3-turbo", name:"Whisper Large V3 Turbo", provider:"OpenAI / whisper.cpp", description:"Schnellere Large-V3-Variante; Q5_0-Quantisierung (ca. 575 MB).", languages:"Mehrsprachig", normal:true, streaming:false, execution:"Lokal", license:"MIT", hardware:"Mehr RAM/VRAM empfohlen", status: if large_v3_turbo {"installiert · Q5_0".into()} else {"nicht installiert · Q5_0".into()}, selected_normal:normal=="whisper-large-v3-turbo", selected_meeting:false },
         ModelInfo { id:SHERPA_ID, name:"Parakeet TDT 0.6B V3", provider:"NVIDIA / sherpa-onnx", description:"Mehrsprachige Transkription gespeicherter Aufnahmen und Dateien; int8-Modell, einmalig ca. 705 MB. Die Sprache wird automatisch erkannt.", languages:"25 europäische Sprachen", normal:true, streaming:false, execution:"Lokal", license:"CC BY 4.0", hardware:"CPU", status: if sherpa {"installiert · int8".into()} else {"nicht installiert · int8".into()}, selected_normal:normal==SHERPA_ID, selected_meeting:false },
-        ModelInfo { id:COHERE_NANO_ID, name:"Cohere Transcribe 2 Nano", provider:"Cohere / transcribe.cpp", description:"Genaue Zeitmarken und etwa so genau wie Whisper Large V3 Turbo; einmalig ca. 546 MB.", languages:"14 Sprachen, darunter Deutsch, Englisch und Französisch", normal:true, streaming:false, execution:"Lokal", license:"Apache 2.0", hardware:"Grafikkarte über Vulkan, sonst CPU", status: if cohere_runtime_ready(&app) && cohere_model_installed(&app, COHERE_NANO_ID) {"installiert".into()} else {"nicht installiert".into()}, selected_normal:normal==COHERE_NANO_ID, selected_meeting:false },
-        ModelInfo { id:COHERE_LARGE_ID, name:"Cohere Transcribe 2", provider:"Cohere / transcribe.cpp", description:"Höchste Genauigkeit und genaue Zeitmarken; einmalig ca. 1,9 GB.", languages:"14 Sprachen, darunter Deutsch, Englisch und Französisch", normal:true, streaming:false, execution:"Lokal", license:"Apache 2.0", hardware:"Grafikkarte über Vulkan, sonst CPU", status: if cohere_runtime_ready(&app) && cohere_model_installed(&app, COHERE_LARGE_ID) {"installiert".into()} else {"nicht installiert".into()}, selected_normal:normal==COHERE_LARGE_ID, selected_meeting:false },
+        ModelInfo { id:COHERE_NANO_ID, name:"Cohere Transcribe 2 Nano", provider:"Cohere / transcribe.cpp", description:"Experimentell, noch nicht mit dem echten Modell getestet. Laut Hersteller etwa so genau wie Whisper Large V3 Turbo; einmalig ca. 546 MB.", languages:"14 Sprachen, darunter Deutsch, Englisch und Französisch", normal:true, streaming:false, execution:"Lokal", license:"Apache 2.0", hardware:"Grafikkarte über Vulkan, sonst CPU", status: if cohere_runtime_ready(&app) && cohere_model_installed(&app, COHERE_NANO_ID) {"installiert".into()} else {"nicht installiert".into()}, selected_normal:normal==COHERE_NANO_ID, selected_meeting:false },
+        ModelInfo { id:COHERE_LARGE_ID, name:"Cohere Transcribe 2", provider:"Cohere / transcribe.cpp", description:"Experimentell, noch nicht mit dem echten Modell getestet. Laut Hersteller deutlich genauer als Whisper; einmalig ca. 1,9 GB.", languages:"14 Sprachen, darunter Deutsch, Englisch und Französisch", normal:true, streaming:false, execution:"Lokal", license:"Apache 2.0", hardware:"Grafikkarte über Vulkan, sonst CPU", status: if cohere_runtime_ready(&app) && cohere_model_installed(&app, COHERE_LARGE_ID) {"installiert".into()} else {"nicht installiert".into()}, selected_normal:normal==COHERE_LARGE_ID, selected_meeting:false },
         ModelInfo { id:"nemotron-3.5", name:"Nemotron 3.5 ASR Streaming 0.6B", provider:"NVIDIA / NeMo-Speech.cpp", description:"Native Streaming-ASR mit 160-ms-Audiochunks und niedriger Latency.", languages:"40 Sprachlokale", normal:true, streaming:true, execution:"Lokal", license:"OpenMDW-1.1", hardware:"CPU oder CUDA/Vulkan je Runtime-Build", status:"Runtime nicht geprüft".into(), selected_normal:normal=="nemotron-3.5", selected_meeting:meeting=="nemotron-3.5" },
         ModelInfo { id:"nemotron-3-diarization", name:"Nemotron 3 Diarization", provider:"NVIDIA / NeMo-Speech.cpp", description:"Streaming-Sprechertrennung für bis zu acht Sprecher; benötigt das zusätzliche Diarisierungsmodell.", languages:"Mehrsprachig", normal:false, streaming:false, execution:"Lokal", license:"NVIDIA Open Model License (OpenMDW 1.1)", hardware:"Zusätzlicher Modellcache; GPU empfohlen", status:"Runtime nicht geprüft".into(), selected_normal:false, selected_meeting:false },
     ])
@@ -148,22 +148,30 @@ struct SetupProgress { step: &'static str, done: u64, total: u64 }
 /// Datei herunterladen, dabei SHA-256 prüfen und Fortschritt melden.
 /// Bricht die Verbindung ab, bleibt der geladene Teil liegen und der nächste Versuch setzt dort fort.
 async fn download(app: &AppHandle, url: &str, sha: &str, dest: &Path, step: &'static str) -> Result<(), String> {
+    download_file(url, sha, dest, step, |done, total| { let _ = app.emit("whisper-setup", SetupProgress { step, done, total }); }).await
+}
+
+async fn download_file(url: &str, sha: &str, dest: &Path, step: &str, progress: impl Fn(u64, u64)) -> Result<(), String> {
     let part = dest.with_extension("part");
     let client = reqwest::Client::builder().user_agent("QuickRec").build().map_err(|e| e.to_string())?;
     let known = part.clone();
     let (hasher, mut done) = tauri::async_runtime::spawn_blocking(move || hash_partial(&known)).await.map_err(|e| e.to_string())?;
     let mut hasher = hasher.unwrap_or_default();
+    // Vollständig geladen, aber noch nicht umbenannt.
+    if done > 0 && hex(hasher.clone()) == sha { return fs::rename(&part, dest).map_err(|e| e.to_string()); }
     let mut request = client.get(url);
     if done > 0 { request = request.header("Range", format!("bytes={done}-")); }
     let resp = request.send().await.map_err(|e| format!("Download fehlgeschlagen: {e}"))?;
     let status = resp.status();
-    if done > 0 && !resumes_at(status.as_u16(), resp.headers().get("content-range").and_then(|v| v.to_str().ok()), done) {
-        // Der Server setzt nicht fort (oder der Rest passt nicht): sauber von vorn.
-        let _ = fs::remove_file(&part);
-        if !status.is_success() || status.as_u16() == 206 { return Err("Der angefangene Download passte nicht mehr und wurde verworfen. Bitte erneut starten.".into()); }
-        (hasher, done) = (Sha256::new(), 0);
+    match resume_action(status.as_u16(), resp.headers().get("content-range").and_then(|v| v.to_str().ok()), done) {
+        Resume::Append => {}
+        Resume::Restart => (hasher, done) = (Sha256::new(), 0),
+        Resume::Discard => {
+            let _ = fs::remove_file(&part);
+            return Err("Der angefangene Download passte nicht mehr und wurde verworfen. Bitte erneut starten.".into());
+        }
+        Resume::Fail => return Err(format!("Download fehlgeschlagen: HTTP {status}")),
     }
-    if !status.is_success() { return Err(format!("Download fehlgeschlagen: HTTP {status}")); }
     let total = resp.content_length().map_or(0, |rest| rest + done);
     let mut f = if done > 0 { fs::OpenOptions::new().append(true).open(&part) } else { File::create(&part) }.map_err(|e| e.to_string())?;
     let mut last = done;
@@ -173,11 +181,10 @@ async fn download(app: &AppHandle, url: &str, sha: &str, dest: &Path, step: &'st
         f.write_all(&chunk).map_err(|e| e.to_string())?;
         hasher.update(&chunk);
         done += chunk.len() as u64;
-        if done - last > 1_000_000 || done == total { last = done; let _ = app.emit("whisper-setup", SetupProgress { step, done, total }); }
+        if done - last > 1_000_000 || done == total { last = done; progress(done, total); }
     }
     drop(f);
-    let got: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
-    if got != sha {
+    if hex(hasher) != sha {
         let _ = fs::remove_file(&part);
         return Err(format!("Prüfsumme stimmt nicht ({step}). Download verworfen."));
     }
@@ -197,8 +204,19 @@ fn hash_partial(part: &Path) -> (Option<Sha256>, u64) {
     }
 }
 
-fn resumes_at(status: u16, content_range: Option<&str>, offset: u64) -> bool {
-    status == 206 && content_range.is_some_and(|range| range.starts_with(&format!("bytes {offset}-")))
+fn hex(hasher: Sha256) -> String { hasher.finalize().iter().map(|b| format!("{b:02x}")).collect() }
+
+#[derive(Debug, PartialEq)]
+enum Resume { Append, Restart, Discard, Fail }
+
+/// Wie es nach der Antwort des Servers weitergeht. Vorübergehende Fehler (429, 503 …) lassen den geladenen Teil liegen.
+fn resume_action(status: u16, content_range: Option<&str>, offset: u64) -> Resume {
+    match status {
+        206 if offset > 0 && content_range.is_some_and(|range| range.starts_with(&format!("bytes {offset}-"))) => Resume::Append,
+        206 | 416 => Resume::Discard,
+        200..=299 => Resume::Restart,
+        _ => Resume::Fail,
+    }
 }
 
 async fn ensure_whisper_cli(app: &AppHandle) -> Result<(), String> {
@@ -515,7 +533,7 @@ pub async fn transcribe_live_chunk(app: AppHandle, request: tauri::ipc::Request<
 
 #[cfg(test)]
 mod tests {
-    use super::{cues_from_words, cues_to_result, cohere_spec, hash_partial, prepare_whisper_gpu, resumes_at, COHERE_LARGE_ID, COHERE_NANO_ID, COHERE_RUNTIME_SHA256};
+    use super::{cues_from_words, cues_to_result, cohere_spec, download_file, hash_partial, hex, prepare_whisper_gpu, resume_action, unpack_cohere_runtime, Resume, COHERE_LARGE_ID, COHERE_NANO_ID, COHERE_RUNTIME_SHA256};
     use super::{align_cues, cue_words, import_heading, parse_cues, read_words, write_words, record_model, recorded_model, write_result, timeline, live_language, parse_sherpa_line, retext_srt, save_import, srt_time, write_edited, SHERPA_FILES, SHERPA_RUNTIME_SHA256};
     use std::fs;
 
@@ -697,8 +715,69 @@ mod tests {
         hasher.update(b"Welt");
         assert_eq!((len, hasher.finalize()), (6, Sha256::digest(b"Hallo Welt")));
         std::fs::remove_dir_all(&dir).unwrap();
-        assert!(resumes_at(206, Some("bytes 6-9/10"), 6));
-        assert!(!resumes_at(206, Some("bytes 0-9/10"), 6) && !resumes_at(200, None, 6) && !resumes_at(416, None, 6));
+        assert_eq!(resume_action(206, Some("bytes 6-9/10"), 6), Resume::Append);
+        assert_eq!(resume_action(206, Some("bytes 0-9/10"), 6), Resume::Discard);
+        assert_eq!(resume_action(416, None, 6), Resume::Discard);
+        assert_eq!(resume_action(200, None, 6), Resume::Restart);
+        for status in [403, 429, 500, 503] { assert_eq!(resume_action(status, None, 6), Resume::Fail); }
+    }
+
+    /// Lokaler Server: bricht erst mitten in der Datei ab, ist dann überlastet und liefert zuletzt den Rest.
+    #[test]
+    fn download_survives_a_lost_connection_and_a_busy_server() {
+        use std::io::{Read, Write};
+        let body: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+        let mut sha = sha2::Sha256::default();
+        sha2::Digest::update(&mut sha, &body);
+        let sha = hex(sha);
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/modell", listener.local_addr().unwrap());
+        let data = body.clone();
+        let server = std::thread::spawn(move || for round in 0..3 {
+            let (mut stream, _) = listener.accept().unwrap();
+            let (mut request, mut buffer) = (String::new(), [0u8; 1024]);
+            while !request.contains("\r\n\r\n") { let n = stream.read(&mut buffer).unwrap(); request.push_str(&String::from_utf8_lossy(&buffer[..n])); }
+            let offset = request.to_ascii_lowercase().split("range: bytes=").nth(1).map_or(0, |r| r.split('-').next().unwrap().parse::<usize>().unwrap());
+            match round {
+                0 => { write!(stream, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", data.len()).unwrap(); stream.write_all(&data[..120_000]).unwrap(); }
+                1 => write!(stream, "HTTP/1.1 503 Busy\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap(),
+                _ => {
+                    assert!(offset > 0, "der geladene Teil wird fortgesetzt");
+                    write!(stream, "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {offset}-{}/{}\r\nConnection: close\r\n\r\n", data.len() - offset, data.len() - 1, data.len()).unwrap();
+                    stream.write_all(&data[offset..]).unwrap();
+                }
+            }
+        });
+        let dir = std::env::temp_dir().join(format!("quickrec-download-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dest = dir.join("modell.gguf");
+        let run = || tauri::async_runtime::block_on(download_file(&url, &sha, &dest, "modell", |_, _| {}));
+        assert!(run().unwrap_err().contains("unterbrochen"));
+        assert!(run().unwrap_err().contains("503") && dir.join("modell.part").is_file());
+        run().unwrap();
+        server.join().unwrap();
+        assert_eq!(std::fs::read(&dest).unwrap(), body);
+        // Fertig geladen, aber nicht umbenannt: kein weiterer Zugriff aufs Netz.
+        std::fs::rename(&dest, dir.join("modell.part")).unwrap();
+        run().unwrap();
+        assert!(dest.is_file());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn cohere_runtime_archive_unpacks_to_its_final_folder() {
+        let dir = std::env::temp_dir().join(format!("quickrec-unpack-{}", std::process::id()));
+        let bundle = dir.join("transcribe-native-windows-x86_64-cpu-vulkan");
+        std::fs::create_dir_all(bundle.join("licenses")).unwrap();
+        for file in ["transcribe.dll", "ggml.dll", "contract.json", "licenses/LICENSE"] { std::fs::write(bundle.join(file), file).unwrap(); }
+        let status = crate::hidden_command(super::windows_tar()).args(["-czf", "runtime.tar.gz", "transcribe-native-windows-x86_64-cpu-vulkan"]).current_dir(&dir).status().unwrap();
+        assert!(status.success());
+        let runtime = dir.join("runtime-0.6.0");
+        unpack_cohere_runtime(&dir, &runtime).unwrap();
+        assert!(runtime.join("transcribe.dll").is_file() && runtime.join("licenses/LICENSE").is_file());
+        assert!(!dir.join("extract").exists() && !dir.join("runtime.tar.gz").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
