@@ -8,10 +8,13 @@
     "build": "node scripts/build-bundles.mjs",
     "build:check": "node scripts/build-bundles.mjs --check",
     "test:smoke": "node tools/check-ui.mjs",
-    "test:affected": "node scripts/affected-tests.mjs"
+    "test:affected": "node scripts/affected-tests.mjs",
+    "secret-scan": "node scripts/secret-scan.mjs",
+    "secret-scan:history": "node scripts/secret-scan.mjs --history"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0"
+    "@tauri-apps/cli": "^2.13.0",
+    "secretlint": "^14.1.0"
   },
   "license": "MIT",
   "engines": {
