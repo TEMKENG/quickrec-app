@@ -2,7 +2,7 @@
 # Aufruf: powershell -File selftest.ps1 [-Exe pfad\zu\quickrec.exe] [-Mode screencam|cam|screen|recclose|transcribe|import|dir|meetingblocked|meetingipc|meetingnemo|meetingsegments|edit|meetingvideo|settingswindow]
 #   transcribe: Windows spricht einen deutschen Satz (simuliertes Mikrofon) -> Aufnahme -> Transkript wird geprüft.
 #               Beim ersten Mal lädt die App whisper.cpp + Modell (~500 MB).
-#   import:     Externe Audiodateien (WAV, mit ffmpeg auch OPUS/M4A/MP3/MP4) transkribieren, danach ein Video
+#   import:     Externe Audiodateien (WAV, mit ffmpeg auch OPUS/M4A/MP3/MP4/MOV/MKV) transkribieren, danach ein Video
 #               mit simulierter Kamera aufnehmen und transkribieren. Nimmt keinen Bildschirm auf.
 #   dir:        Speicherort wird auf einen Testordner umgestellt, aufgenommen, geprüft und danach zurückgesetzt.
 #   meetingblocked: Prüft sichtbare Rückmeldungen bei fehlender NVIDIA-Runtime und fehlendem Whisper.
@@ -43,9 +43,9 @@ if ($Mode -in 'transcribe', 'meetingnemo', 'import', 'meetingvideo') {
   if ($Mode -eq 'import') {
     $quellen = @($wav)
     if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
-      foreach ($ext in 'opus', 'm4a', 'mp3', 'mp4') {
+      foreach ($ext in 'opus', 'm4a', 'mp3', 'mp4', 'mov', 'mkv') {
         $ziel = "$out\sprache-$ext.$ext"
-        if ($ext -eq 'mp4') { & ffmpeg -loglevel error -f lavfi -i color=c=black:s=320x240 -i $wav -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac $ziel }
+        if ($ext -in 'mp4', 'mov', 'mkv') { & ffmpeg -loglevel error -f lavfi -i color=c=black:s=320x240 -i $wav -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac $ziel }
         else { & ffmpeg -loglevel error -i $wav $ziel }
         if (Test-Path $ziel) { $quellen += $ziel }
       }

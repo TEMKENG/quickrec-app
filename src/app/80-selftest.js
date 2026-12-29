@@ -1,3 +1,37 @@
+/** Geöffnetes Video abspielen: gesprochenes Wort markiert, Untertitel sichtbar und abschaltbar? */
+async function selftestPlayback(sleep) {
+  for (let i = 0; i < 50 && !syncData; i++) await sleep(100);
+  const p = $('player'), out = { woerter:syncData?.words.flat().length || 0, gemessen:Boolean(syncData?.measured) };
+  if (!out.woerter) return out;
+  const spoken = () => [...CSS.highlights.get('spoken') || []].map(range => range.toString()).join('');
+  const before = $('trText').textContent, wasOn = captionsOn;
+  const words = syncData.words.flatMap((times, c) => times.map((t, w) => [...t, syncData.cues[c].text.trim().split(/\s+/)[w]]));
+  p.muted = true; p.currentTime = 0;
+  await p.play();
+  out.proben = [];
+  for (let i = 0; i < 8; i++) {
+    await sleep(450);
+    // Unabhängig von der Markierung nachrechnen, welches Wort jetzt dran ist (ein Bild Toleranz).
+    const now = p.currentTime * 1000 + 50, shown = spoken();
+    const at = ms => { const word = words.findLast(([start]) => start <= ms); return !word || ms > word[1] + 700 ? '' : word[2]; };
+    out.proben.push({ ms:Math.round(now), markiert:shown, erwartet:at(now), ok:[at(now), at(now - 40)].includes(shown) });
+  }
+  p.pause();
+  p.currentTime = words[0][0] / 1000 + 0.05; await sleep(400);
+  if (!captionsOn) $('captionsBtn').click();
+  await sleep(100);
+  out.untertitel = { modus:captionTrack.mode, zeigt:captionTrack.activeCues?.[0]?.text, anzahl:captionTrack.cues.length };
+  $('captionsBtn').click(); await sleep(100);
+  out.aus = { modus:captionTrack.mode, gemerkt:localStorage.getItem('quickrecCaptions'), knopf:$('captionsBtn').getAttribute('aria-pressed') };
+  // Umschalten im Untertitelmenü des Players
+  captionTrack.mode = 'showing'; await sleep(100);
+  out.menue = captionsOn && $('captionsBtn').getAttribute('aria-pressed') === 'true';
+  if (captionsOn !== wasOn) setCaptions(wasOn);
+  out.valid = out.gemessen && out.proben.every(x => x.ok) && out.proben.some(x => x.markiert) && $('trText').textContent === before
+    && out.untertitel.modus === 'showing' && Boolean(out.untertitel.zeigt) && out.aus.modus !== 'showing' && out.aus.gemerkt === 'off'
+    && out.aus.knopf === 'false' && out.menue;
+  return out;
+}
 async function selftest(m) {
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   const out = { modus: m };
@@ -11,6 +45,7 @@ async function selftest(m) {
         const name = path.split('\\').pop();
         const response = await fetch(convertFileSrc(path));
         await importFile(new File([await response.arrayBuffer()], name));
+        if (current?.ext !== 'txt') { out.videos ??= {}; out.videos[name] = await selftestPlayback(sleep); }
         out.dateien[name] = { eintrag: current?.name, ext: current?.ext, status: $('trState').textContent, text: $('trText').textContent, fragenBereit: aiContext(transcriptAiMain).transcript.length > 0 };
       }
       // Dieselbe Datei ohne neue Auswahl mit einem anderen installierten Modell transkribieren
@@ -36,7 +71,9 @@ async function selftest(m) {
       const cue = $('trText').querySelector('.cue:last-of-type'); cue?.click(); await sleep(800);
       out.video.sync = Boolean(cue) && cue.classList.contains('now') && $('player').currentTime > 0;
       out.eintraege = (await invoke('list')).map(file => `${file.name}.${file.ext}`);
-      out.valid = Object.values(out.dateien).every(d => d.ext === 'txt' && d.text.length > 10 && d.fragenBereit)
+      const isVideo = name => /\.(mp4|mov|mkv|webm|m4v)$/.test(name);
+      out.eintragsartStimmt = Object.entries(out.dateien).every(([name, d]) => d.ext === (isVideo(name) ? name.split('.').pop() : 'txt'));
+      out.valid = out.eintragsartStimmt && Object.values(out.videos || {}).every(v => v.valid) && Object.values(out.dateien).every(d => d.text.length > 10 && d.fragenBereit)
         && (out.neuTranskribiert?.valid ?? true) && out.video.ext !== 'txt' && out.video.text.length > 10 && out.video.sync;
     } catch (error) { out.FEHLER = String(error?.message || error); }
     finally { if (previousUi === null) localStorage.removeItem('quickrec'); else localStorage.setItem('quickrec', previousUi); }
