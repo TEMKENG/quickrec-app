@@ -28,7 +28,7 @@ This is the detailed reference. Coding agents start with the short [agent.md](ht
 | `10-init.js` | Shared state, transcript AI panels and chat |
 | `20-models.js`, `30-controls.js` | Modes, settings, model lists and installation, devices |
 | `40-recording.js` | Recording, transcription, file import |
-| `50-library.js`, `55-edit.js`, `57-sync.js` | Library, transcript editor, playback sync |
+| `50-library.js`, `55-edit.js`, `57-sync.js`, `58-captions.js` | Library, transcript editor, playback sync, subtitles on the video |
 | `60-meeting.js`, `65-meeting-video.js`, `70-meeting-io.js` | Meeting transcript, video, streaming and saving |
 | `80-selftest.js`, `90-docs.js` | Native self-tests, documentation screenshots |
 
@@ -67,9 +67,10 @@ All files of an entry share one stem. New recordings and meetings use the local 
 
 | File | Content |
 |---|---|
-| `.mp4` / `.webm` | Video |
+| `.mp4` / `.webm` | Video; imports can also be `.mov`, `.m4v` or `.mkv` (`VIDEO_EXTENSIONS`) |
 | `.txt`, `.srt` | Transcript and subtitles |
 | `.model` | ID of the speech model that created the transcript |
+| `.words` | JSON: for each cue a list of `[start ms, end ms, word]` |
 | `.txt.orig`, `.srt.orig` | Version before the first manual edit |
 
 `rename` and `trash_file` handle the complete sidecar list. Extend that list when you add a file type.
@@ -102,16 +103,21 @@ The frontend decodes audio to **16 kHz mono PCM16** and sends it as a raw body:
 | `transcribe_import` | `x-name`, `x-lang`, `x-model` | New entry whose text starts with `Quelle: <name>`; never writes next to the source |
 | `transcribe_live_chunk` | `x-lang` | Text of one meeting section |
 
+**Importing a video:** if the player can show the file, the frontend copies it with `rec_begin` / `rec_chunk` / `rec_end` and then calls `transcribe` like for a recording. `importReading` blocks a new recording meanwhile, because both use the same writer. Everything else goes through `transcribe_import`.
+
 `write_result` writes TXT, SRT and `.model` together and removes an outdated SRT. `transcribe` accepts only entries in the recording folder. A text-only entry can be transcribed again only if it has the `Quelle:` heading, which is kept.
 
-**Transcribing again:** for a recording, the frontend reads the video again. For an import, it keeps the selected `File` in `importSources` until the app closes. The model picker beside the button lists installed batch models. A failed run shows the previous transcript again.
+**Transcribing again:** for a recording, the frontend reads the video again. For an imported audio file, it keeps the selected `File` in `importSources` until the app closes. The model picker beside the button lists installed batch models. A failed run shows the previous transcript again.
 
 **Parakeet** uses the pinned runtime v2.0.4, int8 model files and `silero_vad.onnx` in `%LOCALAPPDATA%\app.quickrec.desktop\sherpa`. `sherpa-onnx-vad-with-offline-asr` splits long audio and prints `start -- end: text` lines. Its arguments are relative paths because of user names with non-ASCII characters.
 
 ### Transcript editing and playback
 
 - `save_transcript(path, text)` writes only inside the recording folder and keeps the first `.orig` files. It rewrites subtitle text only if the number of text lines matches the number of cues.
-- `transcript_timeline(path, text)` returns cue times and, when the counts match, the text lines of each cue. It shares `entries()` with the subtitle update.
+- `transcript_timeline(path, text)` returns cue times and, when the counts match, the text lines of each cue. It shares `entries()` with the subtitle update. `words` holds one time range per word of each cue; `measured` is false when there is no `.words` file and the ranges are only estimated from word length.
+- `transcribe/words.rs` calculates word times from cue, text and PCM, independent of the speech model: words are distributed over the speech between audible pauses. Neighbouring cues whose border falls inside speech are aligned together. A new model only has to return text and SRT. On generated German speech (155 words, two speeds, also with pink noise 20 dB below the voice) word starts were 0.1 s off in the median and at most 0.5 s, better than the token times of `whisper-cli`. Real recordings were not measured.
+- After an edit, unchanged words at the start and end of a cue keep their times; the words between share the remaining time.
+- Highlighting uses the CSS Custom Highlight API, so the transcript text stays untouched. Subtitles are a native text track, so they also show in full screen.
 
 ### Live meetings
 
