@@ -11,15 +11,16 @@ description: Prepare a QuickRec version for Windows, align version numbers, and 
 
 3. Run `npm ci`, `npm run build:check`, `npm run test:smoke`, and `cargo test --locked --manifest-path src-tauri/Cargo.toml`. Select native tests with an isolated recording folder according to AGENTS.md.
 
-4. Before publication, check the release commit and the local working state with Gitleaks 8. Run from the repository root in a full checkout with current branches and tags:
+4. Before publication, scan the working tree and the complete history for secrets. The scanner (Secretlint) is installed by `npm ci`. Run from the repository root in a full checkout with current branches and tags:
 
    ```powershell
-   gitleaks version
-   gitleaks git --log-opts="--all" --redact=100 .
+   npm run secret-scan
+   if ($LASTEXITCODE -ne 0) { throw 'Check the working tree' }
+   npm run secret-scan:history
    if ($LASTEXITCODE -ne 0) { throw 'Resolve the history scan' }
-   gitleaks dir --redact=100 .
-   if ($LASTEXITCODE -ne 0) { throw 'Check the working directory' }
    ```
+
+   The scan covers tracked and new files, but not files excluded by `.gitignore`. It recognizes known credential formats, private keys, and random-looking values assigned to names such as `token` or `password`. Read the release diff for anything else.
 
    A finding or scanner error stops the publication. Document only rule, path, and, if applicable, commit. For a confirmed finding, have the affected credentials revoked or rotated and scan again after the cleanup. Record version, checked commit, scope, and result.
 
