@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """ICM-Dokumentationsprüfer: prüft alle relativen Markdown-Links, #Anker, @Pointer,
-`## Inputs`-Vertragspfade sowie das Verbot vergänglicher Arbeitsbranch-Namen in der Doku.
+`## Inputs`-Vertragspfade, Seiten der Zensical-Navigation sowie das Verbot vergänglicher Arbeitsbranch-Namen in der Doku.
 """
 import re
 import sys
+import tomllib
 import urllib.parse
 from pathlib import Path
 
@@ -67,6 +68,25 @@ def looks_like_path(s: str) -> bool:
     return "/" in s or bool(re.search(r"\.\w{1,5}$", s))
 
 
+def missing_nav_pages(root: Path) -> list[str]:
+    """Zensical baut auch mit --strict durch, wenn eine Seite aus `nav` fehlt."""
+    project = tomllib.loads((root / "zensical.toml").read_text(encoding="utf-8"))["project"]
+    docs = root / project.get("docs_dir", "docs")
+    missing: list[str] = []
+
+    def walk(entry):
+        if isinstance(entry, dict):
+            entry = list(entry.values())
+        if isinstance(entry, list):
+            for item in entry:
+                walk(item)
+        elif not re.match(r"^[a-z]+:", entry) and not (docs / entry).is_file():
+            missing.append(f"zensical.toml: fehlende Seite '{entry}' in der Navigation")
+
+    walk(project.get("nav", []))
+    return missing
+
+
 def main() -> int:
     root = Path(__file__).resolve().parent.parent
     files = sorted(
@@ -75,7 +95,7 @@ def main() -> int:
         if not any(p.startswith(".") or p in SKIP for p in f.relative_to(root).parts[:-1])
     )
     anchor_cache: dict[Path, set[str]] = {}
-    broken: list[str] = []
+    broken: list[str] = missing_nav_pages(root)
     branch_hits: list[str] = []
     checked = 0
 
