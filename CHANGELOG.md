@@ -16,7 +16,7 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
-- **Cohere Transcribe 2 Nano** has been tested with the real model and is no longer experimental. The large Cohere model remains experimental.
+- **Cohere Transcribe 2 Nano** has been tested with the real model and is no longer experimental. Once installed, it becomes the default for new recordings; you can still choose another model. The large Cohere model remains experimental.
 - Fixed: Cohere no longer invents text where the recording is silent, such as with a muted microphone.
 
 ## [0.3.0] - 2026-12-29
