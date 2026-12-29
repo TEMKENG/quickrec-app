@@ -153,6 +153,8 @@ async function refreshWhisper() {
     ? `${selectedModel} bereit – Transkription läuft offline auf deinem PC.`
     : selectedModel === 'sherpa-parakeet-v3'
       ? 'sherpa-onnx und das Parakeet-Modell werden einmalig heruntergeladen (ca. 705 MB).'
+    : selectedModel.startsWith('cohere-')
+      ? `transcribe.cpp und das gewählte Modell werden einmalig heruntergeladen (ca. ${selectedModel.endsWith('nano') ? '546 MB' : '1,9 GB'}).`
     : !selected.cli_installed
       ? 'whisper.cpp und das gewählte Sprachmodell werden einmalig heruntergeladen.'
       : `Das gewählte Modell ${selectedModel} ist noch nicht installiert. Lade es einmalig über „Whisper-Modell installieren“ herunter.`;
