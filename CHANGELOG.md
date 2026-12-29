@@ -16,6 +16,11 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
+- After a meeting with Whisper or Cohere, QuickRec recognizes the whole recording again with the after-recording model. The live text stays until the result is there, and can be kept by cancelling.
+- The live preview with Cohere Transcribe 2 Nano overlaps its sections and corrects words and periods at section borders.
+
 ## [0.4.0] - 2026-12-29
 
 - Live meetings can use **Cohere Transcribe 2 Nano** or **Cohere Transcribe 2**, once installed. They work in sections and compute on the CPU. The default stays unchanged.
