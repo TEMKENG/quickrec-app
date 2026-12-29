@@ -16,6 +16,11 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
+- Live meetings can use **Cohere Transcribe 2 Nano** or **Cohere Transcribe 2**, once installed. They work in sections and compute on the CPU. The default stays unchanged.
+- The settings window shows the installed version and the day it was installed.
+
 ## [0.3.0] - 2026-12-29
 
 - Import a video with **Datei transkribieren** and play it in the library, with its transcript beside it. MP4, MOV, M4V, MKV and WebM are supported.
