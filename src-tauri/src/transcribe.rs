@@ -496,6 +496,26 @@ fn save_import(dir: &Path, name: &str, text: &str, srt: &str) -> Result<PathBuf,
     Ok(txt)
 }
 
+/// Ganze Meeting-Aufnahme nach dem Ende noch einmal in einem Zug erkennen → SRT. Schreibt nichts: Das Fenster
+/// behält den Live-Text, bis das Ergebnis da ist. Body wie bei `transcribe`.
+#[tauri::command]
+pub async fn transcribe_meeting(app: AppHandle, job: State<'_, Job>, request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    let (model_id, lang, pcm) = asr_request(&app, &request)?;
+    let (_, srt) = run_engine(&app, &job, &model_id, &lang, pcm, "meeting").await?;
+    Ok(srt)
+}
+
+/// Wortzeiten zu den gespeicherten Untertiteln eines Meeting-Videos berechnen (`<name>.words`).
+#[tauri::command]
+pub async fn meeting_words(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let entry = PathBuf::from(header_value(&request, "x-path"));
+    if entry.parent() != Some(crate::rec_dir(&app).as_path()) || !entry.is_file() { return Err("Eintrag nicht gefunden".into()); }
+    let tauri::ipc::InvokeBody::Raw(pcm) = request.body() else { return Err("Tondaten fehlen".into()) };
+    let srt = fs::read_to_string(sidecar(&entry, "srt")).map_err(|e| e.to_string())?;
+    write_words(&entry, &srt, pcm);
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn transcribe_cancel(job: State<'_, Job>) -> Result<(), String> {
     if let Some(pid) = job.0.lock().unwrap().take() {
@@ -532,7 +552,7 @@ pub async fn transcribe_live_chunk(app: AppHandle, request: tauri::ipc::Request<
     let base = tmp.join("chunk");
     write_wav(&wav, pcm)?;
     if let Some(id) = cohere {
-        let text = cohere_live_text(&app, id, &wav, &lang).await;
+        let text = cohere_live_text(&app, id, &wav, &lang, request.headers().contains_key("x-words")).await;
         let _ = fs::remove_dir_all(&tmp);
         return text;
     }
@@ -688,6 +708,12 @@ mod tests {
         let output = "{\"start\":0,\"end\":4000,\"text\":\" Guten Morgen. \",\"words\":[]}\nLog\n{\"start\":4000,\"end\":5000,\"text\":\"\",\"words\":[]}\n";
         assert_eq!(super::live_text(output), "Guten Morgen.");
         assert_eq!(super::live_text(""), "");
+    }
+
+    #[test]
+    fn live_words_fall_back_to_the_section_times() {
+        let output = "{\"start\":0,\"end\":6000,\"text\":\"Ja.\",\"words\":[[100,400,\"Ja.\"]]}\n{\"start\":6000,\"end\":7000,\"text\":\"Gut so\",\"words\":[]}\n";
+        assert_eq!(super::live_words(output), vec![(100, 400, "Ja.".to_string()), (6000, 7000, "Gut".to_string()), (6000, 7000, "so".to_string())]);
     }
 
     #[test]

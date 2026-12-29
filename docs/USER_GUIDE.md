@@ -142,7 +142,7 @@ The first answer takes longer because the model has to load; a progress bar show
 ## Meetings
 
 1. Open **Meeting**, enter a title, and choose the audio source and microphone.
-2. Under **Transkription** choose Whisper Small, Cohere Transcribe 2 Nano or Cohere Transcribe 2 (each in sections of about 4 seconds), or NVIDIA Nemotron (live streaming). The Cohere models compute on the CPU here; the large one needs a fast processor to keep up. If a component is missing, QuickRec offers to install it under **Modelle und Sprechertrennung**.
+2. Under **Transkription** choose Whisper Small, Cohere Transcribe 2 Nano or Cohere Transcribe 2 (each in sections of about 4 seconds), or NVIDIA Nemotron (live streaming). The Cohere models compute on the CPU here; the large one needs a fast processor to keep up. After a meeting with Whisper or Cohere, QuickRec recognizes the whole recording again with the model chosen for **Nach der Aufnahme**. The live text stays until the result is there; you can cancel with **Genaue Transkription abbrechen**. Meetings with NVIDIA Nemotron keep their live result and speakers. If a component is missing, QuickRec offers to install it under **Modelle und Sprechertrennung**.
 3. Under **Aufzeichnung** choose transcript only, or also record the screen, the camera, or both.
 4. Select **Meeting starten**. For system audio, share a screen in the Windows dialog and enable system audio there.
 5. Select **Beenden** when finished, then **TXT & SRT speichern**.

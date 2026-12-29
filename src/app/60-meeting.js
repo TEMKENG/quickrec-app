@@ -1,6 +1,10 @@
 /* ---------- Meeting-Modus: getrennte Audiostreams und strukturierte Live-Transkription ---------- */
 let meetingStreams = [], meetingAudioSources = {}, meetingAudioContext = null, meetingProcessors = [], meetingSources = [];
 let meetingFlushTimer = null, meetingQueue = Promise.resolve(), meetingPcmSamples = [], meetingPcmBySource = {};
+// Ganzer Meeting-Ton (16-kHz-PCM, ohne Pausen) für die genaue Erkennung nach dem Ende; bleibt nur im Speicher.
+let meetingFullPcm = [], meetingAudioPauses = [];
+// Nano bekommt jeden Abschnitt mit den letzten 2 s davor; Zeiten zählen in Tonsamples.
+let meetingTail = [], meetingSamples = 0, meetingLiveWords = [], meetingPeriodHeld = false;
 let meetingRunning = false, meetingPaused = false, meetingText = '', meetingSegments = [], meetingStartedAt = 0, meetingEndedAt = 0;
 let meetingNemoSockets = {}, meetingNemoPartials = {}, meetingNemoPartialStartedAt = {}, meetingNemoClockOffsets = {};
 let meetingNemoCommitResolvers = {}, meetingNemoSentAudio = {}, meetingNemoClosing = false;
@@ -120,7 +124,7 @@ function orderedMeetingSegments() {
   const merged = [];
   for (const segment of ordered) {
     const previous = merged[merged.length - 1];
-    if (previous && previous.speakerId === segment.speakerId && segment.startOffsetMs <= previous.endOffsetMs + 800) {
+    if (previous && !segment.final && previous.speakerId === segment.speakerId && segment.startOffsetMs <= previous.endOffsetMs + 800) {
       previous.text = joinMeetingText(previous.text, segment.text);
       previous.endOffsetMs = Math.max(previous.endOffsetMs, segment.endOffsetMs);
       previous.endTime = Math.max(previous.endTime, segment.endTime);
@@ -141,7 +145,7 @@ function renderMeetingTranscript() {
   const previousScroll = root.scrollTop;
   root.replaceChildren();
   const segments = orderedMeetingSegments();
-  meetingText = segments.map(segment => `${segment.approximate ? '~' : ''}${meetingClock(segment.startTime)}  ${segment.speakerLabel}: ${segment.text}`).join('\n');
+  meetingText = segments.map(segment => `${segment.approximate ? '~' : ''}${meetingClock(segment.startTime)}  ${segment.speakerLabel ? `${segment.speakerLabel}: ` : ''}${segment.text}`).join('\n');
   for (const segment of segments) {
     const block = document.createElement('article');
     block.className = 'meeting-turn';
@@ -160,7 +164,8 @@ function renderMeetingTranscript() {
     badge.textContent = segment.speakerLabel;
     badge.title = 'Sprecher umbenennen';
     badge.setAttribute('aria-label', segment.speakerLabel + ' – Sprecher umbenennen');
-    head.append(time, badge);
+    head.append(time);
+    if (segment.speakerLabel) head.append(badge);
     const text = document.createElement('p');
     text.className = 'meeting-turn-text';
     text.textContent = segment.text;

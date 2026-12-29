@@ -1537,6 +1537,10 @@ window.addEventListener('keydown', event => {
 /* ---------- Meeting-Modus: getrennte Audiostreams und strukturierte Live-Transkription ---------- */
 let meetingStreams = [], meetingAudioSources = {}, meetingAudioContext = null, meetingProcessors = [], meetingSources = [];
 let meetingFlushTimer = null, meetingQueue = Promise.resolve(), meetingPcmSamples = [], meetingPcmBySource = {};
+// Ganzer Meeting-Ton (16-kHz-PCM, ohne Pausen) für die genaue Erkennung nach dem Ende; bleibt nur im Speicher.
+let meetingFullPcm = [], meetingAudioPauses = [];
+// Nano bekommt jeden Abschnitt mit den letzten 2 s davor; Zeiten zählen in Tonsamples.
+let meetingTail = [], meetingSamples = 0, meetingLiveWords = [], meetingPeriodHeld = false;
 let meetingRunning = false, meetingPaused = false, meetingText = '', meetingSegments = [], meetingStartedAt = 0, meetingEndedAt = 0;
 let meetingNemoSockets = {}, meetingNemoPartials = {}, meetingNemoPartialStartedAt = {}, meetingNemoClockOffsets = {};
 let meetingNemoCommitResolvers = {}, meetingNemoSentAudio = {}, meetingNemoClosing = false;
@@ -1656,7 +1660,7 @@ function orderedMeetingSegments() {
   const merged = [];
   for (const segment of ordered) {
     const previous = merged[merged.length - 1];
-    if (previous && previous.speakerId === segment.speakerId && segment.startOffsetMs <= previous.endOffsetMs + 800) {
+    if (previous && !segment.final && previous.speakerId === segment.speakerId && segment.startOffsetMs <= previous.endOffsetMs + 800) {
       previous.text = joinMeetingText(previous.text, segment.text);
       previous.endOffsetMs = Math.max(previous.endOffsetMs, segment.endOffsetMs);
       previous.endTime = Math.max(previous.endTime, segment.endTime);
@@ -1677,7 +1681,7 @@ function renderMeetingTranscript() {
   const previousScroll = root.scrollTop;
   root.replaceChildren();
   const segments = orderedMeetingSegments();
-  meetingText = segments.map(segment => `${segment.approximate ? '~' : ''}${meetingClock(segment.startTime)}  ${segment.speakerLabel}: ${segment.text}`).join('\n');
+  meetingText = segments.map(segment => `${segment.approximate ? '~' : ''}${meetingClock(segment.startTime)}  ${segment.speakerLabel ? `${segment.speakerLabel}: ` : ''}${segment.text}`).join('\n');
   for (const segment of segments) {
     const block = document.createElement('article');
     block.className = 'meeting-turn';
@@ -1696,7 +1700,8 @@ function renderMeetingTranscript() {
     badge.textContent = segment.speakerLabel;
     badge.title = 'Sprecher umbenennen';
     badge.setAttribute('aria-label', segment.speakerLabel + ' – Sprecher umbenennen');
-    head.append(time, badge);
+    head.append(time);
+    if (segment.speakerLabel) head.append(badge);
     const text = document.createElement('p');
     text.className = 'meeting-turn-text';
     text.textContent = segment.text;
@@ -1977,8 +1982,10 @@ async function connectNemo(url, source) {
   throw new Error(`NeMo-Speech.cpp wurde nicht rechtzeitig bereit${lastError ? `: ${lastError.message}` : '.'}`);
 }
 const chunkEngineName = () => COHERE_LIVE[$('meetingEngine').value] || 'Whisper Small';
-async function transcribeMeetingChunk(samples, fallbackRange = null) {
+async function transcribeMeetingChunk(samples, fallbackRange = null, final = false) {
   const pcm = floatSamplesToPcm(samples, meetingAudioContext.sampleRate);
+  meetingFullPcm.push(pcm);
+  if ($('meetingEngine').value === 'cohere-transcribe-2-nano') return transcribeOverlapped(samples, pcm, final);
   if (pcm.byteLength < 32000) return;
   const endOffsetMs = fallbackRange?.end ?? Math.max(0, Date.now() - meetingStartedAt);
   const startOffsetMs = fallbackRange?.start ?? Math.max(0, endOffsetMs - samples.length / meetingAudioContext.sampleRate * 1000);
@@ -2034,7 +2041,7 @@ function commitMeetingNemo(source, socket) {
   });
 }
 $('meetingStart').onclick = async () => {
-  if (meetingRunning || meetingStopping || recorder || busy || finishing) return;
+  if (meetingRunning || meetingStopping || meetingRefining || recorder || busy || finishing) return;
   $('meetingSetupWhisper').hidden = true;
   $('meetingSetupNemo').hidden = true;
   $('meetingSetupDiarization').hidden = true;
@@ -2086,6 +2093,8 @@ $('meetingStart').onclick = async () => {
   $('meetingSetupNemo').hidden = true;
   $('meetingSetupDiarization').hidden = true;
   meetingPaused = false; meetingText = ''; meetingSegments = []; meetingQueue = Promise.resolve();
+  meetingFullPcm = []; meetingAudioPauses = [];
+  meetingTail = []; meetingSamples = 0; meetingLiveWords = []; meetingPeriodHeld = false;
   meetingStartedAt = 0;
   meetingNemoSockets = {};
   meetingNemoPartials = {};
@@ -2238,10 +2247,16 @@ $('meetingPause').onclick = () => {
   if (!meetingRunning || !meetingAudioContext) return;
   meetingPaused = !meetingPaused;
   if (meetingPaused) {
+    meetingAudioPauses.push({ from: Date.now() - meetingStartedAt, length: null });
+    // Der Rest bis zum Klick fehlt nur im Live-Text, nicht in der Erkennung nach dem Meeting.
+    if (meetingPcmSamples.length) meetingFullPcm.push(floatSamplesToPcm(meetingPcmSamples, meetingAudioContext.sampleRate));
+    meetingSamples += meetingPcmSamples.length;
+    meetingTail = [];
     meetingPcmSamples = [];
     for (const source of Object.keys(meetingPcmBySource)) meetingPcmBySource[source] = [];
   }
-  else meetingAudioContext.resume().catch(error => setMeetingStatus('Audio konnte nicht fortgesetzt werden: ' + error, true));
+  else closeMeetingAudioPause();
+  if (!meetingPaused) meetingAudioContext.resume().catch(error => setMeetingStatus('Audio konnte nicht fortgesetzt werden: ' + error, true));
   $('meetingPause').textContent = meetingPaused ? 'Fortsetzen' : 'Pause';
   pauseMeetingVideo(meetingPaused);
   setMeetingStatus(meetingPaused ? 'Pausiert' : ($('meetingEngine').value === 'nemotron-3.5'
@@ -2299,9 +2314,10 @@ async function runMeetingStop() {
     if (!meetingPaused && pending.length && meetingAudioContext) {
       const endOffsetMs = Math.max(0, Date.now() - meetingStartedAt);
       const startOffsetMs = Math.max(0, endOffsetMs - pending.length / meetingAudioContext.sampleRate * 1000);
-      await transcribeMeetingChunk(pending, {start:startOffsetMs, end:endOffsetMs});
+      await transcribeMeetingChunk(pending, {start:startOffsetMs, end:endOffsetMs}, true);
     }
     await meetingQueue;
+    restoreMeetingPeriod();
   }
   const video = await videoSaved;
   releaseMeetingCapture();
@@ -2321,6 +2337,8 @@ async function runMeetingStop() {
   $('meetingStart').disabled = false; $('meetingPause').disabled = true; $('meetingStop').disabled = true;
   $('meetingPause').textContent = 'Pause';
   setMeetingStatus(stopError ? `Meeting beendet, aber nicht alles konnte abgeschlossen werden: ${stopError}` : `Meeting beendet.${videoNote}`, Boolean(stopError));
+  // Läuft absichtlich weiter, nachdem das Meeting beendet ist; beim Schließen der App bleibt der Live-Text.
+  if (!quitting && !stopError) refineMeetingTranscript(videoNote).catch(error => console.error(error));
 }
 $('meetingSetupNemo').onclick = () => nemoRuntimeInstalled
   ? installNemoModel($('meetingSetupNemo'), 'nemotron-3.5')
@@ -2359,7 +2377,7 @@ $('speakerRenameForm').addEventListener('submit', event => {
   $('speakerRenameDialog').close();
   renderMeetingTranscript();
 });
-async function storeMeeting() {
+async function storeMeeting(model = $('meetingEngine').value) {
   let srt = '';
   orderedMeetingSegments().forEach((s, i) => {
     const speaker = s.speakerLabel ? `${s.speakerLabel}: ` : '';
@@ -2367,8 +2385,9 @@ async function storeMeeting() {
     srt += `${i+1}\n${meetingStamp(at(s.startOffsetMs))} --> ${meetingStamp(at(s.endOffsetMs))}\n${speaker}${s.text}\n\n`;
   });
   const startedAt = meetingFilenameStem(meetingStartedAt);
-  await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt, videoPath: meetingVideoPath, model: $('meetingEngine').value });
+  const saved = await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt, videoPath: meetingVideoPath, model });
   await renderLib();
+  return saved;
 }
 $('meetingSave').onclick = async () => {
   if (!meetingText.trim()) return toast('Noch kein Meeting-Text vorhanden.');
@@ -2394,6 +2413,124 @@ $('meetingSave').onclick = async () => {
 })().catch(error => { console.error(error); setStatus('QuickRec konnte nicht vollständig gestartet werden: ' + (error?.message || error), 'err'); });
 
 /* ---------- Selbsttest (nur wenn QR_SELFTEST gesetzt ist) ---------- */
+/* ---------- Meeting: genaue Erkennung der ganzen Aufnahme nach dem Ende ---------- */
+// Nur ohne Sprechertrennung: Nemotron kennt die Sprecher, die ginge dabei verloren.
+let meetingRefining = false;
+
+function closeMeetingAudioPause() {
+  const open = meetingAudioPauses.at(-1);
+  if (open && open.length === null) open.length = Date.now() - meetingStartedAt - open.from;
+}
+/** Zeit im Ton (ohne Pausen) → Zeit seit Meeting-Beginn. */
+function meetingWallOffset(audioMs) {
+  return meetingAudioPauses.reduce((ms, pause) => ms >= pause.from ? ms + (pause.length || 0) : ms, audioMs);
+}
+function parseSrtCues(srt) {
+  const ms = (h, m, s, rest) => ((+h * 60 + +m) * 60 + +s) * 1000 + +rest;
+  return [...srt.matchAll(/(\d+):(\d+):(\d+),(\d+) --> (\d+):(\d+):(\d+),(\d+)\r?\n(.+)/g)]
+    .map(c => ({ start: ms(c[1], c[2], c[3], c[4]), end: ms(c[5], c[6], c[7], c[8]), text: c[9].trim() }));
+}
+function joinPcm(parts) {
+  const all = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  parts.reduce((at, part) => { all.set(part, at); return at + part.length; }, 0);
+  return all;
+}
+async function refineMeetingTranscript(videoNote) {
+  const model = $('normalModel').value, startedAt = meetingStartedAt, videoPath = meetingVideoPath;
+  if (!meetingFullPcm.length || $('meetingEngine').value === 'nemotron-3.5' || !whisperReady || !meetingText.trim()) return;
+  if (trBusy) return setMeetingStatus(`Meeting beendet.${videoNote} Es läuft gerade eine andere Transkription, deshalb bleibt der Live-Text.`);
+  const pcm = joinPcm(meetingFullPcm);
+  meetingFullPcm = [];
+  meetingRefining = true; trBusy = 'meeting';
+  // Ein neues Meeting würde Text und Zeiten überschreiben, die hier noch gebraucht werden.
+  $('meetingStart').disabled = true; $('meetingRefineCancel').hidden = false;
+  setMeetingStatus(`Meeting beendet.${videoNote} Genaue Transkription läuft … Bis sie fertig ist, siehst du den Live-Text.`);
+  try {
+    const srt = await invoke('transcribe_meeting', pcm, { headers: { 'x-lang': $('langSel').value, 'x-model': model } });
+    const cues = parseSrtCues(srt);
+    if (!cues.length) throw new Error('Keine Sprache erkannt.');
+    meetingSegments = cues.map(cue => {
+      const startOffsetMs = meetingWallOffset(cue.start), endOffsetMs = meetingWallOffset(cue.end);
+      return { speakerId:'final', speakerLabel:'', text:cue.text, startOffsetMs, endOffsetMs,
+        startTime:startedAt + startOffsetMs, endTime:startedAt + endOffsetMs, final:true };
+    });
+    renderMeetingTranscript();
+    if (videoPath) {
+      const saved = await storeMeeting(model);
+      await invoke('meeting_words', pcm, { headers: { 'x-path': encodeURIComponent(saved.path) } });
+      await renderLib();
+      if (current?.path === saved.path) await showResult(saved);
+    }
+    setMeetingStatus(`Meeting beendet.${videoNote} Genaues Transkript ${videoPath ? 'gespeichert' : 'fertig'}.`);
+  } catch (error) {
+    const reason = String(error?.message || error);
+    setMeetingStatus(reason === 'abgebrochen'
+      ? `Meeting beendet.${videoNote} Abgebrochen, der Live-Text bleibt.`
+      : `Meeting beendet.${videoNote} Genaue Transkription fehlgeschlagen, der Live-Text bleibt: ${reason}`, reason !== 'abgebrochen');
+  } finally {
+    meetingRefining = false; trBusy = null;
+    $('meetingStart').disabled = false; $('meetingRefineCancel').hidden = true;
+  }
+}
+$('meetingRefineCancel').onclick = () => invoke('transcribe_cancel');
+
+/* ---------- Live-Vorschau mit überlappenden Abschnitten (Cohere Nano) ---------- */
+// Jeder Abschnitt ersetzt alles ab 1 s vor seinem Beginn: So verschwinden falsche Wörter und Punkte an den Grenzen.
+async function transcribeOverlapped(samples, pcm, final) {
+  const rate = meetingAudioContext.sampleRate;
+  const context = meetingTail;
+  const sectionStart = meetingSamples / rate * 1000, sectionEnd = sectionStart + samples.length / rate * 1000;
+  const contextMs = context.length / rate * 1000;
+  meetingSamples += samples.length;
+  meetingTail = samples.slice(-Math.round(rate * 2));
+  const audio = joinPcm([floatSamplesToPcm(context, rate), pcm]);
+  if (audio.byteLength < 32000) return;
+  meetingQueue = meetingQueue.then(async () => {
+    try {
+      setMeetingStatus('Audio wird lokal verarbeitet …');
+      const words = JSON.parse(await invoke('transcribe_live_chunk', audio, { headers: { 'x-lang': $('langSel').value, 'x-model': $('meetingEngine').value, 'x-words': '1' } }) || '[]')
+        .map(([start, end, word]) => ({ start: start + sectionStart - contextMs, end: end + sectionStart - contextMs, word }));
+      if (words.length) replaceMeetingTail(words, contextMs ? sectionStart - 1000 : sectionStart, sectionEnd, final);
+      if (meetingRunning) setMeetingStatus(meetingPaused ? 'Pausiert' : `Läuft · ${chunkEngineName()}, abschnittsweise`);
+    } catch (error) {
+      setMeetingStatus(`Live-Transkription fehlgeschlagen: ${error?.message || String(error)}`, true);
+    }
+  });
+  await meetingQueue;
+}
+function replaceMeetingTail(words, cut, sectionEnd, final) {
+  const later = word => (word.start + word.end) / 2 >= cut;
+  const added = words.filter(later), last = added.at(-1);
+  // Ein Punkt am Abschnittsende ist meist nur die Schnittkante; der nächste Abschnitt entscheidet.
+  meetingPeriodHeld = !final && Boolean(last) && sectionEnd - last.end < 350 && last.word.endsWith('.');
+  if (meetingPeriodHeld) last.word = last.word.slice(0, -1);
+  meetingLiveWords = [...meetingLiveWords.filter(word => !later(word)), ...added];
+  showMeetingLiveWords();
+}
+function showMeetingLiveWords() {
+  const speaker = meetingSpeaker('mixed', {});
+  meetingSegments = [];
+  for (const { start, end, word } of meetingLiveWords) {
+    const startOffsetMs = Math.max(0, meetingWallOffset(start)), endOffsetMs = Math.max(startOffsetMs, meetingWallOffset(end));
+    const open = meetingSegments.at(-1);
+    if (open && startOffsetMs <= open.endOffsetMs + 800) {
+      open.text = joinMeetingText(open.text, word);
+      open.endOffsetMs = Math.max(open.endOffsetMs, endOffsetMs);
+      open.endTime = meetingStartedAt + open.endOffsetMs;
+    } else {
+      meetingSegments.push({ speakerId: speaker.id, speakerLabel: speaker.label, text: word, startOffsetMs, endOffsetMs,
+        startTime: meetingStartedAt + startOffsetMs, endTime: meetingStartedAt + endOffsetMs, approximate: true });
+    }
+  }
+  renderMeetingTranscript();
+}
+/** Endet das Meeting ohne letzten Abschnitt, gehört der zurückgehaltene Punkt wieder hin. */
+function restoreMeetingPeriod() {
+  if (!meetingPeriodHeld || !meetingLiveWords.length) return;
+  meetingPeriodHeld = false;
+  meetingLiveWords.at(-1).word += '.';
+  showMeetingLiveWords();
+}
 /** Geöffnetes Video abspielen: gesprochenes Wort markiert, Untertitel sichtbar und abschaltbar? */
 async function selftestPlayback(sleep) {
   for (let i = 0; i < 50 && !syncData; i++) await sleep(100);

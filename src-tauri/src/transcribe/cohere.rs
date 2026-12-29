@@ -103,7 +103,7 @@ fn cues_to_result(cues: &[(u64, u64, String)]) -> (String, String) {
 
 /// Kurzer Meeting-Abschnitt mit einem Cohere-Modell. Bewusst auf dem Prozessor: Bei wenigen Sekunden Ton kostet der Start der
 /// Grafikkarte mehr, als sie spart. Ohne `Job` und Fortschritt, damit eine parallele Dateitranskription unberührt bleibt.
-async fn cohere_live_text(app: &AppHandle, model_id: &str, wav: &Path, lang: &str) -> Result<String, String> {
+async fn cohere_live_text(app: &AppHandle, model_id: &str, wav: &Path, lang: &str, with_words: bool) -> Result<String, String> {
     let spec = cohere_spec(model_id).ok_or_else(|| format!("Unbekanntes Modell: {model_id}"))?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut cmd = crate::hidden_command(exe);
@@ -115,7 +115,17 @@ async fn cohere_live_text(app: &AppHandle, model_id: &str, wav: &Path, lang: &st
         eprintln!("transcribe.cpp (live): {}", String::from_utf8_lossy(&output.stderr));
         return Err("Live-Segment konnte nicht erkannt werden.".into());
     }
-    Ok(live_text(&String::from_utf8_lossy(&output.stdout)))
+    let output = String::from_utf8_lossy(&output.stdout);
+    if with_words { serde_json::to_string(&live_words(&output)).map_err(|e| e.to_string()) } else { Ok(live_text(&output)) }
+}
+
+/// Wörter mit Zeiten ab Beginn des Abschnitts. Ohne Wortzeiten gilt für jedes Wort der ganze Abschnitt.
+fn live_words(output: &str) -> Vec<(u64, u64, String)> {
+    output.lines().filter_map(|line| serde_json::from_str::<crate::asr_worker::Piece>(line).ok())
+        .flat_map(|piece| {
+            if !piece.words.is_empty() { return piece.words; }
+            piece.text.split_whitespace().map(|word| (piece.start, piece.end, word.to_string())).collect()
+        }).collect()
 }
 
 fn live_text(output: &str) -> String {

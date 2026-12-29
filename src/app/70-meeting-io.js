@@ -45,8 +45,10 @@ async function connectNemo(url, source) {
   throw new Error(`NeMo-Speech.cpp wurde nicht rechtzeitig bereit${lastError ? `: ${lastError.message}` : '.'}`);
 }
 const chunkEngineName = () => COHERE_LIVE[$('meetingEngine').value] || 'Whisper Small';
-async function transcribeMeetingChunk(samples, fallbackRange = null) {
+async function transcribeMeetingChunk(samples, fallbackRange = null, final = false) {
   const pcm = floatSamplesToPcm(samples, meetingAudioContext.sampleRate);
+  meetingFullPcm.push(pcm);
+  if ($('meetingEngine').value === 'cohere-transcribe-2-nano') return transcribeOverlapped(samples, pcm, final);
   if (pcm.byteLength < 32000) return;
   const endOffsetMs = fallbackRange?.end ?? Math.max(0, Date.now() - meetingStartedAt);
   const startOffsetMs = fallbackRange?.start ?? Math.max(0, endOffsetMs - samples.length / meetingAudioContext.sampleRate * 1000);
@@ -102,7 +104,7 @@ function commitMeetingNemo(source, socket) {
   });
 }
 $('meetingStart').onclick = async () => {
-  if (meetingRunning || meetingStopping || recorder || busy || finishing) return;
+  if (meetingRunning || meetingStopping || meetingRefining || recorder || busy || finishing) return;
   $('meetingSetupWhisper').hidden = true;
   $('meetingSetupNemo').hidden = true;
   $('meetingSetupDiarization').hidden = true;
@@ -154,6 +156,8 @@ $('meetingStart').onclick = async () => {
   $('meetingSetupNemo').hidden = true;
   $('meetingSetupDiarization').hidden = true;
   meetingPaused = false; meetingText = ''; meetingSegments = []; meetingQueue = Promise.resolve();
+  meetingFullPcm = []; meetingAudioPauses = [];
+  meetingTail = []; meetingSamples = 0; meetingLiveWords = []; meetingPeriodHeld = false;
   meetingStartedAt = 0;
   meetingNemoSockets = {};
   meetingNemoPartials = {};
@@ -306,10 +310,16 @@ $('meetingPause').onclick = () => {
   if (!meetingRunning || !meetingAudioContext) return;
   meetingPaused = !meetingPaused;
   if (meetingPaused) {
+    meetingAudioPauses.push({ from: Date.now() - meetingStartedAt, length: null });
+    // Der Rest bis zum Klick fehlt nur im Live-Text, nicht in der Erkennung nach dem Meeting.
+    if (meetingPcmSamples.length) meetingFullPcm.push(floatSamplesToPcm(meetingPcmSamples, meetingAudioContext.sampleRate));
+    meetingSamples += meetingPcmSamples.length;
+    meetingTail = [];
     meetingPcmSamples = [];
     for (const source of Object.keys(meetingPcmBySource)) meetingPcmBySource[source] = [];
   }
-  else meetingAudioContext.resume().catch(error => setMeetingStatus('Audio konnte nicht fortgesetzt werden: ' + error, true));
+  else closeMeetingAudioPause();
+  if (!meetingPaused) meetingAudioContext.resume().catch(error => setMeetingStatus('Audio konnte nicht fortgesetzt werden: ' + error, true));
   $('meetingPause').textContent = meetingPaused ? 'Fortsetzen' : 'Pause';
   pauseMeetingVideo(meetingPaused);
   setMeetingStatus(meetingPaused ? 'Pausiert' : ($('meetingEngine').value === 'nemotron-3.5'
@@ -367,9 +377,10 @@ async function runMeetingStop() {
     if (!meetingPaused && pending.length && meetingAudioContext) {
       const endOffsetMs = Math.max(0, Date.now() - meetingStartedAt);
       const startOffsetMs = Math.max(0, endOffsetMs - pending.length / meetingAudioContext.sampleRate * 1000);
-      await transcribeMeetingChunk(pending, {start:startOffsetMs, end:endOffsetMs});
+      await transcribeMeetingChunk(pending, {start:startOffsetMs, end:endOffsetMs}, true);
     }
     await meetingQueue;
+    restoreMeetingPeriod();
   }
   const video = await videoSaved;
   releaseMeetingCapture();
@@ -389,6 +400,8 @@ async function runMeetingStop() {
   $('meetingStart').disabled = false; $('meetingPause').disabled = true; $('meetingStop').disabled = true;
   $('meetingPause').textContent = 'Pause';
   setMeetingStatus(stopError ? `Meeting beendet, aber nicht alles konnte abgeschlossen werden: ${stopError}` : `Meeting beendet.${videoNote}`, Boolean(stopError));
+  // Läuft absichtlich weiter, nachdem das Meeting beendet ist; beim Schließen der App bleibt der Live-Text.
+  if (!quitting && !stopError) refineMeetingTranscript(videoNote).catch(error => console.error(error));
 }
 $('meetingSetupNemo').onclick = () => nemoRuntimeInstalled
   ? installNemoModel($('meetingSetupNemo'), 'nemotron-3.5')
@@ -427,7 +440,7 @@ $('speakerRenameForm').addEventListener('submit', event => {
   $('speakerRenameDialog').close();
   renderMeetingTranscript();
 });
-async function storeMeeting() {
+async function storeMeeting(model = $('meetingEngine').value) {
   let srt = '';
   orderedMeetingSegments().forEach((s, i) => {
     const speaker = s.speakerLabel ? `${s.speakerLabel}: ` : '';
@@ -435,8 +448,9 @@ async function storeMeeting() {
     srt += `${i+1}\n${meetingStamp(at(s.startOffsetMs))} --> ${meetingStamp(at(s.endOffsetMs))}\n${speaker}${s.text}\n\n`;
   });
   const startedAt = meetingFilenameStem(meetingStartedAt);
-  await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt, videoPath: meetingVideoPath, model: $('meetingEngine').value });
+  const saved = await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt, videoPath: meetingVideoPath, model });
   await renderLib();
+  return saved;
 }
 $('meetingSave').onclick = async () => {
   if (!meetingText.trim()) return toast('Noch kein Meeting-Text vorhanden.');

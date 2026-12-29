@@ -650,7 +650,7 @@ fn main() {
             set_phase, bubble_set, bubble_resize, quit, get_dir, set_dir, open_settings, close_settings, app_info,
             get_asr_settings, set_asr_settings,
             transcribe::whisper_status, transcribe::whisper_model_status, transcribe::whisper_model_install,
-            transcribe::whisper_setup, transcribe::transcribe, transcribe::transcribe_import, transcribe::transcribe_cancel,
+            transcribe::whisper_setup, transcribe::transcribe, transcribe::transcribe_meeting, transcribe::meeting_words, transcribe::transcribe_import, transcribe::transcribe_cancel,
             transcribe::read_transcript, transcribe::transcript_timeline, transcribe::open_transcript, transcribe::save_transcript, transcribe::transcript_edited,
             transcribe::model_catalog, transcribe::nemo_status, transcribe::nemo_install,
             transcribe::nemo_model_status, transcribe::nemo_model_install,
