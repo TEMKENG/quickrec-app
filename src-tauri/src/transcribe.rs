@@ -87,9 +87,9 @@ pub struct ModelInfo {
     selected_meeting: bool,
 }
 
-/// Ohne nutzbare Grafikkarte ist Parakeet auf dem Prozessor deutlich schneller als Whisper.
+/// Ohne nutzbare Grafikkarte ist Cohere Nano auf dem Prozessor am schnellsten und liefert Wortzeiten.
 fn recommend_for_cpu(models: &mut [ModelInfo]) {
-    for model in models.iter_mut().filter(|model| model.id == SHERPA_ID) {
+    for model in models.iter_mut().filter(|model| model.id == COHERE_NANO_ID) {
         model.status.push_str(" · für diesen PC empfohlen");
     }
 }

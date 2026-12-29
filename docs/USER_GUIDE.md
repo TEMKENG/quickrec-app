@@ -73,7 +73,7 @@ If a download is interrupted, start the installation again: it continues where i
 
 With an NVIDIA graphics card and the installed NVIDIA package of the local transcript AI, Whisper runs on the graphics card for recordings and files. Otherwise, and after any error, it uses the CPU. There is nothing to set.
 
-Without a usable NVIDIA graphics card, the model list marks Parakeet as **für diesen PC empfohlen**: on the CPU it is much faster than Whisper.
+Without a usable NVIDIA graphics card, the model list marks Cohere Transcribe 2 Nano as **für diesen PC empfohlen**: on the CPU it is the fastest of the models measured. It covers 14 languages.
 
 ![AI model settings](screenshots/settings-models.png)
 

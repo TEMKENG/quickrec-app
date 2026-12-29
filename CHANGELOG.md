@@ -21,7 +21,7 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ### Added
 
-- Without a usable NVIDIA graphics card, the model list recommends Parakeet.
+- Without a usable NVIDIA graphics card, the model list recommends Cohere Transcribe 2 Nano.
 
 ### Fixed
 
