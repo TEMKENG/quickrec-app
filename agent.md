@@ -21,7 +21,7 @@ Local Windows recording studio (Tauri v2, Rust 2021 MSVC, WebView2, bundler-free
 
 - **Four Tauri windows:** `main` (`index.html`, min 640×540), `settings` (`index.html?settings`, min 680×560), `bubble` (`bubble.html`), `bar` (`toolbar.html`); the last two are transparent always-on-top overlays.
 - **File names and persistence:** Recordings/meetings start with `YYYYMMDD_HHMM_Aufnahme` (collisions handled by Rust `free_name`; rename/delete sidecars together). Settings: `%APPDATA%\app.quickrec.desktop\settings.json` + `localStorage` (`quickrec`, `quickrecAppearance`).
-- **Deliberately NOT implemented (never claim it exists):** native WASAPI loopback capture (system audio uses `getDisplayMedia`), standalone meeting audio persistence (audio survives only in the optional meeting video), crash recovery, Parakeet live streaming, Apple Metal acceleration, AMD acceleration for Whisper, Parakeet or the transcript AI. Cohere inference has not been checked with the real model yet.
+- **Deliberately NOT implemented (never claim it exists):** native WASAPI loopback capture (system audio uses `getDisplayMedia`), standalone meeting audio persistence (audio survives only in the optional meeting video), crash recovery, Parakeet live streaming, Apple Metal acceleration, AMD acceleration for Whisper, Parakeet or the transcript AI. The large Cohere model has not been run yet.
 
 ## Build and checks
 

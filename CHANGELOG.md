@@ -16,6 +16,9 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
+- **Cohere Transcribe 2 Nano** has been tested with the real model and is no longer experimental. The large Cohere model remains experimental.
+- Fixed: Cohere no longer invents text where the recording is silent, such as with a muted microphone.
+
 ## [0.3.0] - 2026-12-29
 
 - Import a video with **Datei transkribieren** and play it in the library, with its transcript beside it. MP4, MOV, M4V, MKV and WebM are supported.
