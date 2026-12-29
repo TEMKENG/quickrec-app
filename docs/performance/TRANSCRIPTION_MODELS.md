@@ -69,6 +69,18 @@ Synthetic German speech (33.5 s, 71 words) cut into 4 s sections, one new proces
 
 Neither Cohere model returned text for speech-free sections (digital silence, a click, synthetic white and hum noise from -55 to -30 dB). Whisper Small invented text for silence and white noise. Whisper Small needed longer than the section lasts, so its live text falls behind during a long meeting. Real meetings with several speakers, keyboard noise or background voices have not been measured, and nor has a live meeting clicked through in the app.
 
+### Overlapped live sections and recognition after the meeting (29 December 2026)
+
+Whole app with a simulated microphone: 5 minutes of synthetic German speech with room noise (646 words), Cohere Nano live and after the meeting.
+
+| Version | Word errors | Spurious / missed sentence breaks |
+|---|---|---|
+| 0.4.0, live text | 25 | 32 / 3 |
+| 0.5.0, live text (2 s overlap, last second revised) | 4 | 0 / 3 |
+| 0.5.0, after the meeting | 3 | 0 / 2 |
+
+The final text was there 12 s after stopping. Nano on a one-hour file took 62 s on the GPU and 379 s on the CPU (0.3 % word errors). Real microphones, several speakers and dialect have not been measured.
+
 ## Whisper on the GPU without a download
 
 QuickRec installs the CPU build of whisper.cpp b5907. In a scratch copy, that `whisper-cli.exe` ran on the RTX 4060 after its `ggml*` files were replaced with those of the installed llama.cpp CUDA runtime (build 12973). Adding only `ggml-cuda.dll` did not work. This mixes files from two projects, so QuickRec accepts only this tested pair and otherwise uses the CPU. With hard-linked files, Whisper Small took 11.8 s and 8.7 s for the same 89.9 s of clean speech. The official CUDA package of whisper.cpp is 701 MB.
