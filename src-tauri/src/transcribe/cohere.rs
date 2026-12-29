@@ -3,7 +3,7 @@
 // Die Vulkan-Laufzeit nutzt jede Grafikkarte und rechnet ohne Treiber auf dem Prozessor.
 const COHERE_RUNTIME_URL: &str = "https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe-native-0.6.0-windows-x86_64-cpu-vulkan.tar.gz";
 const COHERE_RUNTIME_SHA256: &str = "d30604227513b5b6545544940806379b5d4e2349efd47265d4db6611cdab453f";
-const COHERE_NANO_ID: &str = "cohere-transcribe-2-nano";
+pub(crate) const COHERE_NANO_ID: &str = "cohere-transcribe-2-nano";
 const COHERE_LARGE_ID: &str = "cohere-transcribe-2";
 
 fn cohere_spec(id: &str) -> Option<WhisperModelSpec> {
@@ -28,6 +28,8 @@ fn cohere_runtime_ready(app: &AppHandle) -> bool { cohere_runtime(app).join("tra
 fn cohere_model_installed(app: &AppHandle, id: &str) -> bool {
     cohere_spec(id).is_some_and(|spec| sherpa_file_ok(&cohere_dir(app).join(spec.file), spec.size))
 }
+
+pub(crate) fn cohere_nano_ready(app: &AppHandle) -> bool { cohere_runtime_ready(app) && cohere_model_installed(app, COHERE_NANO_ID) }
 
 async fn install_cohere(app: &AppHandle, id: &str) -> Result<(), String> {
     let spec = cohere_spec(id).ok_or_else(|| format!("Unbekanntes Modell: {id}"))?;

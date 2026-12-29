@@ -53,8 +53,35 @@ struct Settings {
     model_download_directory: Option<String>,
     #[serde(default)]
     transcript_ai_model: Option<String>,
+    /// Cohere Nano wurde schon einmal zum Standard gemacht; danach gilt nur noch die Auswahl des Nutzers.
+    #[serde(default)]
+    cohere_default_applied: bool,
 }
 struct Cfg(Mutex<Settings>);
+
+impl Settings {
+    /// Das beste Modell wird einmalig Standard, sobald es installiert ist → true, wenn sich etwas geändert hat.
+    fn prefer_cohere(&mut self, installed: bool) -> bool {
+        if !installed || self.cohere_default_applied { return false; }
+        self.default_transcription_model = Some(transcribe::COHERE_NANO_ID.into());
+        self.cohere_default_applied = true;
+        true
+    }
+}
+
+/// Nach der Installation und beim Start aufrufen (das Modell kann auch schon vorher da gewesen sein).
+pub(crate) fn prefer_installed_cohere(app: &AppHandle) {
+    let mut s = app.state::<Cfg>().0.lock().unwrap().clone();
+    if !s.prefer_cohere(transcribe::cohere_nano_ready(app)) { return; }
+    let f = settings_file(app);
+    // Eine unlesbare Datei nicht überschreiben.
+    if fs::read_to_string(&f).is_ok_and(|t| serde_json::from_str::<Settings>(&t).is_err()) { return; }
+    let _ = fs::create_dir_all(f.parent().unwrap());
+    match fs::write(&f, serde_json::to_string_pretty(&s).unwrap()) {
+        Ok(()) => *app.state::<Cfg>().0.lock().unwrap() = s,
+        Err(error) => eprintln!("Standardmodell konnte nicht gespeichert werden: {error}"),
+    }
+}
 
 fn settings_file(app: &AppHandle) -> PathBuf { app.path().app_config_dir().expect("config").join("settings.json") }
 fn default_dir(app: &AppHandle) -> PathBuf {
@@ -74,6 +101,7 @@ fn load_settings() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri::plugin::Builder::new("quickrec-settings").setup(|app, _| {
         let s: Settings = fs::read_to_string(settings_file(app)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         app.manage(Cfg(Mutex::new(s)));
+        prefer_installed_cohere(app);
         allow_preview(app, &rec_dir(app));
         Ok(())
     }).build()
@@ -645,6 +673,7 @@ mod tests {
     fn old_settings_load_and_keep_the_ai_model_optional() {
         let old: Settings = serde_json::from_str(r#"{"dir":"C:\\x","language":"de"}"#).unwrap();
         assert_eq!(old.transcript_ai_model, None);
+        assert!(!old.cohere_default_applied);
         let new = Settings { transcript_ai_model: Some("qwen2.5-1.5b".into()), ..old };
         let back: Settings = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
         assert_eq!(back.transcript_ai_model.as_deref(), Some("qwen2.5-1.5b"));
@@ -684,5 +713,17 @@ mod tests {
         fs::write(dir.join(format!("{base}.mp4")), "recording").unwrap();
         assert_eq!(free_meeting_stem(&dir, base), "20260512_1435_Aufnahme (2)");
         fs::remove_dir_all(PathBuf::from(dir)).unwrap();
+    }
+
+    #[test]
+    fn cohere_becomes_the_default_once_and_later_choices_stay() {
+        let mut s = Settings { default_transcription_model: Some("sherpa-parakeet-v3".into()), ..Default::default() };
+        assert!(!s.prefer_cohere(false));
+        assert_eq!(s.default_transcription_model.as_deref(), Some("sherpa-parakeet-v3"));
+        assert!(s.prefer_cohere(true));
+        assert_eq!(s.default_transcription_model.as_deref(), Some("cohere-transcribe-2-nano"));
+        s.default_transcription_model = Some("whisper-small".into());
+        assert!(!s.prefer_cohere(true));
+        assert_eq!(s.default_transcription_model.as_deref(), Some("whisper-small"));
     }
 }

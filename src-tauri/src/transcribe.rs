@@ -264,7 +264,7 @@ pub async fn whisper_setup(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub async fn whisper_model_install(app: AppHandle, model: String) -> Result<(), String> {
     if model == SHERPA_ID { install_sherpa(&app).await?; }
-    else if cohere_spec(&model).is_some() { install_cohere(&app, &model).await?; }
+    else if cohere_spec(&model).is_some() { install_cohere(&app, &model).await?; crate::prefer_installed_cohere(&app); }
     else { install_whisper_model(&app, &model).await?; }
     emit_models_changed(&app)
 }
