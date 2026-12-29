@@ -77,8 +77,10 @@ struct Progress {
 pub struct Status {
     model_installed: bool,
     cpu_runtime_installed: bool,
-    /// NVIDIA-GPU vorhanden, aber Runtime oder CUDA-Bibliotheken fehlen noch
+    /// NVIDIA-GPU nutzbar, aber Runtime oder CUDA-Bibliotheken fehlen noch
     gpu_setup_available: bool,
+    /// NVIDIA-GPU vorhanden, aber für CUDA nicht nutzbar
+    gpu_hint: Option<&'static str>,
     gpu_setup_size: u64,
     model_size: u64,
     selected: &'static str,
@@ -210,10 +212,12 @@ pub async fn transcript_ai_status(app: AppHandle) -> Result<Status, String> {
     for model in &MODELS {
         models.push(ModelInfo { id: model.id, label: model.label, size: model.size, installed: model_installed(&app, model)? });
     }
+    let gpu = gpu(&app);
     Ok(Status {
         model_installed: model_installed(&app, selected)?,
         cpu_runtime_installed: cpu_server_path(&app)?.is_file(),
-        gpu_setup_available: !cuda_ready(&app)? && has_nvidia_gpu(),
+        gpu_setup_available: !cuda_ready(&app)? && gpu == Gpu::Usable,
+        gpu_hint: (gpu == Gpu::Unusable).then_some(GPU_HINT),
         gpu_setup_size: if cuda_server_path(&app)?.is_file() { CUDART_SIZE } else { CUDART_SIZE + CUDA_RUNTIME_SIZE },
         model_size: selected.size,
         selected: selected.id,
@@ -291,27 +295,61 @@ async fn download_verified(
         .map_err(|e| format!("{kind}-Datei konnte nicht aktiviert werden: {e}"))
 }
 
-/// Ordner der CUDA-Laufzeit, falls eine NVIDIA-Karte und alle Bibliotheken vorhanden sind.
+/// Kleinster NVIDIA-Treiber unter Windows für CUDA 12.4 (Release Notes des CUDA Toolkit 12.4).
+const MIN_CUDA_DRIVER: (u32, u32) = (551, 61);
+const GPU_HINT: &str = "Die NVIDIA-Grafikkarte ist für CUDA nicht nutzbar. Ein aktueller NVIDIA-Treiber kann helfen.";
+
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Gpu { Missing, Unusable, Usable }
+
+/// Eine installierte Laufzeit wird selbst gefragt; ohne sie entscheidet die Treiberversion über den Download.
+pub(crate) fn gpu(app: &AppHandle) -> Gpu {
+    static DRIVERS: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    let Some(drivers) = DRIVERS.get_or_init(nvidia_drivers) else { return Gpu::Missing };
+    let usable = match cuda_server_path(app) {
+        Ok(server) if cuda_ready(app).unwrap_or(false) => finds_cuda_device(&server),
+        _ => driver_supports_cuda(drivers),
+    };
+    if usable { Gpu::Usable } else { Gpu::Unusable }
+}
+
+/// Ordner der CUDA-Laufzeit, falls die NVIDIA-Karte nutzbar und alle Bibliotheken vorhanden sind.
 pub(crate) fn cuda_runtime(app: &AppHandle) -> Option<PathBuf> {
-    (cuda_ready(app).ok()? && has_nvidia_gpu()).then(|| ai_dir(app).ok().map(|dir| dir.join("runtime-cuda")))?
+    (cuda_ready(app).ok()? && gpu(app) == Gpu::Usable).then(|| ai_dir(app).ok().map(|dir| dir.join("runtime-cuda")))?
 }
 
-/// Einmal je Programmlauf prüfen; der Status wird bei jedem Modellwechsel mehrfach abgefragt.
-fn has_nvidia_gpu() -> bool {
-    static FOUND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *FOUND.get_or_init(detect_nvidia_gpu)
+/// Treiberversionen aller NVIDIA-Karten, `None` ohne NVIDIA.
+fn nvidia_drivers() -> Option<String> {
+    let output = crate::hidden_command("nvidia-smi")
+        .args(["--query-gpu=driver_version", "--format=csv,noheader"])
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    output.status.success().then(|| String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-fn detect_nvidia_gpu() -> bool {
-    let mut command = crate::hidden_command("nvidia-smi");
-    command
-        .args(["-L"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    command
-        .status()
-        .map(|status| status.success())
-        .unwrap_or(false)
+fn driver_supports_cuda(drivers: &str) -> bool {
+    drivers.lines().any(|line| {
+        let mut parts = line.trim().split('.').map(|part| part.parse::<u32>().ok());
+        matches!((parts.next().flatten(), parts.next().flatten()), (Some(major), Some(minor)) if (major, minor) >= MIN_CUDA_DRIVER)
+    })
+}
+
+/// Ohne nutzbares CUDA-Gerät startet llama-server trotzdem und rechnet still auf dem Prozessor.
+/// Nur ein Erfolg wird gemerkt, damit eine gerade erst entpackte Laufzeit erneut geprüft wird.
+fn finds_cuda_device(server: &Path) -> bool {
+    static FOUND: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if FOUND.load(Ordering::SeqCst) { return true; }
+    let found = crate::hidden_command(server)
+        .arg("--list-devices")
+        .output()
+        .is_ok_and(|output| lists_cuda_device(&String::from_utf8_lossy(&output.stdout)));
+    FOUND.store(found, Ordering::SeqCst);
+    found
+}
+
+fn lists_cuda_device(output: &str) -> bool {
+    output.lines().any(|line| line.trim_start().starts_with("CUDA0:"))
 }
 
 fn extract_runtime(archive_path: &Path, destination: &Path, marker: &str) -> Result<(), String> {
@@ -381,8 +419,12 @@ async fn install_cuda(app: &AppHandle) -> Result<(), String> {
 /// Nur die NVIDIA-Beschleunigung nachrüsten, etwa bei Installationen ohne CUDA-Bibliotheken.
 #[tauri::command]
 pub async fn transcript_ai_install_gpu(app: AppHandle, worker: State<'_, Worker>) -> Result<(), String> {
-    if !has_nvidia_gpu() { return Err("Es wurde keine NVIDIA-GPU gefunden.".into()); }
-    install_cuda(&app).await?;
+    match gpu(&app) {
+        Gpu::Missing => return Err("Es wurde keine NVIDIA-GPU gefunden.".into()),
+        Gpu::Unusable => return Err(GPU_HINT.into()),
+        Gpu::Usable => install_cuda(&app).await?,
+    }
+    if gpu(&app) != Gpu::Usable { return Err(GPU_HINT.into()); }
     let worker = worker.inner().clone();
     // Der CPU-Server weicht, damit die nächste Frage auf der GPU läuft.
     if worker.2.load(Ordering::SeqCst) == 0 { tauri::async_runtime::spawn_blocking(move || worker.stop()).await.map_err(|e| e.to_string())??; }
@@ -414,15 +456,15 @@ pub async fn transcript_ai_install(app: AppHandle) -> Result<(), String> {
         )
         .await?;
     }
-    if has_nvidia_gpu() {
-        if let Err(error) = install_cuda(&app).await
-        {
-            app.emit(
-                "transcript-ai-notice",
-                format!("NVIDIA-Runtime nicht verfügbar; CPU-Fallback bleibt aktiv: {error}"),
-            )
-            .map_err(|e| format!("Runtime-Hinweis konnte nicht gemeldet werden: {e}"))?;
+    let mut notice = None;
+    if gpu(&app) == Gpu::Usable {
+        if let Err(error) = install_cuda(&app).await {
+            notice = Some(format!("NVIDIA-Runtime nicht verfügbar; CPU-Fallback bleibt aktiv: {error}"));
         }
+    }
+    if notice.is_none() && gpu(&app) == Gpu::Unusable { notice = Some(GPU_HINT.to_string()); }
+    if let Some(notice) = notice {
+        app.emit("transcript-ai-notice", notice).map_err(|e| format!("Runtime-Hinweis konnte nicht gemeldet werden: {e}"))?;
     }
     app.emit("models-changed", ()).map_err(|e| format!("Lokales KI-Modell wurde installiert, Modellstatus konnte aber nicht aktualisiert werden: {e}"))
 }
@@ -574,7 +616,8 @@ async fn ensure_server(app: &AppHandle, worker: &Worker) -> Result<(u16, &'stati
         }
         emit_phase(&app, format!("{} wird gestartet …", selected.label), true);
         let cuda = cuda_server_path(&app)?;
-        let wants_cuda = has_nvidia_gpu() && cuda_ready(&app)?;
+        let gpu = gpu(&app);
+        let wants_cuda = gpu == Gpu::Usable && cuda_ready(&app)?;
         if wants_cuda {
             match start_server_blocking(&app, "cuda", cuda, model.clone(), selected.id) {
                 Ok(server) => {
@@ -590,7 +633,8 @@ async fn ensure_server(app: &AppHandle, worker: &Worker) -> Result<(u16, &'stati
             }
         }
         let server = start_server_blocking(&app, "cpu", cpu, model, selected.id).inspect_err(|error| emit_phase(&app, error.clone(), false))?;
-        emit_phase(&app, format!("{} ist bereit · {}", selected.label, backend_label(server.backend)), false);
+        let hint = if gpu == Gpu::Unusable { format!(" · {GPU_HINT}") } else { String::new() };
+        emit_phase(&app, format!("{} ist bereit · {}{hint}", selected.label, backend_label(server.backend)), false);
         let result = (server.port, server.backend);
         *running = Some(server);
         Ok(result)
@@ -909,7 +953,15 @@ pub async fn cleanup_transcript(
 
 #[cfg(test)]
 mod tests {
-    use super::{build_messages, compact_transcript, model_by_id, recent_history, split_transcript, ChatMessage, MODELS};
+    use super::{driver_supports_cuda, lists_cuda_device, build_messages, compact_transcript, model_by_id, recent_history, split_transcript, ChatMessage, MODELS};
+
+    #[test]
+    fn old_drivers_and_runtimes_without_a_device_count_as_unusable() {
+        assert!(driver_supports_cuda("551.61\n") && driver_supports_cuda("591.66\r\n"));
+        assert!(!driver_supports_cuda("551.23\n") && !driver_supports_cuda("472.12\n") && !driver_supports_cuda(""));
+        assert!(lists_cuda_device("Available devices:\n  CUDA0: NVIDIA GeForce RTX 4060 Laptop GPU (8187 MiB, 7096 MiB free)\n"));
+        assert!(!lists_cuda_device("Available devices:\n  (none)\n"));
+    }
 
     #[test]
     fn unknown_or_missing_model_choice_falls_back_to_the_default() {

@@ -78,7 +78,7 @@ async function refreshAiStatus(panel) {
     if (!aiPhaseBusy) panel.querySelector('[data-ai-progress]').hidden = context.installed;
     const line = panel.querySelector('[data-ai-status]');
     if (!aiPhaseBusy) line.textContent = context.installed
-      ? 'Lokal bereit'
+      ? status.gpu_hint ? `Lokal bereit · CPU. ${status.gpu_hint}` : 'Lokal bereit'
       : `Lokales Modell benötigt ca. ${Math.round(status.model_size / 1e6)} MB; CPU-Fallback und optionale NVIDIA-Runtime werden automatisch eingerichtet.`;
     line.title = 'Antworten entstehen auf deinem PC. Das Original bleibt unverändert. NVIDIA-CUDA wird bei vorhandener GPU genutzt.';
     syncAiPanel(panel);
