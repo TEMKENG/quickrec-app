@@ -9,6 +9,9 @@ async function syncTranscript() {
   if (path && $('player').getAttribute('src') && text) data = await invoke('transcript_timeline', { path, text });
   if (request !== syncRequest) return;
   syncData = data?.cues.length ? data : null;
+  // Whisper setzt Beitragsgrenzen ungenau; mit gemessenen Wörtern beginnt der Beitrag beim ersten Wort.
+  if (syncData) syncData.starts = syncData.cues.map((cue, i) => syncData.measured && syncData.words[i].length ? syncData.words[i][0][0] : cue.start);
+  updateCaptions();
   document.body.classList.toggle('synced', Boolean(syncData));
   $('trNow').hidden = true;
   $('trMirror').hidden = !editing;
@@ -34,16 +37,48 @@ function markRows(box, text) {
   if (box.id === 'trMirror') nodes.push('\n ');
   box.replaceChildren(...nodes);
 }
+/** Textstellen der Wörter eines Beitrags. Eine Uhrzeit oder ein Name davor zählt nicht mit. */
+function wordRanges(cue) {
+  const times = syncData.words[cue.dataset.cue], found = [...cue.textContent.matchAll(/\S+/g)];
+  return found.length < times.length ? [] : found.slice(found.length - times.length).map(match => [match.index, match.index + match[0].length]);
+}
+/** Das gerade gesprochene Wort hervorheben. Highlights ändern weder Text noch Auswahl. */
+let spokenKey = '';
+function markWord(cue, time) {
+  if (!window.Highlight) return;
+  let index = -1;
+  if (cue && syncData?.measured) {
+    const times = syncData.words[cue.dataset.cue];
+    index = times.findLastIndex(([start]) => start <= time);
+    // In einer längeren Sprechpause ist kein Wort „gerade gesprochen“.
+    if (index >= 0 && time > times[index][1] + 700) index = -1;
+  }
+  const key = index < 0 ? '' : `${cue.dataset.cue}:${index}`;
+  if (key === spokenKey && (!key || CSS.highlights.get('spoken')?.cue === cue)) return;
+  spokenKey = key;
+  const at = key && wordRanges(cue)[index];
+  if (!at) return void CSS.highlights.delete('spoken');
+  const range = new Range();
+  range.setStart(cue.firstChild, at[0]); range.setEnd(cue.firstChild, at[1]);
+  CSS.highlights.set('spoken', Object.assign(new Highlight(range), { cue }));
+}
+/** Während der Wiedergabe jedes Bild prüfen: timeupdate kommt nur etwa viermal pro Sekunde. */
+let syncFrame = 0;
+function followPlayback() {
+  syncPlayhead();
+  syncFrame = $('player').paused || $('player').ended ? 0 : requestAnimationFrame(followPlayback);
+}
 function syncPlayhead() {
   const editing = !$('trEditor').hidden, box = editing ? $('trMirror') : $('trText');
   const time = $('player').currentTime * 1000;
-  const index = syncData ? syncData.cues.findLastIndex(cue => cue.start <= time + 50) : -1;
+  const index = syncData ? syncData.starts.findLastIndex(start => start <= time + 50) : -1;
   const previous = box.querySelector('.cue.now');
   const now = syncData?.lines && index >= 0 ? box.querySelector(`[data-cue="${index}"]`) : null;
   // Ohne eindeutige Zuordnung nur den gesprochenen Untertitel nennen statt eine Zeile zu raten.
   $('trNow').hidden = !(syncData && !syncData.lines && index >= 0);
   if (!$('trNow').hidden) $('trNow').textContent = `Gerade gesprochen: ${syncData.cues[index].text}`;
   if (previous !== now) previous?.classList.remove('now');
+  markWord(editing ? null : now, time + 50);
   if (!now || previous === now) return;
   now.classList.add('now');
   const scroller = editing ? $('trEditor') : box;
@@ -53,6 +88,7 @@ function syncPlayhead() {
   }
 }
 for (const type of ['timeupdate', 'seeked']) $('player').addEventListener(type, syncPlayhead);
+$('player').addEventListener('play', () => { cancelAnimationFrame(syncFrame); followPlayback(); });
 for (const id of ['trText', 'trEditor']) for (const type of ['wheel', 'pointerdown']) $(id).addEventListener(type, () => { syncScrolledAt = Date.now(); }, { passive:true });
 $('trEditor').addEventListener('scroll', () => { $('trMirror').scrollTop = $('trEditor').scrollTop; });
 $('trEditor').addEventListener('input', () => {
@@ -66,5 +102,8 @@ $('trText').addEventListener('click', event => {
   const cue = event.target.closest('.cue');
   if (!cue || !syncData || !window.getSelection().isCollapsed) return;
   syncScrolledAt = 0;
-  $('player').currentTime = syncData.cues[cue.dataset.cue].start / 1000;
+  // Ein Klick auf ein Wort springt genau dorthin, sonst an den Anfang des Beitrags.
+  const caret = syncData.measured && document.caretPositionFromPoint?.(event.clientX, event.clientY);
+  const word = caret && caret.offsetNode === cue.firstChild ? wordRanges(cue).findIndex(([from, to]) => caret.offset >= from && caret.offset <= to) : -1;
+  $('player').currentTime = (word < 0 ? syncData.starts[cue.dataset.cue] : syncData.words[cue.dataset.cue][word][0]) / 1000;
 });

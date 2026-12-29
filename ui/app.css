@@ -499,6 +499,10 @@ body.synced .stage video { max-height: 38vh; }
 .cue { cursor: pointer; border-radius: var(--r-xs); }
 .tr-text .cue:hover { background: var(--ink-2); }
 .cue.now, .tr-text .cue.now:hover { background: var(--ink-4); }
+::highlight(spoken) { background-color: var(--bone); color: var(--ink-0); }
+/* Untertitel liegen immer auf Videobild, deshalb unabhängig vom hellen oder dunklen Design. */
+#player::cue { background: #000000c7; color: #fff; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+#player::cue(:future) { color: #ffffff94; }
 .tr-now { font-size: 13px; color: var(--bone); padding: 8px 12px; border-radius: var(--r); background: var(--ink-4); }
 .tr-now[hidden] { display: none; }
 .tr-edit-wrap { position: relative; display: grid; }
