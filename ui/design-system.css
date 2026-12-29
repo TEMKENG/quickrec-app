@@ -73,6 +73,8 @@ input[type=checkbox]:checked::before { transform: translateX(16px); background: 
 .btn.accent:not(:disabled):hover { background: var(--bone-hover); border-color: var(--bone-hover); }
 .btn.primary, .btn.danger { background: var(--tally); border-color: var(--tally); color: var(--tally-ink); }
 .btn.primary:not(:disabled):hover, .btn.danger:not(:disabled):hover { background: var(--tally-hover); border-color: var(--tally-hover); }
+.btn[aria-pressed=true] { background: var(--bone); border-color: var(--bone); color: var(--ink-0); }
+.btn[aria-pressed=true]:not(:disabled):hover { background: var(--bone-hover); border-color: var(--bone-hover); }
 .btn.ghost { border-color: transparent; color: var(--ash); }
 .btn.ghost:not(:disabled):hover { color: var(--bone); background: var(--ink-3); border-color: transparent; }
 .icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: var(--r-pill); border: 1px solid transparent; background: transparent; color: var(--ash); }
@@ -146,7 +148,7 @@ dialog form > div:last-child { display: flex; justify-content: flex-end; gap: 8p
 :root[data-motion=reduced] *, :root[data-motion=reduced] *::before, :root[data-motion=reduced] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 @media (forced-colors: active) {
-  .mode[aria-pressed=true], .tab.active, .nav-item.active, .shape.active, .model-tab.active { outline: 2px solid Highlight; }
+  .mode[aria-pressed=true], .btn[aria-pressed=true], .tab.active, .nav-item.active, .shape.active, .model-tab.active { outline: 2px solid Highlight; }
   input[type=checkbox] { appearance: auto; width: 18px; min-width: 18px; } input[type=checkbox]::before { display: none; }
   .btn, .icon-btn { border: 1px solid ButtonText; }
 }

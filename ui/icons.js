@@ -15,6 +15,7 @@ const QUICKREC_ICONS = {
  search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
  trash:'<path d="M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 13.5h10l1-13.5M10 10.5v6m4-6v6"/>',
  play:'<path d="M8 5.5v13l10.5-6.5z"/>',
+ captions:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 11.5h4M14 11.5h3M7 15h2.5M12.5 15H17"/>',
  text:'<path d="M6 3h8.5L19 7.5V21H6zM14 3v5h5M9 12.5h7M9 16.5h5"/>',
  mic:'<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5"/>',
  audio:'<path d="M3.5 9.5h4l5-4.5v14l-5-4.5h-4zM16.5 8.5a5 5 0 0 1 0 7M19.5 5.5a9 9 0 0 1 0 13"/>',
