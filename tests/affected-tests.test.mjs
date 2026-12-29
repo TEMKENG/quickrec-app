@@ -15,4 +15,6 @@ test('documentation and selection changes include their checks', () => {
   const commands = commandsFor(['docs/index.md', 'scripts/affected-tests.mjs']);
   assert.ok(commands.includes('python scripts/check_docs.py'));
   assert.ok(commands.includes('node --test tests/affected-tests.test.mjs'));
+  assert.ok(commandsFor(['zensical.toml']).includes('python scripts/check_docs.py'));
+  assert.ok(commandsFor(['scripts/secret-scan.mjs']).includes('node --test tests/secret-scan.test.mjs'));
 });

@@ -15,8 +15,9 @@ export function commandsFor(files) {
   const cargo = 'cargo test --manifest-path src-tauri/Cargo.toml --quiet';
   if (allRust) commands.push(cargo);
   else for (const filter of rust) commands.push(`${cargo} ${filter}`);
-  if (files.some(f => f.startsWith('docs/') || /^(agent|AGENTS|README|CHANGELOG)\.md$/.test(f))) commands.push('python scripts/check_docs.py');
-  if (files.some(f => f === 'scripts/affected-tests.mjs' || f.startsWith('tests/'))) commands.push('node --test tests/affected-tests.test.mjs');
+  if (files.some(f => f.startsWith('docs/') || f.startsWith('skills/') || ['zensical.toml', 'scripts/check_docs.py'].includes(f) || /^(agent|AGENTS|README|CHANGELOG)\.md$/.test(f))) commands.push('python scripts/check_docs.py');
+  if (files.some(f => f === 'scripts/affected-tests.mjs' || f === 'tests/affected-tests.test.mjs')) commands.push('node --test tests/affected-tests.test.mjs');
+  if (files.some(f => ['scripts/secret-scan.mjs', 'tests/secret-scan.test.mjs', '.secretlintrc.json'].includes(f))) commands.push('node --test tests/secret-scan.test.mjs');
   return commands;
 }
 function gitFiles(args) {
