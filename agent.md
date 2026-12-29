@@ -32,6 +32,7 @@ node tools/check-ui.mjs
 cargo check --manifest-path src-tauri/Cargo.toml
 cargo test --manifest-path src-tauri/Cargo.toml
 python scripts/check_docs.py
+npm run secret-scan
 # Isolated native E2E suite, Windows with a current build only ($env:CARGO_TARGET_DIR = "$env:TEMP\qrtarget"):
 # powershell -ExecutionPolicy Bypass -File tools/validate-ui.ps1
 ```

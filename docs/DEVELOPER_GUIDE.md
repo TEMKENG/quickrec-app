@@ -159,9 +159,10 @@ npm run test:smoke
 npm run test:affected
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 python scripts/check_docs.py
+npm run secret-scan
 ```
 
-`npm run test:affected` prints the commands that fit the current changes. Enable the pre-commit hook with `git config core.hooksPath .githooks`.
+`npm run test:affected` prints the commands that fit the current changes. `npm run secret-scan` looks for credentials in tracked and new files; `npm run secret-scan:history` checks every committed version and is required before a release. Enable the pre-commit hook with `git config core.hooksPath .githooks`.
 
 ### Native self-tests
 
