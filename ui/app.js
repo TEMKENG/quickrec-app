@@ -398,12 +398,14 @@ function meetingModelStatus(model) {
   }
   return model.status;
 }
-// Engines für gespeicherte Aufnahmen und Dateien (Batch); Meetings kennen nur Whisper Small und Nemotron.
+// Engines für gespeicherte Aufnahmen und Dateien (Batch); Meetings kennen Whisper Small, Cohere und Nemotron.
+const COHERE_LIVE = { 'cohere-transcribe-2-nano':'Cohere Transcribe 2 Nano', 'cohere-transcribe-2':'Cohere Transcribe 2' };
+const cohereLiveReady = id => modelCatalogCache.some(model => model.id === id && model.status.startsWith('installiert'));
 const isBatchModel = id => id.startsWith('whisper-') || id.startsWith('cohere-') || id === 'sherpa-parakeet-v3';
 function modelsForScope() {
   return modelCatalogCache.filter(model => modelScope === 'normal'
     ? isBatchModel(model.id)
-    : ['whisper-small', 'nemotron-3.5', 'nemotron-3-diarization'].includes(model.id));
+    : ['whisper-small', ...Object.keys(COHERE_LIVE), 'nemotron-3.5', 'nemotron-3-diarization'].includes(model.id));
 }
 function renderModelDetails() {
   const model = modelCatalogCache.find(item => item.id === $('modelChoice').value);
@@ -449,7 +451,7 @@ function renderModelDetails() {
   } else if (!installedBatch) {
     addButton('Modell installieren', {'whisper-install':model.id});
   } else {
-    addButton(selected ? 'Ausgewählt' : 'Als Standard wählen', {model:model.id, use:modelScope}, selected);
+    addButton(selected ? 'Ausgewählt' : modelScope === 'meeting' ? 'Als Meeting-Modell wählen' : 'Als Standard wählen', {model:model.id, use:modelScope}, selected);
   }
   details.append(title, status, description, facts, metadata, actions);
   root.appendChild(details);
@@ -485,6 +487,7 @@ async function refreshModels() {
       }
     }
     meeting.add(new Option('Whisper Small · abschnittsweise Live', 'whisper-small'));
+    for (const [id, name] of Object.entries(COHERE_LIVE)) meeting.add(new Option(`${name} · abschnittsweise Live`, id));
     meeting.add(new Option('NVIDIA Nemotron · Live-Streaming', 'nemotron-3.5'));
     const settings = await invoke('get_asr_settings');
     const savedNormal = settings.default_transcription_model || 'whisper-small';
@@ -525,6 +528,7 @@ function updateMeetingEngine() {
   const engine = $('meetingEngine');
   engine.replaceChildren();
   engine.add(new Option(`Whisper Small · ${whisperSmallReady ? 'installiert' : 'Installation erforderlich'}`, 'whisper-small'));
+  for (const [id, name] of Object.entries(COHERE_LIVE)) engine.add(new Option(`${name} · ${cohereLiveReady(id) ? 'installiert' : 'Installation erforderlich'}`, id));
   engine.add(new Option(`NVIDIA Nemotron · ${meetingModelStatus({id:'nemotron-3.5'})}`, 'nemotron-3.5'));
   engine.value = [...engine.options].some(option => option.value === model) ? model : 'whisper-small';
   const diarization = $('meetingDiarizationModel');
@@ -551,7 +555,7 @@ function updateMeetingModelControls() {
   if (!useNemo) {
     status.textContent = diarizationSelected
       ? 'Für die Live-Sprechertrennung Nemotron als Transkriptionsmodell wählen.'
-      : 'Whisper Small transkribiert abschnittsweise.';
+      : `${COHERE_LIVE[$('meetingEngine').value] || 'Whisper Small'} transkribiert abschnittsweise.`;
   } else if (!nemoRuntimeInstalled) {
     status.textContent = 'Die NVIDIA-Runtime fehlt. Installiere sie hier, um ASR- und Diarisierungsmodelle zu verwenden.';
   } else if (!nemoModelInstalled) {
@@ -727,7 +731,6 @@ async function listDevices() {
   window.dispatchEvent(new Event('quickrec:configuration'));
 }
 navigator.mediaDevices.addEventListener('devicechange', listDevices);
-
 /* ---------- Aufnahme ---------- */
 const getCam = () => navigator.mediaDevices.getUserMedia({ video: { deviceId: $('camSel').value ? { exact: $('camSel').value } : undefined, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
 const getMic = () => navigator.mediaDevices.getUserMedia({ audio: { deviceId: $('micSel').value ? { exact: $('micSel').value } : undefined, echoCancellation: true, noiseSuppression: true } });
@@ -1963,6 +1966,7 @@ async function connectNemo(url, source) {
   }
   throw new Error(`NeMo-Speech.cpp wurde nicht rechtzeitig bereit${lastError ? `: ${lastError.message}` : '.'}`);
 }
+const chunkEngineName = () => COHERE_LIVE[$('meetingEngine').value] || 'Whisper Small';
 async function transcribeMeetingChunk(samples, fallbackRange = null) {
   const pcm = floatSamplesToPcm(samples, meetingAudioContext.sampleRate);
   if (pcm.byteLength < 32000) return;
@@ -1971,9 +1975,9 @@ async function transcribeMeetingChunk(samples, fallbackRange = null) {
   meetingQueue = meetingQueue.then(async () => {
     try {
       setMeetingStatus('Audio wird lokal verarbeitet …');
-      const text = await invoke('transcribe_live_chunk', pcm, {headers:{'x-lang': $('langSel').value}});
+      const text = await invoke('transcribe_live_chunk', pcm, {headers:{'x-lang': $('langSel').value, 'x-model': $('meetingEngine').value}});
       if (text?.trim()) appendMeetingWords('mixed', [], text.trim(), {start:startOffsetMs, end:endOffsetMs});
-      if (meetingRunning) setMeetingStatus(meetingPaused ? 'Pausiert' : 'Läuft · Whisper Small, abschnittsweise');
+      if (meetingRunning) setMeetingStatus(meetingPaused ? 'Pausiert' : `Läuft · ${chunkEngineName()}, abschnittsweise`);
     } catch (error) {
       setMeetingStatus(`Live-Transkription fehlgeschlagen: ${error?.message || String(error)}`, true);
     }
@@ -2034,13 +2038,18 @@ $('meetingStart').onclick = async () => {
     setMeetingStatus('Die ausgewählte Sprechertrennung benötigt NVIDIA Nemotron. Wähle es als Transkriptionsmodell oder schalte die Sprechertrennung aus.', true);
     return;
   }
-  if (selectedModel !== 'whisper-small' && !useNemo) {
-    setMeetingStatus('Dieses Modell kann nicht für Live-Meetings verwendet werden. Wähle Whisper Small oder NVIDIA Nemotron.', true);
+  if (selectedModel !== 'whisper-small' && !COHERE_LIVE[selectedModel] && !useNemo) {
+    setMeetingStatus('Dieses Modell kann nicht für Live-Meetings verwendet werden. Wähle Whisper Small, Cohere oder NVIDIA Nemotron.', true);
     return;
   }
   if (selectedModel === 'whisper-small' && !whisperSmallReady) {
     setMeetingStatus('Whisper Small ist noch nicht eingerichtet. Ohne das installierte Modell kann QuickRec das Meeting nicht transkribieren.', true);
     $('meetingSetupWhisper').hidden = false;
+    return;
+  }
+  if (COHERE_LIVE[selectedModel] && !cohereLiveReady(selectedModel)) {
+    $('meetingModelSettings').open = true;
+    setMeetingStatus(`${COHERE_LIVE[selectedModel]} ist noch nicht installiert. Installiere es in den Einstellungen unter „KI-Modelle“, bevor du das Meeting startest.`, true);
     return;
   }
   if (useNemo && !nemoRuntimeInstalled) {
@@ -2193,7 +2202,7 @@ $('meetingStart').onclick = async () => {
       ? needsDiarization ? 'Läuft · getrennte Mikrofon-/Systemaudio-Spuren mit Live-Sprechertrennung'
         : source === 'mic' ? 'Läuft · NVIDIA Nemotron transkribiert live · Sprecher: Ich'
           : 'Läuft · NVIDIA Nemotron live · Sprechertrennung ausgeschaltet'
-      : 'Läuft · Whisper Small wird abschnittsweise lokal transkribiert');
+      : `Läuft · ${chunkEngineName()} wird abschnittsweise lokal transkribiert`);
   } catch (e) {
     meetingRunning = false;
     await abortMeetingVideo().catch(error => console.error(error));
@@ -2230,7 +2239,7 @@ $('meetingPause').onclick = () => {
       : $('meetingDiarizationModel').value === 'nemotron-3-diarization' && nemoDiarizationInstalled
         ? 'Läuft · NVIDIA Nemotron live mit Sprechertrennung'
         : 'Läuft · NVIDIA Nemotron live · Sprechertrennung ausgeschaltet')
-    : 'Läuft · Whisper Small wird abschnittsweise lokal transkribiert'));
+    : `Läuft · ${chunkEngineName()} wird abschnittsweise lokal transkribiert`));
 };
 let meetingStopping = null;
 function stopMeeting() {

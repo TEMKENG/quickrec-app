@@ -110,8 +110,8 @@ pub async fn model_catalog(app: AppHandle) -> Result<Vec<ModelInfo>, String> {
         ModelInfo { id:"whisper-large-v3", name:"Whisper Large V3", provider:"OpenAI / whisper.cpp", description:"Höhere Transkriptionsqualität; Q5_0-Quantisierung (ca. 1,1 GB).", languages:"Mehrsprachig", normal:true, streaming:false, execution:"Lokal", license:"MIT", hardware:"Mehr RAM/VRAM empfohlen", status: if large_v3 {"installiert · Q5_0".into()} else {"nicht installiert · Q5_0".into()}, selected_normal:normal=="whisper-large-v3", selected_meeting:false },
         ModelInfo { id:"whisper-large-v3-turbo", name:"Whisper Large V3 Turbo", provider:"OpenAI / whisper.cpp", description:"Schnellere Large-V3-Variante; Q5_0-Quantisierung (ca. 575 MB).", languages:"Mehrsprachig", normal:true, streaming:false, execution:"Lokal", license:"MIT", hardware:"Mehr RAM/VRAM empfohlen", status: if large_v3_turbo {"installiert · Q5_0".into()} else {"nicht installiert · Q5_0".into()}, selected_normal:normal=="whisper-large-v3-turbo", selected_meeting:false },
         ModelInfo { id:SHERPA_ID, name:"Parakeet TDT 0.6B V3", provider:"NVIDIA / sherpa-onnx", description:"Mehrsprachige Transkription gespeicherter Aufnahmen und Dateien; int8-Modell, einmalig ca. 705 MB. Die Sprache wird automatisch erkannt.", languages:"25 europäische Sprachen", normal:true, streaming:false, execution:"Lokal", license:"CC BY 4.0", hardware:"CPU", status: if sherpa {"installiert · int8".into()} else {"nicht installiert · int8".into()}, selected_normal:normal==SHERPA_ID, selected_meeting:false },
-        ModelInfo { id:COHERE_NANO_ID, name:"Cohere Transcribe 2 Nano", provider:"Cohere / transcribe.cpp", description:"Schnell, mit genauen Wortzeiten. Laut Hersteller auf Deutsch etwa so genau wie Whisper Large V3 Turbo; einmalig ca. 546 MB.", languages:"14 Sprachen, darunter Deutsch, Englisch und Französisch", normal:true, streaming:false, execution:"Lokal", license:"Apache 2.0", hardware:"Grafikkarte über Vulkan, sonst CPU", status: if cohere_runtime_ready(&app) && cohere_model_installed(&app, COHERE_NANO_ID) {"installiert".into()} else {"nicht installiert".into()}, selected_normal:normal==COHERE_NANO_ID, selected_meeting:false },
-        ModelInfo { id:COHERE_LARGE_ID, name:"Cohere Transcribe 2", provider:"Cohere / transcribe.cpp", description:"Experimentell, noch nicht mit dem echten Modell getestet. Laut Hersteller deutlich genauer als Whisper; einmalig ca. 1,9 GB.", languages:"14 Sprachen, darunter Deutsch, Englisch und Französisch", normal:true, streaming:false, execution:"Lokal", license:"Apache 2.0", hardware:"Grafikkarte über Vulkan, sonst CPU", status: if cohere_runtime_ready(&app) && cohere_model_installed(&app, COHERE_LARGE_ID) {"installiert".into()} else {"nicht installiert".into()}, selected_normal:normal==COHERE_LARGE_ID, selected_meeting:false },
+        ModelInfo { id:COHERE_NANO_ID, name:"Cohere Transcribe 2 Nano", provider:"Cohere / transcribe.cpp", description:"Schnell, mit genauen Wortzeiten. Laut Hersteller auf Deutsch etwa so genau wie Whisper Large V3 Turbo; einmalig ca. 546 MB.", languages:"14 Sprachen, darunter Deutsch, Englisch und Französisch", normal:true, streaming:false, execution:"Lokal", license:"Apache 2.0", hardware:"Grafikkarte über Vulkan, sonst CPU", status: if cohere_runtime_ready(&app) && cohere_model_installed(&app, COHERE_NANO_ID) {"installiert".into()} else {"nicht installiert".into()}, selected_normal:normal==COHERE_NANO_ID, selected_meeting:meeting==COHERE_NANO_ID },
+        ModelInfo { id:COHERE_LARGE_ID, name:"Cohere Transcribe 2", provider:"Cohere / transcribe.cpp", description:"Experimentell, noch nicht mit dem echten Modell getestet. Laut Hersteller deutlich genauer als Whisper; einmalig ca. 1,9 GB.", languages:"14 Sprachen, darunter Deutsch, Englisch und Französisch", normal:true, streaming:false, execution:"Lokal", license:"Apache 2.0", hardware:"Grafikkarte über Vulkan, sonst CPU", status: if cohere_runtime_ready(&app) && cohere_model_installed(&app, COHERE_LARGE_ID) {"installiert".into()} else {"nicht installiert".into()}, selected_normal:normal==COHERE_LARGE_ID, selected_meeting:meeting==COHERE_LARGE_ID },
         ModelInfo { id:"nemotron-3.5", name:"Nemotron 3.5 ASR Streaming 0.6B", provider:"NVIDIA / NeMo-Speech.cpp", description:"Native Streaming-ASR mit 160-ms-Audiochunks und niedriger Latency.", languages:"40 Sprachlokale", normal:true, streaming:true, execution:"Lokal", license:"OpenMDW-1.1", hardware:"CPU oder CUDA/Vulkan je Runtime-Build", status:"Runtime nicht geprüft".into(), selected_normal:normal=="nemotron-3.5", selected_meeting:meeting=="nemotron-3.5" },
         ModelInfo { id:"nemotron-3-diarization", name:"Nemotron 3 Diarization", provider:"NVIDIA / NeMo-Speech.cpp", description:"Streaming-Sprechertrennung für bis zu acht Sprecher; benötigt das zusätzliche Diarisierungsmodell.", languages:"Mehrsprachig", normal:false, streaming:false, execution:"Lokal", license:"NVIDIA Open Model License (OpenMDW 1.1)", hardware:"Zusätzlicher Modellcache; GPU empfohlen", status:"Runtime nicht geprüft".into(), selected_normal:false, selected_meeting:false },
     ];
@@ -512,12 +512,17 @@ include!("transcribe/words.rs");
 include!("transcribe/cohere.rs");
 include!("transcribe/whisper_gpu.rs");
 
-/// Kurzes Live-Segment mit dem aktuell bestehenden Whisper-Small-Modell transkribieren.
+/// Kurzes Live-Segment mit Whisper Small (ohne `x-model`) oder einem Cohere-Modell transkribieren.
 /// Diese Methode ist abschnittsbasiert und wird bewusst nicht als natives Streaming beworben.
 #[tauri::command]
 pub async fn transcribe_live_chunk(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    let cohere = request.headers().get("x-model").and_then(|v| v.to_str().ok()).filter(|id| cohere_spec(id).is_some());
     let (cli, model) = (cli_path(&app), whisper_model_file(&app, "whisper-small")?);
-    if !cli.is_file() || !whisper_model_is_installed(&app, "whisper-small")? { return Err("Whisper Small ist nicht eingerichtet.".into()); }
+    if let Some(id) = cohere {
+        if !cohere_runtime_ready(&app) || !cohere_model_installed(&app, id) { return Err(format!("{} ist nicht eingerichtet.", model_label(id))); }
+    } else if !cli.is_file() || !whisper_model_is_installed(&app, "whisper-small")? {
+        return Err("Whisper Small ist nicht eingerichtet.".into());
+    }
     let lang = live_language(request.headers().get("x-lang").and_then(|v| v.to_str().ok()));
     let tauri::ipc::InvokeBody::Raw(pcm) = request.body() else { return Err("Tonsegment fehlt".into()) };
     if pcm.len() < 32_000 { return Ok(String::new()); }
@@ -526,6 +531,11 @@ pub async fn transcribe_live_chunk(app: AppHandle, request: tauri::ipc::Request<
     let wav = tmp.join("chunk.wav");
     let base = tmp.join("chunk");
     write_wav(&wav, pcm)?;
+    if let Some(id) = cohere {
+        let text = cohere_live_text(&app, id, &wav, &lang).await;
+        let _ = fs::remove_dir_all(&tmp);
+        return text;
+    }
     let threads = std::thread::available_parallelism().map(|n| n.get().min(4).to_string()).unwrap_or_else(|_| "2".into());
     let mut cmd = crate::hidden_command(&cli);
     cmd.args(["-m", &model.to_string_lossy(), "-f", &wav.to_string_lossy(), "-l", &lang, "-t", &threads, "-otxt", "-of", &base.to_string_lossy(), "-np"])
@@ -671,6 +681,13 @@ mod tests {
             assert!(url.starts_with("https://") && url.ends_with(file) && size > 0);
             assert!(sha.len() == 64 && sha.bytes().all(|b| b.is_ascii_hexdigit()), "{file}");
         }
+    }
+
+    #[test]
+    fn live_text_joins_the_pieces_of_the_worker() {
+        let output = "{\"start\":0,\"end\":4000,\"text\":\" Guten Morgen. \",\"words\":[]}\nLog\n{\"start\":4000,\"end\":5000,\"text\":\"\",\"words\":[]}\n";
+        assert_eq!(super::live_text(output), "Guten Morgen.");
+        assert_eq!(super::live_text(""), "");
     }
 
     #[test]

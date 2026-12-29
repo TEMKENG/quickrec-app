@@ -1,4 +1,4 @@
-/* ---------- transcribe.cpp mit Cohere Transcribe 2 (GGUF, nur Batch) ---------- */
+/* ---------- transcribe.cpp mit Cohere Transcribe 2 (GGUF; Batch und abschnittsweise im Meeting) ---------- */
 // Offizielle, fest angepinnte Downloads; Größe und SHA-256 stammen aus den GitHub-/Hugging-Face-Metadaten.
 // Die Vulkan-Laufzeit nutzt jede Grafikkarte und rechnet ohne Treiber auf dem Prozessor.
 const COHERE_RUNTIME_URL: &str = "https://github.com/handy-computer/transcribe.cpp/releases/download/v0.6.0/transcribe-native-0.6.0-windows-x86_64-cpu-vulkan.tar.gz";
@@ -99,6 +99,28 @@ fn cues_to_result(cues: &[(u64, u64, String)]) -> (String, String) {
         .map(|(i, (start, end, text))| format!("{}\n{} --> {}\n{}\n\n", i + 1, srt_time(*start as f64 / 1000.0), srt_time(*end as f64 / 1000.0), text))
         .collect();
     (text, srt)
+}
+
+/// Kurzer Meeting-Abschnitt mit einem Cohere-Modell. Bewusst auf dem Prozessor: Bei wenigen Sekunden Ton kostet der Start der
+/// Grafikkarte mehr, als sie spart. Ohne `Job` und Fortschritt, damit eine parallele Dateitranskription unberührt bleibt.
+async fn cohere_live_text(app: &AppHandle, model_id: &str, wav: &Path, lang: &str) -> Result<String, String> {
+    let spec = cohere_spec(model_id).ok_or_else(|| format!("Unbekanntes Modell: {model_id}"))?;
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let mut cmd = crate::hidden_command(exe);
+    cmd.arg(crate::asr_worker::FLAG).arg(cohere_runtime(app)).arg(cohere_dir(app).join(spec.file)).arg(wav).args([lang, "cpu"])
+        .stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let output = tauri::async_runtime::spawn_blocking(move || cmd.output()).await.map_err(|e| e.to_string())?
+        .map_err(|e| format!("transcribe.cpp konnte nicht gestartet werden: {e}"))?;
+    if !output.status.success() {
+        eprintln!("transcribe.cpp (live): {}", String::from_utf8_lossy(&output.stderr));
+        return Err("Live-Segment konnte nicht erkannt werden.".into());
+    }
+    Ok(live_text(&String::from_utf8_lossy(&output.stdout)))
+}
+
+fn live_text(output: &str) -> String {
+    output.lines().filter_map(|line| serde_json::from_str::<crate::asr_worker::Piece>(line).ok())
+        .map(|piece| piece.text.trim().to_string()).filter(|text| !text.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
 /// Zuerst mit Grafikkarte; scheitert das (Treiber, zu wenig Speicher), noch einmal nur auf dem Prozessor.

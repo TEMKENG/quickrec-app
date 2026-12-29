@@ -92,8 +92,8 @@ Shutdown waits for a pending stop and save. Screen and camera in a meeting video
 |---|---|---|---|
 | Whisper Small (default until Cohere Nano is installed), Large V3 Q5_0, Large V3 Turbo Q5_0 | whisper.cpp | Yes | In sections, Whisper Small |
 | Parakeet TDT 0.6B V3 | sherpa-onnx | Yes | No |
-| Cohere Transcribe 2 Nano Q8_0 | transcribe.cpp 0.6.0 | Yes | No |
-| Cohere Transcribe 2 Q6_K | transcribe.cpp 0.6.0 | Yes, not yet run with the real model | No |
+| Cohere Transcribe 2 Nano Q8_0 | transcribe.cpp 0.6.0 | Yes | In sections |
+| Cohere Transcribe 2 Q6_K | transcribe.cpp 0.6.0 | Yes, not yet run on a whole file in the app | In sections |
 | Nemotron 3.5 ASR Streaming 0.6B | NeMo-Speech.cpp | No | Native streaming |
 
 The language `auto` never translates.
@@ -118,7 +118,7 @@ The frontend decodes audio to **16 kHz mono PCM16** and sends it as a raw body:
 
 **Whisper on the GPU:** QuickRec downloads only the CPU build of whisper.cpp. `whisper_gpu.rs` hard-links `whisper-cli.exe` and `whisper.dll` together with the ggml and CUDA libraries from `transcript-ai\runtime-cuda` into `whisper\bin-gpu-b5907-b12973`. It does this only for the tested pair (whisper.cpp b5907, llama.cpp b12973), which it recognizes by file size on every run. Any other pair, a missing NVIDIA card or a failed run uses the CPU program in `whisper\bin`. After updating either runtime, test the new pair and change the constants. Live meeting sections stay on the CPU.
 
-**Cohere Transcribe 2** runs through `transcribe.dll` in a separate process, so a graphics driver crash cannot close QuickRec and cancelling ends the process. The process checks the library version and struct sizes first, cuts the audio into pieces of 60 to 90 s at the quietest point and prints one JSON line per piece with text and word times. If the library reports an incomplete result, the piece is split and recognized again. QuickRec tries Vulkan first and then the CPU. Subtitles start and end at the word times; the `.words` file is still calculated from them and the audio (`transcribe/words.rs`), not taken from the model. Files are in `%LOCALAPPDATA%\app.quickrec.desktop\cohere`. When Nano is installed, `prefer_installed_cohere` (`main.rs`) makes it the default once, after installation or at startup, and sets `cohere_default_applied` in `settings.json`; later choices are kept. Words timed inside digital silence are dropped, because the model invents text there. The Nano model was tested in the app from import to subtitles on Vulkan and in the helper process on the CPU ([results](performance/TRANSCRIPTION_MODELS.md)); the large model has not been run yet.
+**Cohere Transcribe 2** runs through `transcribe.dll` in a separate process, so a graphics driver crash cannot close QuickRec and cancelling ends the process. The process checks the library version and struct sizes first, cuts the audio into pieces of 60 to 90 s at the quietest point and prints one JSON line per piece with text and word times. If the library reports an incomplete result, the piece is split and recognized again. QuickRec tries Vulkan first and then the CPU. Subtitles start and end at the word times; the `.words` file is still calculated from them and the audio (`transcribe/words.rs`), not taken from the model. Files are in `%LOCALAPPDATA%\app.quickrec.desktop\cohere`. When Nano is installed, `prefer_installed_cohere` (`main.rs`) makes it the default once, after installation or at startup, and sets `cohere_default_applied` in `settings.json`; later choices are kept. Words timed inside digital silence are dropped, because the model invents text there. The Nano model was tested in the app from import to subtitles on Vulkan and in the helper process on the CPU ([results](performance/TRANSCRIPTION_MODELS.md)); the large model has only been run on short sections ([results](performance/TRANSCRIPTION_MODELS.md)). In a live meeting, each section of about 4 s starts one helper process on the CPU, which was faster than loading the model on the graphics card every time.
 
 **Downloads** in `transcribe.rs` keep an interrupted `.part` file and continue it with an HTTP range request. The SHA-256 check covers the whole file. Temporary server errors keep the partial file.
 
@@ -228,7 +228,7 @@ When icons change, also update `src-tauri/icons/`, including `quickrec-installer
 
 ## 8. Limits
 
-These are not implemented: native system audio capture (WASAPI), saving meeting audio without a video, crash recovery, live transcription with Parakeet or Cohere, GPU acceleration for Whisper, Parakeet and the transcript AI on AMD or Intel hardware, and any on Apple hardware. Speaker separation for system audio has not been tested end to end.
+These are not implemented: native system audio capture (WASAPI), saving meeting audio without a video, crash recovery, live transcription with Parakeet, GPU acceleration for Whisper, Parakeet and the transcript AI on AMD or Intel hardware, and any on Apple hardware. Speaker separation for system audio has not been tested end to end.
 
 ## Third-party components and models
 

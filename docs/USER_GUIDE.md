@@ -67,7 +67,7 @@ Open **Einstellungen → KI-Modelle → Nach der Aufnahme**, choose a model and 
 | Whisper Large V3 | about 1.1 GB | Largest Whisper model |
 | Parakeet TDT 0.6B V3 | about 705 MB | Runs on the CPU and detects the language itself; the language setting is ignored |
 | Cohere Transcribe 2 Nano | about 546 MB | Recommended. Becomes the default for new recordings once it is installed; you can choose another model afterwards. 14 languages, exact word times; tested on an NVIDIA RTX 4060 and on the CPU. The first run on a graphics card can take up to a minute |
-| Cohere Transcribe 2 | about 1.9 GB | 14 languages, best published German accuracy; experimental, not yet tried with the real model |
+| Cohere Transcribe 2 | about 1.9 GB | 14 languages, best published German accuracy; experimental, tried only with synthetic speech in meeting sections |
 
 If a download is interrupted, start the installation again: it continues where it stopped.
 
@@ -142,7 +142,7 @@ The first answer takes longer because the model has to load; a progress bar show
 ## Meetings
 
 1. Open **Meeting**, enter a title, and choose the audio source and microphone.
-2. Under **Transkription** choose Whisper Small (in sections) or NVIDIA Nemotron (live streaming). If a component is missing, QuickRec offers to install it under **Modelle und Sprechertrennung**.
+2. Under **Transkription** choose Whisper Small, Cohere Transcribe 2 Nano or Cohere Transcribe 2 (each in sections of about 4 seconds), or NVIDIA Nemotron (live streaming). The Cohere models compute on the CPU here; the large one needs a fast processor to keep up. If a component is missing, QuickRec offers to install it under **Modelle und Sprechertrennung**.
 3. Under **Aufzeichnung** choose transcript only, or also record the screen, the camera, or both.
 4. Select **Meeting starten**. For system audio, share a screen in the Windows dialog and enable system audio there.
 5. Select **Beenden** when finished, then **TXT & SRT speichern**.

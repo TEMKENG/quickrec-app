@@ -3,6 +3,7 @@ function updateMeetingEngine() {
   const engine = $('meetingEngine');
   engine.replaceChildren();
   engine.add(new Option(`Whisper Small · ${whisperSmallReady ? 'installiert' : 'Installation erforderlich'}`, 'whisper-small'));
+  for (const [id, name] of Object.entries(COHERE_LIVE)) engine.add(new Option(`${name} · ${cohereLiveReady(id) ? 'installiert' : 'Installation erforderlich'}`, id));
   engine.add(new Option(`NVIDIA Nemotron · ${meetingModelStatus({id:'nemotron-3.5'})}`, 'nemotron-3.5'));
   engine.value = [...engine.options].some(option => option.value === model) ? model : 'whisper-small';
   const diarization = $('meetingDiarizationModel');
@@ -29,7 +30,7 @@ function updateMeetingModelControls() {
   if (!useNemo) {
     status.textContent = diarizationSelected
       ? 'Für die Live-Sprechertrennung Nemotron als Transkriptionsmodell wählen.'
-      : 'Whisper Small transkribiert abschnittsweise.';
+      : `${COHERE_LIVE[$('meetingEngine').value] || 'Whisper Small'} transkribiert abschnittsweise.`;
   } else if (!nemoRuntimeInstalled) {
     status.textContent = 'Die NVIDIA-Runtime fehlt. Installiere sie hier, um ASR- und Diarisierungsmodelle zu verwenden.';
   } else if (!nemoModelInstalled) {
@@ -205,4 +206,3 @@ async function listDevices() {
   window.dispatchEvent(new Event('quickrec:configuration'));
 }
 navigator.mediaDevices.addEventListener('devicechange', listDevices);
-

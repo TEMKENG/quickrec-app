@@ -85,12 +85,14 @@ function meetingModelStatus(model) {
   }
   return model.status;
 }
-// Engines für gespeicherte Aufnahmen und Dateien (Batch); Meetings kennen nur Whisper Small und Nemotron.
+// Engines für gespeicherte Aufnahmen und Dateien (Batch); Meetings kennen Whisper Small, Cohere und Nemotron.
+const COHERE_LIVE = { 'cohere-transcribe-2-nano':'Cohere Transcribe 2 Nano', 'cohere-transcribe-2':'Cohere Transcribe 2' };
+const cohereLiveReady = id => modelCatalogCache.some(model => model.id === id && model.status.startsWith('installiert'));
 const isBatchModel = id => id.startsWith('whisper-') || id.startsWith('cohere-') || id === 'sherpa-parakeet-v3';
 function modelsForScope() {
   return modelCatalogCache.filter(model => modelScope === 'normal'
     ? isBatchModel(model.id)
-    : ['whisper-small', 'nemotron-3.5', 'nemotron-3-diarization'].includes(model.id));
+    : ['whisper-small', ...Object.keys(COHERE_LIVE), 'nemotron-3.5', 'nemotron-3-diarization'].includes(model.id));
 }
 function renderModelDetails() {
   const model = modelCatalogCache.find(item => item.id === $('modelChoice').value);
@@ -136,7 +138,7 @@ function renderModelDetails() {
   } else if (!installedBatch) {
     addButton('Modell installieren', {'whisper-install':model.id});
   } else {
-    addButton(selected ? 'Ausgewählt' : 'Als Standard wählen', {model:model.id, use:modelScope}, selected);
+    addButton(selected ? 'Ausgewählt' : modelScope === 'meeting' ? 'Als Meeting-Modell wählen' : 'Als Standard wählen', {model:model.id, use:modelScope}, selected);
   }
   details.append(title, status, description, facts, metadata, actions);
   root.appendChild(details);
@@ -172,6 +174,7 @@ async function refreshModels() {
       }
     }
     meeting.add(new Option('Whisper Small · abschnittsweise Live', 'whisper-small'));
+    for (const [id, name] of Object.entries(COHERE_LIVE)) meeting.add(new Option(`${name} · abschnittsweise Live`, id));
     meeting.add(new Option('NVIDIA Nemotron · Live-Streaming', 'nemotron-3.5'));
     const settings = await invoke('get_asr_settings');
     const savedNormal = settings.default_transcription_model || 'whisper-small';
