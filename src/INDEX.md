@@ -12,5 +12,5 @@
 - [65-meeting-video.js](app/65-meeting-video.js): 128 Zeilen; RECORD_LABEL, RECORD_HINT, showRecordHint, showMeetingPreview, composeScreenCam, prepareMeetingVideo, pauseMeetingVideo, videoOffset, finishMeetingVideo, abortMeetingVideo
 - [70-meeting-io.js](app/70-meeting-io.js): 478 Zeilen; connectNemoOnce, connectNemo, chunkEngineName, transcribeMeetingChunk, commitMeetingNemo, stopMeeting, runMeetingStop, storeMeeting
 - [72-meeting-final.js](app/72-meeting-final.js): 118 Zeilen; closeMeetingAudioPause, meetingWallOffset, parseSrtCues, joinPcm, refineMeetingTranscript, transcribeOverlapped, replaceMeetingTail, showMeetingLiveWords, restoreMeetingPeriod
-- [80-selftest.js](app/80-selftest.js): 397 Zeilen; selftestPlayback, selftest
+- [80-selftest.js](app/80-selftest.js): 399 Zeilen; selftestPlayback, selftest
 - [90-docs.js](app/90-docs.js): 106 Zeilen; docsScreens, selftestExtra

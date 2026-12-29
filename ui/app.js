@@ -2681,6 +2681,7 @@ async function selftest(m) {
         await sleep(5000);
         const zwischenstandGesperrt = $('meetingSave').disabled;
         await stopMeeting();
+        while (meetingRefining) await sleep(200);
         const files = await invoke('list');
         const entry = files.find(f => f.path === meetingVideoPath);
         return { status:$('meetingStatus').textContent, ext:entry?.ext, transkriptAmVideo:entry?.transcript, eintraege:files.length, zwischenstandGesperrt,
@@ -2710,6 +2711,7 @@ async function selftest(m) {
       out.abbruch = { laeuft:meetingRunning, video:Boolean(meetingVideo), status:$('meetingStatus').textContent };
       out.nurTranskript = await (async () => {
         $('meetingRecord').value = ''; $('meetingStart').click(); await sleep(11000); await stopMeeting();
+        while (meetingRefining) await sleep(200);
         return { videoPfad:meetingVideoPath, eintraege:(await invoke('list')).length };
       })();
       out.valid = out.sync.beitraege > 0 && out.sync.markiert && out.sync.textUnveraendert && out.sync.editorMarkiert
