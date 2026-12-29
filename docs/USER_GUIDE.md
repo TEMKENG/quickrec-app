@@ -135,7 +135,7 @@ Answers appear while they are generated, together with the model and whether it 
 
 Choose the model under **Modell**.
 
-QuickRec downloads the chosen model and the llama.cpp runtime once. On PCs with an NVIDIA GPU, **NVIDIA-Beschleunigung laden** adds the GPU libraries. If the button is not shown, the libraries are already installed or no usable NVIDIA GPU was found. Without them, or if the GPU cannot start, QuickRec uses the CPU. If CUDA cannot use the card, for example with an NVIDIA driver older than 551.61, QuickRec does not download the libraries, shows **CPU** and suggests a newer driver. AMD and Intel GPUs are not supported.
+QuickRec downloads the chosen model and the llama.cpp runtime once. On PCs with an NVIDIA GPU, **NVIDIA-Beschleunigung laden** adds the GPU libraries. If the button is not shown, the libraries are already installed or no usable NVIDIA GPU was found. Without them, or if the GPU cannot start, QuickRec uses the CPU. If CUDA cannot use the card, for example with an NVIDIA driver older than 528.33, QuickRec does not download the libraries, shows **CPU** and suggests a newer driver. AMD and Intel GPUs are not supported.
 
 The first answer takes longer because the model has to load; a progress bar shows this. After five minutes without questions QuickRec unloads the model. Very long transcripts are first condensed section by section, which also makes the first answer slower.
 

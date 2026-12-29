@@ -295,8 +295,8 @@ async fn download_verified(
         .map_err(|e| format!("{kind}-Datei konnte nicht aktiviert werden: {e}"))
 }
 
-/// Kleinster NVIDIA-Treiber unter Windows für CUDA 12.4 (Release Notes des CUDA Toolkit 12.4).
-const MIN_CUDA_DRIVER: (u32, u32) = (551, 61);
+/// Kleinster NVIDIA-Treiber unter Windows für CUDA 12.x (Release Notes CUDA 12.4.1, „Minor Version Compatibility“).
+const MIN_CUDA_DRIVER: (u32, u32) = (528, 33);
 const GPU_HINT: &str = "Die NVIDIA-Grafikkarte ist für CUDA nicht nutzbar. Ein aktueller NVIDIA-Treiber kann helfen.";
 
 #[derive(Clone, Copy, PartialEq)]
@@ -335,16 +335,18 @@ fn driver_supports_cuda(drivers: &str) -> bool {
     })
 }
 
+static PROBE: Mutex<Option<bool>> = Mutex::new(None);
+
 /// Ohne nutzbares CUDA-Gerät startet llama-server trotzdem und rechnet still auf dem Prozessor.
-/// Nur ein Erfolg wird gemerkt, damit eine gerade erst entpackte Laufzeit erneut geprüft wird.
+/// Das Ergebnis gilt bis zur nächsten Installation oder zum Programmende.
 fn finds_cuda_device(server: &Path) -> bool {
-    static FOUND: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if FOUND.load(Ordering::SeqCst) { return true; }
+    let mut probe = PROBE.lock().unwrap_or_else(|lock| lock.into_inner());
+    if let Some(found) = *probe { return found; }
     let found = crate::hidden_command(server)
         .arg("--list-devices")
         .output()
         .is_ok_and(|output| lists_cuda_device(&String::from_utf8_lossy(&output.stdout)));
-    FOUND.store(found, Ordering::SeqCst);
+    *probe = Some(found);
     found
 }
 
@@ -413,7 +415,10 @@ async fn install_runtime(
 async fn install_cuda(app: &AppHandle) -> Result<(), String> {
     let dir = ai_dir(app)?.join("runtime-cuda");
     install_runtime(app, CUDA_RUNTIME_URL, CUDA_RUNTIME_SHA256, &dir, SERVER_FILE, "runtime-cuda").await?;
-    install_runtime(app, CUDART_URL, CUDART_SHA256, &dir, CUDART_FILE, "runtime-cuda").await
+    install_runtime(app, CUDART_URL, CUDART_SHA256, &dir, CUDART_FILE, "runtime-cuda").await?;
+    // Eine Prüfung während des Entpackens zählt nicht.
+    *PROBE.lock().unwrap_or_else(|lock| lock.into_inner()) = None;
+    Ok(())
 }
 
 /// Nur die NVIDIA-Beschleunigung nachrüsten, etwa bei Installationen ohne CUDA-Bibliotheken.
@@ -424,7 +429,10 @@ pub async fn transcript_ai_install_gpu(app: AppHandle, worker: State<'_, Worker>
         Gpu::Unusable => return Err(GPU_HINT.into()),
         Gpu::Usable => install_cuda(&app).await?,
     }
-    if gpu(&app) != Gpu::Usable { return Err(GPU_HINT.into()); }
+    if gpu(&app) != Gpu::Usable {
+        app.emit("models-changed", ()).map_err(|e| e.to_string())?;
+        return Err(GPU_HINT.into());
+    }
     let worker = worker.inner().clone();
     // Der CPU-Server weicht, damit die nächste Frage auf der GPU läuft.
     if worker.2.load(Ordering::SeqCst) == 0 { tauri::async_runtime::spawn_blocking(move || worker.stop()).await.map_err(|e| e.to_string())??; }
@@ -957,8 +965,8 @@ mod tests {
 
     #[test]
     fn old_drivers_and_runtimes_without_a_device_count_as_unusable() {
-        assert!(driver_supports_cuda("551.61\n") && driver_supports_cuda("591.66\r\n"));
-        assert!(!driver_supports_cuda("551.23\n") && !driver_supports_cuda("472.12\n") && !driver_supports_cuda(""));
+        assert!(driver_supports_cuda("528.33\n") && driver_supports_cuda("591.66\r\n"));
+        assert!(!driver_supports_cuda("528.24\n") && !driver_supports_cuda("472.12\n") && !driver_supports_cuda(""));
         assert!(lists_cuda_device("Available devices:\n  CUDA0: NVIDIA GeForce RTX 4060 Laptop GPU (8187 MiB, 7096 MiB free)\n"));
         assert!(!lists_cuda_device("Available devices:\n  (none)\n"));
     }
