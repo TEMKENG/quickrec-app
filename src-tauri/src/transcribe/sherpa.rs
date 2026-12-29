@@ -44,13 +44,16 @@ async fn install_sherpa(app: &AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+fn windows_tar() -> PathBuf {
+    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into())).join("System32").join("tar.exe")
+}
+
 /// `runtime.tar.bz2` mit dem Windows-eigenen tar entpacken; nur das benötigte Programm und seine DLLs behalten.
 fn unpack_sherpa_runtime(dir: &Path) -> Result<(), String> {
     let extract = dir.join("extract");
     let _ = fs::remove_dir_all(&extract);
     fs::create_dir_all(&extract).map_err(|e| e.to_string())?;
-    let tar = PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into())).join("System32").join("tar.exe");
-    let mut cmd = crate::hidden_command(tar);
+    let mut cmd = crate::hidden_command(windows_tar());
     cmd.args(["-xjf", "runtime.tar.bz2", "-C", "extract"]).current_dir(dir);
     let status = cmd.status().map_err(|e| format!("sherpa-onnx konnte nicht entpackt werden: {e}"))?;
     if !status.success() { return Err("sherpa-onnx konnte nicht entpackt werden.".into()); }
