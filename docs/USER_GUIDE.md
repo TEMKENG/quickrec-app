@@ -73,6 +73,8 @@ If a download is interrupted, start the installation again: it continues where i
 
 With an NVIDIA graphics card and the installed NVIDIA package of the local transcript AI, Whisper runs on the graphics card for recordings and files. Otherwise, and after any error, it uses the CPU. There is nothing to set.
 
+Without a usable NVIDIA graphics card, the model list marks Parakeet as **für diesen PC empfohlen**: on the CPU it is much faster than Whisper.
+
 ![AI model settings](screenshots/settings-models.png)
 
 Under **Transkription** choose the spoken language and whether new recordings are transcribed automatically. For conversations that switch languages, choose **Automatisch / mehrere Sprachen**. QuickRec writes down what was said and does not translate it.
@@ -133,7 +135,7 @@ Answers appear while they are generated, together with the model and whether it 
 
 Choose the model under **Modell**.
 
-QuickRec downloads the chosen model and the llama.cpp runtime once. On PCs with an NVIDIA GPU, **NVIDIA-Beschleunigung laden** adds the GPU libraries. If the button is not shown, the libraries are already installed or no NVIDIA GPU was found. Without them, or if the GPU cannot start, QuickRec uses the CPU. AMD and Intel GPUs are not supported.
+QuickRec downloads the chosen model and the llama.cpp runtime once. On PCs with an NVIDIA GPU, **NVIDIA-Beschleunigung laden** adds the GPU libraries. If the button is not shown, the libraries are already installed or no usable NVIDIA GPU was found. Without them, or if the GPU cannot start, QuickRec uses the CPU. If CUDA cannot use the card, for example with an NVIDIA driver older than 551.61, QuickRec does not download the libraries, shows **CPU** and suggests a newer driver. AMD and Intel GPUs are not supported.
 
 The first answer takes longer because the model has to load; a progress bar shows this. After five minutes without questions QuickRec unloads the model. Very long transcripts are first condensed section by section, which also makes the first answer slower.
 

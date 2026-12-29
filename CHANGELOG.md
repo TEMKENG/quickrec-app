@@ -19,6 +19,14 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 - **Cohere Transcribe 2 Nano** has been tested with the real model and is no longer experimental. Once installed, it becomes the default for new recordings; you can still choose another model. The large Cohere model remains experimental.
 - Fixed: Cohere no longer invents text where the recording is silent, such as with a muted microphone.
 
+### Added
+
+- Without a usable NVIDIA graphics card, the model list recommends Parakeet.
+
+### Fixed
+
+- A PC whose NVIDIA card cannot be used by CUDA no longer reports **NVIDIA-GPU** while it computes on the CPU. QuickRec shows **CPU** with a driver hint and skips the GPU download for old drivers.
+
 ## [0.3.0] - 2026-12-29
 
 - Import a video with **Datei transkribieren** and play it in the library, with its transcript beside it. MP4, MOV, M4V, MKV and WebM are supported.
