@@ -36,4 +36,4 @@ python scripts/check_docs.py
 # powershell -ExecutionPolicy Bypass -File tools/validate-ui.ps1
 ```
 
-Published docs: `mkdocs.yml` and `docs/index.md` drive GitHub Pages; pushes to main and develop publish. Locally: `python -m pip install -r requirements-docs.txt`, then `python -m mkdocs build --strict`.
+Published docs: `zensical.toml` and `docs/index.md` drive GitHub Pages; pushes to main and develop publish. Locally: `python -m pip install -r requirements-docs.txt`, then `python -m zensical build --strict --clean`.

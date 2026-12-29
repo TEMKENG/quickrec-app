@@ -1,0 +1,17 @@
+[project]
+site_name = "QuickRec Documentation"
+site_url = "https://temkeng.github.io/quickrec-app/"
+repo_url = "https://github.com/TEMKENG/quickrec-app"
+repo_name = "TEMKENG/quickrec-app"
+docs_dir = "docs"
+site_dir = "site"
+exclude_docs = """
+CONTEXT.md
+"""
+nav = [
+  { "Start" = "index.md" },
+  { "User guide" = "USER_GUIDE.md" },
+  { "Developer guide" = "DEVELOPER_GUIDE.md" },
+  { "Interface design" = "UI_UX_DESIGN.md" },
+  { "AI benchmark" = "performance/TRANSCRIPT_AI_BENCHMARK.md" },
+]

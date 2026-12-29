@@ -16,8 +16,8 @@ Do NOT load: [USER_GUIDE.md](USER_GUIDE.md), [performance/TRANSCRIPT_AI_BENCHMAR
 ## Outputs
 - Targeted maintenance of `DEVELOPER_GUIDE.md` and `../agent.md` (plus user guide and `../CHANGELOG.md` for feature changes).
 
-GitHub Pages is built from `mkdocs.yml` and published after pushes to main and develop; `index.md` is the start page.
+GitHub Pages is built from `zensical.toml` and published after pushes to main and develop; `index.md` is the start page.
 
 ## Check
-`python -m mkdocs build --strict` checks the website build.
+`python -m zensical build --strict --clean` checks the website build.
 `python scripts/check_docs.py` checks all relative Markdown links, `#anchors`, `@pointers`, `## Inputs` paths, and the ban on ephemeral working-branch references.

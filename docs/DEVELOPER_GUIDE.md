@@ -1,6 +1,6 @@
 # QuickRec Developer Guide
 
-This is the detailed reference. Coding agents start with the short [agent.md](../agent.md) and open only the section they need here.
+This is the detailed reference. Coding agents start with the short [agent.md](https://github.com/TEMKENG/quickrec-app/blob/develop/agent.md) and open only the section they need here.
 
 ## 1. Overview
 
@@ -192,16 +192,16 @@ This starts the debug build with a test-pattern camera, synthetic speech and a t
 
 ### Documentation
 
-`mkdocs.yml` defines the website. Pushes to `main` and `develop` publish it.
+`zensical.toml` defines the website. Pushes to `main` and `develop` publish it.
 
 ```powershell
 python -m pip install -r requirements-docs.txt
-python -m mkdocs build --strict
+python -m zensical build --strict --clean
 ```
 
 ## 7. Release
 
-1. Choose the version by the policy in the [changelog](../CHANGELOG.md) and move the entries from `Unreleased`.
+1. Choose the version by the policy in the [changelog](https://github.com/TEMKENG/quickrec-app/blob/develop/CHANGELOG.md) and move the entries from `Unreleased`.
 2. Set it in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`, and update both lockfiles.
 3. Run the checks above.
 4. Run `npm run build:installer`. The setup is copied to `installer/`.
