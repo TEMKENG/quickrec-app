@@ -5,6 +5,9 @@ async function quitApp() {
   if (quitting) return;
   quitting = true;
   try { await invoke('transcribe_cancel'); } catch {}
+  // Ein halb kopiertes Import-Video nicht liegen lassen.
+  importCancelled = true;
+  await importCopy?.catch(() => {});
   await saveDrafts();
   // Laufendes Meeting mit Video erst vollständig speichern.
   if (meetingVideo) { try { await stopMeeting(); } catch (error) { console.error(error); } }

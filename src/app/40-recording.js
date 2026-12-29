@@ -3,6 +3,7 @@ const getCam = () => navigator.mediaDevices.getUserMedia({ video: { deviceId: $(
 const getMic = () => navigator.mediaDevices.getUserMedia({ audio: { deviceId: $('micSel').value ? { exact: $('micSel').value } : undefined, echoCancellation: true, noiseSuppression: true } });
 
 async function start() {
+  if (importReading) return toast('Einen Moment: Die ausgewählte Datei wird noch eingelesen.');
   if (busy || recorder) return;
   if (meetingRunning || meetingVideo || meetingStreams.length) return toast('Beende zuerst das laufende Meeting.');
   if (!FORMATS.length) return setStatus('Aufnahme wird von dieser Windows-Version nicht unterstützt.', 'err');
@@ -222,7 +223,7 @@ async function decodePcm16k(data) {
 // Importierte Dateien dieser Sitzung (Eintragspfad → Datei): So lässt sich ohne erneute Auswahl neu transkribieren.
 const importSources = new Map();
 const canRetranscribe = f => f.ext?.toLowerCase() !== 'txt' || importSources.has(f.path);
-async function transcribeFile(f, model = $('normalModel').value) {
+async function transcribeFile(f, model = $('normalModel').value, decoded = null) {
   if (!canRetranscribe(f)) return;
   if (!whisperReady && model === $('normalModel').value) {
     trUi('error', `Das ausgewählte Modell ${model} ist noch nicht installiert. Öffne Einstellungen → KI-Modelle und installiere es zuerst.`);
@@ -233,7 +234,7 @@ async function transcribeFile(f, model = $('normalModel').value) {
   if (current?.path === f.path) trUi('busy');
   try {
     if (current?.path === f.path) { $('trState').textContent = 'Ton wird gelesen …'; $('trBar').style.width = '3%'; }
-    const pcm = await decodePcm16k(await (importSources.get(f.path) || await fetch(convertFileSrc(f.path))).arrayBuffer());
+    const pcm = decoded || await decodePcm16k(await (importSources.get(f.path) || await fetch(convertFileSrc(f.path))).arrayBuffer());
     const text = await invoke('transcribe', pcm, { headers: { 'x-path': encodeURIComponent(f.path), 'x-lang': $('langSel').value, 'x-model': model } });
     f.model = [...$('trModel').options].find(o => o.value === model)?.text || model;
     if (current?.path === f.path) {
@@ -269,10 +270,45 @@ $('trCancel').onclick = () => { importCancelled = true; invoke('transcribe_cance
 let importName = null, importViewing = false, importCancelled = false;
 function canImport() {
   if (isSettingsWindow) return false;
-  if (recorder || busy || meetingRunning) return toast('Beende zuerst die laufende Aufnahme bzw. das Meeting.');
+  if (recorder || busy || finishing || meetingRunning || meetingVideo) return toast('Beende zuerst die laufende Aufnahme bzw. das Meeting.');
   if (trBusy) return toast('Es läuft bereits eine Transkription.');
   if (!whisperReady) return toast('Transkriptionsmodell fehlt – unter Einstellungen → KI-Modelle installieren.');
   return true;
+}
+const IMPORT_VIDEO = ['mp4', 'webm', 'mov', 'm4v', 'mkv'];
+/** Nur was der Player wirklich als Bild zeigt, wird ein Videoeintrag; alles andere bleibt ein reines Transkript. */
+async function isPlayableVideo(file) {
+  if (!IMPORT_VIDEO.includes(file.name.split('.').pop().toLowerCase())) return false;
+  const probe = document.createElement('video'), url = URL.createObjectURL(file);
+  probe.preload = 'metadata'; probe.muted = true;
+  try {
+    return await new Promise(resolve => {
+      probe.onloadedmetadata = () => resolve(probe.videoWidth > 0);
+      probe.onerror = () => resolve(false);
+      setTimeout(() => resolve(false), 10000);
+      probe.src = url;
+    });
+  } finally { probe.removeAttribute('src'); probe.load(); URL.revokeObjectURL(url); }
+}
+/** Video stückweise in den Aufnahmeordner kopieren (derselbe Schreibweg wie eine Aufnahme); das Original bleibt unberührt. */
+// importReading: Einlesen und Kopieren gehören zusammen; bis dahin startet keine Aufnahme, sie nutzt denselben Schreibweg.
+let importCopy = null, importReading = false;
+function setImportReading(on) { importReading = busy = on; }
+async function copyVideo(file) {
+  const ext = file.name.split('.').pop().toLowerCase(), step = 8 * 1024 * 1024;
+  await invoke('rec_begin', { ext });
+  try {
+    for (let at = 0; at < file.size; at += step) {
+      if (importCancelled) throw 'abgebrochen';
+      await invoke('rec_chunk', new Uint8Array(await file.slice(at, at + step).arrayBuffer()));
+      if (importViewing) {
+        const pct = Math.min(100, Math.round((at + step) / file.size * 100));
+        $('trState').textContent = `Video wird in die Mediathek kopiert … ${pct}%`; $('trBar').style.width = pct + '%';
+      }
+    }
+    if (importCancelled) throw 'abgebrochen';
+    return await invoke('rec_end', { name: file.name.replace(/\.[^.]+$/, ''), ext });
+  } catch (error) { await invoke('rec_abort').catch(() => {}); throw error; }
 }
 async function importFile(file) {
   if (!file || !canImport()) return;
@@ -283,9 +319,23 @@ async function importFile(file) {
   trUi('busy');
   $('trState').textContent = 'Ton wird gelesen …';
   document.querySelector('.review-area').scrollIntoView({block:'start'});
+  setImportReading(true);
   try {
     const pcm = await decodePcm16k(await file.arrayBuffer().catch(() => { throw 'Die Datei konnte nicht gelesen werden (zu groß oder gesperrt).'; }));
     if (importCancelled) throw 'abgebrochen';
+    if (await isPlayableVideo(file)) {
+      importCopy = copyVideo(file);
+      const video = await importCopy.finally(() => { importCopy = null; });
+      setImportReading(false);
+      trBusy = video.path;
+      const viewing = importViewing;
+      await renderLib();
+      if (viewing) { current = video; await showResult(video); paintLibrary(); }
+      trBusy = null;
+      if (importCancelled) { if (current?.path === video.path) await showResult(video); return; }
+      return await transcribeFile(video, undefined, pcm);
+    }
+    setImportReading(false);
     const saved = await invoke('transcribe_import', pcm, { headers: { 'x-name': encodeURIComponent(file.name), 'x-lang': $('langSel').value, 'x-model': $('normalModel').value } });
     importSources.set(saved.path, file);
     trBusy = null;
@@ -294,6 +344,7 @@ async function importFile(file) {
     if (viewing) { current = saved; await showResult(saved); paintLibrary(); }
     toast('Transkript fertig und in der Mediathek gespeichert');
   } catch (error) {
+    if (importReading) setImportReading(false);
     trBusy = null;
     const cancelled = String(error) === 'abgebrochen';
     if (importViewing) {
