@@ -166,6 +166,22 @@ pub(crate) fn store_ai_model(app: &AppHandle, model: String) -> Result<(), Strin
     Ok(())
 }
 
+#[derive(Serialize)]
+struct AppInfo { version: String, installed_ms: Option<u64> }
+
+/// Der Installer schreibt `uninstall.exe` bei jeder Installation neu; ihr Änderungsdatum ist der Installationstag.
+/// `quickrec.exe` taugt dafür nicht, sie behält den Zeitpunkt des Builds. Ohne Installer (Entwicklung) gibt es keinen.
+fn installed_ms(exe: &Path) -> Option<u64> {
+    let modified = fs::metadata(exe.with_file_name("uninstall.exe")).ok()?.modified().ok()?;
+    Some(modified.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as u64)
+}
+
+#[tauri::command]
+async fn app_info(app: AppHandle) -> Result<AppInfo, String> {
+    let installed_ms = std::env::current_exe().ok().and_then(|exe| installed_ms(&exe));
+    Ok(AppInfo { version: app.package_info().version.to_string(), installed_ms })
+}
+
 #[tauri::command]
 async fn open_settings(app: AppHandle) -> Result<(), String> {
     let window = app.get_webview_window("settings").ok_or("Einstellungsfenster wurde nicht gefunden.")?;
@@ -631,7 +647,7 @@ fn main() {
             save_meeting,
             transcript_ai::transcript_ai_status, transcript_ai::transcript_ai_install, transcript_ai::transcript_ai_install_gpu, transcript_ai::transcript_ai_prepare,
             transcript_ai::ask_transcript_ai, transcript_ai::cleanup_transcript, transcript_ai::set_transcript_ai_model,
-            set_phase, bubble_set, bubble_resize, quit, get_dir, set_dir, open_settings, close_settings,
+            set_phase, bubble_set, bubble_resize, quit, get_dir, set_dir, open_settings, close_settings, app_info,
             get_asr_settings, set_asr_settings,
             transcribe::whisper_status, transcribe::whisper_model_status, transcribe::whisper_model_install,
             transcribe::whisper_setup, transcribe::transcribe, transcribe::transcribe_import, transcribe::transcribe_cancel,

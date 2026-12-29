@@ -206,3 +206,13 @@ async function listDevices() {
   window.dispatchEvent(new Event('quickrec:configuration'));
 }
 navigator.mediaDevices.addEventListener('devicechange', listDevices);
+
+
+/* ---------- Version und Installationstag in den Einstellungen ---------- */
+async function showAppVersion() {
+  const { version, installed_ms: installed } = await invoke('app_info');
+  const date = installed ? new Date(installed).toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit', year:'numeric' }) : '';
+  $('appVersion').textContent = date ? `Version ${version} · installiert am ${date}` : `Version ${version}`;
+  $('appVersion').hidden = false;
+}
+showAppVersion().catch(error => console.error('Version konnte nicht gelesen werden:', error));
