@@ -16,15 +16,14 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
-- Whisper uses an NVIDIA graphics card for recordings and files when the NVIDIA package of the local transcript AI is installed. It falls back to the CPU.
-- Interrupted speech model downloads continue instead of starting again.
-- Experimental: **Cohere Transcribe 2** and **Cohere Transcribe 2 Nano** can be installed as speech models. They have not been run with the real model files yet.
-
 ## [0.3.0] - 2026-12-29
 
 - Import a video with **Datei transkribieren** and play it in the library, with its transcript beside it. MP4, MOV, M4V, MKV and WebM are supported.
 - The word being spoken is highlighted during playback; a click on a word jumps to it.
 - Show or hide subtitles on the video with **Untertitel** or the `C` key, also in full screen.
+- Whisper uses an NVIDIA graphics card for recordings and files when the NVIDIA package of the local transcript AI is installed. It falls back to the CPU.
+- Interrupted speech model downloads continue instead of starting again.
+- Experimental: **Cohere Transcribe 2** and **Cohere Transcribe 2 Nano** can be installed as speech models. They have not been run with the real model files yet.
 
 ## [0.2.1] - 2026-12-27
 
