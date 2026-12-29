@@ -18,7 +18,7 @@ All rows come from the model pages of [transcribe.cpp](https://github.com/handy-
 - Nano, Turbo, and Parakeet Ultra are practically equal in German. Only the large Cohere model is clearly better.
 - Cohere Transcribe 2 and Nano: Apache-2.0, 14 languages including German, English, and French.
 - The authors recommend Q8_0 or better when word times matter. The large model exceeds 2 GB in Q8_0 (2.35 GB); Q6_K has 1.84 GB.
-- Both need the transcribe.cpp runtime: 17 MB for Windows with CPU and Vulkan, 248 MB with CUDA. It may contain only the library, without a command-line program. A Rust binding exists.
+- Both need the transcribe.cpp runtime: 17 MB for Windows with CPU and Vulkan, 248 MB with CUDA. QuickRec loads the library in a helper process. Neither model has been run on this PC yet.
 - Parakeet Ultra uses the same file names and the same engine as the installed Parakeet V3.
 - Word times for Parakeet need `sherpa-onnx-offline`, which prints token times as JSON. It is a separate program from the one QuickRec keeps. The other sherpa-onnx path outputs only sections. `parakeet-cli` from whisper.cpp offers no word times and needs a different model file.
 
@@ -41,4 +41,4 @@ Ryzen 7 7435HS, 16 GB RAM, RTX 4060 Laptop (8 GB). Audio: 89.9 s of German speec
 
 ## Whisper on the GPU without a download
 
-QuickRec installs the CPU build of whisper.cpp b5907, so Whisper never uses the graphics card. In a scratch copy, that `whisper-cli.exe` ran on the RTX 4060 after its `ggml*` files were replaced with those of the installed llama.cpp CUDA runtime (build 12973). Adding only `ggml-cuda.dll` did not work. This mixes files from two projects, so it needs a CPU fallback and a check after each runtime update. The official CUDA package of whisper.cpp is 701 MB.
+QuickRec installs the CPU build of whisper.cpp b5907. In a scratch copy, that `whisper-cli.exe` ran on the RTX 4060 after its `ggml*` files were replaced with those of the installed llama.cpp CUDA runtime (build 12973). Adding only `ggml-cuda.dll` did not work. This mixes files from two projects, so QuickRec accepts only this tested pair and otherwise uses the CPU. With hard-linked files, Whisper Small took 11.8 s and 8.7 s for the same 89.9 s of clean speech. The official CUDA package of whisper.cpp is 701 MB.
