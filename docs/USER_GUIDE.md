@@ -66,6 +66,12 @@ Open **Einstellungen → KI-Modelle → Nach der Aufnahme**, choose a model and 
 | Whisper Large V3 Turbo | about 575 MB | Larger Whisper model |
 | Whisper Large V3 | about 1.1 GB | Largest Whisper model |
 | Parakeet TDT 0.6B V3 | about 705 MB | Runs on the CPU and detects the language itself; the language setting is ignored |
+| Cohere Transcribe 2 Nano | about 546 MB | 14 languages; experimental, not yet tried with the real model |
+| Cohere Transcribe 2 | about 1.9 GB | 14 languages, best published German accuracy; experimental, not yet tried with the real model |
+
+If a download is interrupted, start the installation again: it continues where it stopped.
+
+With an NVIDIA graphics card and the installed NVIDIA package of the local transcript AI, Whisper runs on the graphics card for recordings and files. Otherwise, and after any error, it uses the CPU. There is nothing to set.
 
 ![AI model settings](screenshots/settings-models.png)
 

@@ -42,6 +42,9 @@ This is the detailed reference. Coding agents start with the short [agent.md](ht
 | `transcribe.rs` | Whisper, model catalogue, import, transcript files and editing |
 | `transcribe/nemo.rs` | NeMo-Speech.cpp runtime, Nemotron models, live server |
 | `transcribe/sherpa.rs` | Parakeet through sherpa-onnx |
+| `transcribe/whisper_gpu.rs` | Whisper with the CUDA libraries of llama.cpp |
+| `transcribe/cohere.rs` | Cohere Transcribe 2: download, helper process, subtitles from word times |
+| `asr_worker.rs` | Helper process that loads `transcribe.dll` (`quickrec.exe --asr-worker`) |
 | `transcript_ai.rs`, `prompts/*.txt` | Local language model: download, server, prompts, answers |
 
 `transcribe.rs` and its submodules share one module scope.
@@ -89,6 +92,7 @@ Shutdown waits for a pending stop and save. Screen and camera in a meeting video
 |---|---|---|---|
 | Whisper Small (default), Large V3 Q5_0, Large V3 Turbo Q5_0 | whisper.cpp | Yes | In sections, Whisper Small |
 | Parakeet TDT 0.6B V3 | sherpa-onnx | Yes | No |
+| Cohere Transcribe 2 Nano Q8_0, Cohere Transcribe 2 Q6_K | transcribe.cpp 0.6.0 | Yes, not yet run with the real model | No |
 | Nemotron 3.5 ASR Streaming 0.6B | NeMo-Speech.cpp | No | Native streaming |
 
 The language `auto` never translates.
@@ -110,6 +114,12 @@ The frontend decodes audio to **16 kHz mono PCM16** and sends it as a raw body:
 **Transcribing again:** for a recording, the frontend reads the video again. For an imported audio file, it keeps the selected `File` in `importSources` until the app closes. The model picker beside the button lists installed batch models. A failed run shows the previous transcript again.
 
 **Parakeet** uses the pinned runtime v2.0.4, int8 model files and `silero_vad.onnx` in `%LOCALAPPDATA%\app.quickrec.desktop\sherpa`. `sherpa-onnx-vad-with-offline-asr` splits long audio and prints `start -- end: text` lines. Its arguments are relative paths because of user names with non-ASCII characters.
+
+**Whisper on the GPU:** QuickRec downloads only the CPU build of whisper.cpp. `whisper_gpu.rs` hard-links `whisper-cli.exe` and `whisper.dll` together with the ggml and CUDA libraries from `transcript-ai\runtime-cuda` into `whisper\bin-gpu-b5907-b12973`. It does this only for the tested pair (whisper.cpp b5907, llama.cpp b12973), which it recognizes by file size on every run. Any other pair, a missing NVIDIA card or a failed run uses the CPU program in `whisper\bin`. After updating either runtime, test the new pair and change the constants. Live meeting sections stay on the CPU.
+
+**Cohere Transcribe 2** runs through `transcribe.dll` in a separate process, so a graphics driver crash cannot close QuickRec and cancelling ends the process. The process checks the library version and struct sizes first, cuts the audio into pieces of 60 to 90 s at the quietest point and prints one JSON line per piece with text and word times. QuickRec tries Vulkan first and then the CPU. Subtitles start and end at the word times; the individual word times are not stored yet. Files are in `%LOCALAPPDATA%\app.quickrec.desktop\cohere`. The interface was tested with a stand-in library built from the original header; the complete path from import to subtitles ran in the app with it. The real library and models have not been run yet.
+
+**Downloads** in `transcribe.rs` keep an interrupted `.part` file and continue it with an HTTP range request. The SHA-256 check covers the whole file.
 
 ### Transcript editing and playback
 
@@ -217,8 +227,8 @@ When icons change, also update `src-tauri/icons/`, including `quickrec-installer
 
 ## 8. Limits
 
-These are not implemented: native system audio capture (WASAPI), saving meeting audio without a video, crash recovery, live transcription with Parakeet, and GPU acceleration on AMD, Intel or Apple hardware. Speaker separation for system audio has not been tested end to end.
+These are not implemented: native system audio capture (WASAPI), saving meeting audio without a video, crash recovery, live transcription with Parakeet or Cohere, GPU acceleration for Whisper, Parakeet and the transcript AI on AMD or Intel hardware, and any on Apple hardware. Speaker separation for system audio has not been tested end to end.
 
 ## Third-party components and models
 
-QuickRec is MIT-licensed. Tauri, whisper.cpp, sherpa-onnx (Apache-2.0), Silero VAD (MIT), llama.cpp and the models have their own licenses: Parakeet TDT 0.6B V3 uses CC BY 4.0, Nemotron 3.5 ASR Streaming uses OpenMDW-1.1, and the Qwen models in the catalogue use Apache-2.0. Check license, redistribution rights and the published checksum before you add a download.
+QuickRec is MIT-licensed. Tauri, whisper.cpp, sherpa-onnx (Apache-2.0), Silero VAD (MIT), transcribe.cpp (MIT), llama.cpp and the models have their own licenses: Parakeet TDT 0.6B V3 uses CC BY 4.0, Cohere Transcribe 2 uses Apache-2.0, Nemotron 3.5 ASR Streaming uses OpenMDW-1.1, and the Qwen models in the catalogue use Apache-2.0. Check license, redistribution rights and the published checksum before you add a download.
