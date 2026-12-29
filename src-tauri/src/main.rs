@@ -202,12 +202,14 @@ fn free_meeting_stem(dir: &Path, name: &str) -> String {
     candidate
 }
 
+/// Videoformate der Mediathek; eigene Aufnahmen sind MP4/WebM, die übrigen kommen aus dem Import.
+const VIDEO_EXTENSIONS: [&str; 5] = ["mp4", "webm", "mov", "m4v", "mkv"];
+
 fn stem_exists(dir: &Path, stem: &str, except: Option<&Path>) -> bool {
     if except.and_then(Path::file_stem).and_then(|value| value.to_str()) == Some(stem) {
         return false;
     }
-    ["mp4", "webm", "txt", "srt", "txt.orig", "srt.orig", "model", "words"]
-        .iter()
+    VIDEO_EXTENSIONS.iter().chain(&["txt", "srt", "txt.orig", "srt.orig", "model", "words"])
         .any(|extension| {
             let path = dir.join(format!("{stem}.{extension}"));
             path.exists() && Some(path.as_path()) != except
@@ -294,9 +296,9 @@ async fn list(app: AppHandle) -> Result<Vec<FileInfo>, String> {
     for entry in entries {
         let path = entry.map_err(|e| format!("Datei im Aufnahmeordner konnte nicht gelesen werden: {e}"))?.path();
         let extension = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
-        if matches!(extension.as_str(), "mp4" | "webm") {
+        if VIDEO_EXTENSIONS.contains(&extension.as_str()) {
             paths.push(path);
-        } else if extension == "txt" && !path.with_extension("mp4").exists() && !path.with_extension("webm").exists() {
+        } else if extension == "txt" && !VIDEO_EXTENSIONS.iter().any(|video| path.with_extension(video).exists()) {
             paths.push(path);
         }
     }
