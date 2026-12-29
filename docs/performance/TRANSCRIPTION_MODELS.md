@@ -1,0 +1,44 @@
+# Transcription model comparison
+
+Research and measurements from 2026-12-29. Goal: a faster and better German transcription than today, with word times for the video transcript. Limits: at most 2 GB per model, slow internet connection.
+
+## Published German accuracy
+
+All rows come from the model pages of [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) 0.6.0: FLEURS test split, Q8_0. Lower is better. These values were not reproduced here.
+
+| Model | German WER | Word times | Download |
+|---|---|---|---|
+| Cohere Transcribe 2 | 3.31 % | 10 ms resolution | 1.84 GB (Q6_K), 1.40 GB (Q4_K_M) |
+| Cohere Transcribe 2 Nano | 4.40 % | 10 ms resolution | 528 MB (Q8_0), 335 MB (Q4_K_M) |
+| Whisper Large V3 Turbo | 4.54 % | estimated from tokens | already in QuickRec |
+| Parakeet Ultra | 4.58 % | per token | 672 MB (sherpa-onnx int8) |
+| Parakeet TDT 0.6B V3 | 5.24 % | per token | already in QuickRec |
+| Whisper Small (default) | 9.86 % | estimated from tokens | already in QuickRec |
+
+- Nano, Turbo, and Parakeet Ultra are practically equal in German. Only the large Cohere model is clearly better.
+- Cohere Transcribe 2 and Nano: Apache-2.0, 14 languages including German, English, and French.
+- The authors recommend Q8_0 or better when word times matter. The large model exceeds 2 GB in Q8_0 (2.35 GB); Q6_K has 1.84 GB.
+- Both need the transcribe.cpp runtime: 17 MB for Windows with CPU and Vulkan, 248 MB with CUDA. It may contain only the library, without a command-line program. A Rust binding exists.
+- Parakeet Ultra uses the same file names and the same engine as the installed Parakeet V3.
+- Word times for Parakeet need `sherpa-onnx-offline`, which prints token times as JSON. It is a separate program from the one QuickRec keeps. The other sherpa-onnx path outputs only sections. `parakeet-cli` from whisper.cpp offers no word times and needs a different model file.
+
+## Measured on the target PC
+
+Ryzen 7 7435HS, 16 GB RAM, RTX 4060 Laptop (8 GB). Audio: 89.9 s of German speech from three Windows voices, 178 words, plus a version with noise and echo. Other builds kept the CPU at 60 to 70 % load, so the times vary strongly and are only a rough guide. Times include loading the model.
+
+| Model and path | Time for 89.9 s | Word errors clean / noisy | Word start error, clean (median / 95 %) |
+|---|---|---|---|
+| Parakeet V3, CPU (today) | 14 to 16 s | 0 / 1 | not output by the current program |
+| Whisper Small, CPU (today) | 41 s | not scored | not scored |
+| Whisper Small, GPU | 10 to 59 s | 0 / 0 | 0.14 s / 0.87 s |
+| Whisper Turbo, CPU (today) | 133 s (noisy file, one run) | same sentence skipped | not scored |
+| Whisper Turbo, GPU | 7 to 41 s | 0 / 8 (one sentence skipped) | 0.42 s / 1.01 s |
+
+- Loading the model is a large part of the GPU times: 18 s in the 41 s run, 2.4 s in a 7.7 s run. The rest of the spread is unexplained. A speedup is clear for Turbo, but not proven for Small.
+- Whisper's `-dtw` word times were tried for Small on the GPU and returned no values.
+- Turbo skips the same sentence on the noisy file with CPU and GPU, so this comes from the model, not from the GPU path. In a 26 s excerpt it recognized that sentence.
+- Synthetic speech is too easy to rank accuracy. Use the published table for that.
+
+## Whisper on the GPU without a download
+
+QuickRec installs the CPU build of whisper.cpp b5907, so Whisper never uses the graphics card. In a scratch copy, that `whisper-cli.exe` ran on the RTX 4060 after its `ggml*` files were replaced with those of the installed llama.cpp CUDA runtime (build 12973). Adding only `ggml-cuda.dll` did not work. This mixes files from two projects, so it needs a CPU fallback and a check after each runtime update. The official CUDA package of whisper.cpp is 701 MB.
