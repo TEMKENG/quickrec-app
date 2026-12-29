@@ -357,7 +357,7 @@ fn import_heading(entry: &Path) -> Result<Option<String>, String> {
         .ok_or_else(|| "Zu diesem Transkript gibt es keine Tonquelle.".into())
 }
 
-/// Transkript für einen Eintrag (neu) erstellen → schreibt <name>.txt, <name>.srt und <name>.model, gibt den Text zurück.
+/// Transkript für einen Eintrag (neu) erstellen → schreibt <name>.txt, <name>.srt, <name>.words und <name>.model, gibt den Text zurück.
 /// Bei einer importierten Datei ist der Eintrag die TXT selbst; ihre Kopfzeile „Quelle: …“ bleibt stehen.
 /// Body: 16-kHz-Mono-PCM (i16 LE) vom Fenster · Header: x-path (Video, URI-kodiert), x-lang (de/en/auto …), x-model
 #[tauri::command]
@@ -374,6 +374,7 @@ pub async fn transcribe(app: AppHandle, job: State<'_, Job>, request: tauri::ipc
         None => text,
     };
     write_result(&video, &text, &srt, &model_id)?;
+    write_words(&video, &srt, pcm);
     let _ = app.emit("transcribe-progress", Progress { path, phase: "fertig", pct: 100 });
     Ok(text)
 }
@@ -389,6 +390,7 @@ pub async fn transcribe_import(app: AppHandle, job: State<'_, Job>, request: tau
     if text.trim().is_empty() { return Err("In der Datei wurde keine Sprache erkannt.".into()); }
     let saved = save_import(&crate::rec_dir(&app), &name, &text, &srt)?;
     record_model(&saved, Some(&model_id));
+    write_words(&saved, &srt, pcm);
     let _ = app.emit("transcribe-progress", Progress { path: name, phase: "fertig", pct: 100 });
     crate::info(&saved)
 }
@@ -423,6 +425,7 @@ pub async fn transcribe_cancel(job: State<'_, Job>) -> Result<(), String> {
 
 include!("transcribe/nemo.rs");
 include!("transcribe/sherpa.rs");
+include!("transcribe/words.rs");
 
 /// Kurzes Live-Segment mit dem aktuell bestehenden Whisper-Small-Modell transkribieren.
 /// Diese Methode ist abschnittsbasiert und wird bewusst nicht als natives Streaming beworben.
@@ -454,7 +457,7 @@ pub async fn transcribe_live_chunk(app: AppHandle, request: tauri::ipc::Request<
 
 #[cfg(test)]
 mod tests {
-    use super::{import_heading, record_model, recorded_model, write_result, timeline, live_language, parse_sherpa_line, retext_srt, save_import, srt_time, write_edited, SHERPA_FILES, SHERPA_RUNTIME_SHA256};
+    use super::{align_cues, cue_words, import_heading, parse_cues, read_words, write_words, record_model, recorded_model, write_result, timeline, live_language, parse_sherpa_line, retext_srt, save_import, srt_time, write_edited, SHERPA_FILES, SHERPA_RUNTIME_SHA256};
     use std::fs;
 
     #[test]
@@ -463,6 +466,52 @@ mod tests {
         assert_eq!(parse_sherpa_line("Elapsed seconds: 1.0 s"), None);
         assert_eq!(parse_sherpa_line("1.000 -- 2.000: "), None);
         assert_eq!(srt_time(3661.0424), "01:01:01,042");
+    }
+
+    /// Sprechabschnitte als Ton, dazwischen Stille: (Anfang, Ende) in ms.
+    fn speech(total_ms: usize, spoken: &[(usize, usize)]) -> Vec<u8> {
+        (0..total_ms * 16).flat_map(|i| {
+            let loud = spoken.iter().any(|(a, b)| (a * 16..b * 16).contains(&i));
+            ((if loud { 8000.0 } else { 20.0 } * (i as f64 * 0.17).sin()) as i16).to_le_bytes()
+        }).collect()
+    }
+
+    #[test]
+    fn words_follow_the_audible_pauses() {
+        let pcm = speech(6000, &[(1000, 2000), (4000, 5000)]);
+        let words = align_cues(&pcm, &[(500, 5500, "Hallo zusammen. Weiter geht's.")]).remove(0);
+        assert_eq!(words.len(), 4);
+        assert!(words[0][0].abs_diff(1000) <= 20 && words[1][1].abs_diff(2000) <= 20, "{words:?}");
+        assert!(words[2][0].abs_diff(4000) <= 20 && words[3][1].abs_diff(5000) <= 20, "{words:?}");
+        // Grenze mitten im zweiten Sprechabschnitt: beide Beiträge werden gemeinsam verteilt.
+        let split = align_cues(&pcm, &[(500, 4300, "Hallo zusammen."), (4300, 5500, "Weiter geht's.")]);
+        assert!(split[1][0][0].abs_diff(4000) <= 20, "{split:?}");
+        // Ohne Ton, ohne Wörter und mit Zeiten hinter dem Dateiende darf nichts abbrechen.
+        assert_eq!(align_cues(&[], &[(0, 1000, "a b")])[0].len(), 2);
+        assert_eq!(align_cues(&pcm, &[(9000, 9500, "a"), (9500, 9400, "")]).iter().map(Vec::len).collect::<Vec<_>>(), [1, 0]);
+    }
+
+    #[test]
+    fn edited_words_keep_the_measured_times_around_them() {
+        let dir = std::env::temp_dir().join(format!("quickrec-words-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let video = dir.join("a.mp4");
+        let srt = "1\n00:00:00,500 --> 00:00:05,500\nHallo zusammen. Weiter geht's.\n\n";
+        write_words(&video, srt, &speech(6000, &[(1000, 2000), (4000, 5000)]));
+        let stored = read_words(&video).unwrap();
+        let mut cue = parse_cues(srt).remove(0);
+        let before = cue_words(&cue, &stored[0]);
+        cue.text = "Hallo an alle. Weiter geht's.".into();
+        let after = cue_words(&cue, &stored[0]);
+        assert_eq!((after.len(), after[0], &after[3..]), (5, before[0], &before[2..]));
+        assert!(after[1][0] >= before[0][1] && after[2][1] <= before[2][0]);
+        assert!(timeline(srt, Some(stored), "Hallo an alle. Weiter geht's.").measured);
+        assert!(!timeline(srt, None, "Hallo").measured);
+        cue.text.clear();
+        assert!(cue_words(&cue, &[]).is_empty());
+        write_words(&video, "", &[]);
+        assert!(read_words(&video).is_none());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
@@ -503,12 +552,12 @@ mod tests {
         assert_eq!(updated, "1\n00:00:00,000 --> 00:00:01,000\nIch: neu\n\n2\n00:00:01,000 --> 00:00:02,000\nzwei!\n\n");
         assert_eq!(retext_srt(srt, "nur eine Zeile"), None);
         let cues = "1\n00:00:01,500 --> 00:00:04,000\nHallo zusammen.\n\n2\n01:00:05,000 --> 01:00:06,000\nHallo zusammen.\n\n";
-        let studio = timeline(cues, "Hallo zusammen.\r\nHallo zusammen.");
+        let studio = timeline(cues, None, "Hallo zusammen.\r\nHallo zusammen.");
         assert_eq!((studio.cues[0].start, studio.cues[1].start), (1500, 3_605_000));
         assert_eq!(studio.lines, Some(vec![[0, 0], [1, 1]]));
-        let meeting = timeline(cues, "Meeting: T\n\n~12:30:01.123  Ich: a\nb\n~12:30:02.000  Ich: c");
+        let meeting = timeline(cues, None, "Meeting: T\n\n~12:30:01.123  Ich: a\nb\n~12:30:02.000  Ich: c");
         assert_eq!(meeting.lines, Some(vec![[2, 3], [4, 4]]));
-        assert_eq!(timeline(cues, "nur eine Zeile").lines, None);
+        assert_eq!(timeline(cues, None, "nur eine Zeile").lines, None);
         // Whisper-Meetingbeiträge enthalten Zeilenumbrüche innerhalb eines Blocks
         let multi = retext_srt(srt, "Meeting: T\n\n~12:30:01.123  Ich: Hallo.\nWeiter.\n~12:30:02.000  Ich: Ende.").unwrap();
         assert!(multi.contains("Ich: Hallo.\nWeiter.\n\n") && multi.contains("Ich: Ende."));
@@ -643,26 +692,37 @@ fn srt_ms(stamp: &str) -> Option<u64> {
 #[derive(Serialize, Debug)]
 pub struct Cue { start: u64, end: u64, text: String }
 
+/// `words`: Zeiträume je Wort des Untertiteltexts. `measured` heißt am Ton ausgerichtet, sonst nur nach Wortlänge geschätzt.
 #[derive(Serialize, Debug)]
-pub struct Timeline { cues: Vec<Cue>, lines: Option<Vec<[usize; 2]>> }
+pub struct Timeline { cues: Vec<Cue>, lines: Option<Vec<[usize; 2]>>, words: Vec<Vec<[u64; 2]>>, measured: bool }
 
-/// Zeitmarken zur Wiedergabe. `lines` fehlt, wenn Text und Untertitel nicht mehr eindeutig zusammenpassen.
-fn timeline(srt: &str, text: &str) -> Timeline {
-    let cues: Vec<Cue> = cue_blocks(srt).iter().filter_map(|block| {
+fn parse_cues(srt: &str) -> Vec<Cue> {
+    cue_blocks(srt).iter().filter_map(|block| {
         let mut rows = block.lines().skip_while(|l| !l.contains("-->"));
         let (start, end) = rows.next()?.split_once("-->")?;
         Some(Cue { start: srt_ms(start)?, end: srt_ms(end)?, text: rows.collect::<Vec<_>>().join("\n") })
-    }).collect();
+    }).collect()
+}
+
+/// Zeitmarken zur Wiedergabe. `lines` fehlt, wenn Text und Untertitel nicht mehr eindeutig zusammenpassen.
+fn timeline(srt: &str, stored: Option<Vec<Vec<Word>>>, text: &str) -> Timeline {
+    let cues = parse_cues(srt);
     let found = entries(text);
     let lines = (found.len() == cues.len()).then(|| found.iter().map(|e| [e.0, e.1]).collect());
-    Timeline { cues, lines }
+    let stored = stored.filter(|words| words.len() == cues.len());
+    let words = cues.iter().enumerate().map(|(i, cue)| match &stored {
+        Some(stored) => cue_words(cue, &stored[i]),
+        None => spread(cue.start, cue.end.max(cue.start), &cue.text.split_whitespace().collect::<Vec<_>>()),
+    }).collect();
+    Timeline { cues, lines, words, measured: stored.is_some() }
 }
 
 #[tauri::command]
 pub async fn transcript_timeline(path: String, text: String) -> Result<Option<Timeline>, String> {
-    let p = sidecar(Path::new(&path), "srt");
+    let entry = Path::new(&path);
+    let p = sidecar(entry, "srt");
     if !p.exists() { return Ok(None); }
-    Ok(Some(timeline(&fs::read_to_string(p).map_err(|e| e.to_string())?, &text)))
+    Ok(Some(timeline(&fs::read_to_string(p).map_err(|e| e.to_string())?, read_words(entry), &text)))
 }
 
 /// Meeting-Zeilen beginnen mit "~12:30:01.123  "; diese Uhrzeit gehört nicht in die Untertitel.

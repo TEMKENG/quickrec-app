@@ -176,6 +176,8 @@ fn write_meeting(dir: &Path, title: &str, started_at: &str, txt: &str, srt: &str
     let heading = clean(title);
     fs::write(&txt_path, format!("Meeting: {heading}\n\n{txt}")).map_err(|e| e.to_string())?;
     fs::write(transcribe::sidecar(&txt_path, "srt"), srt).map_err(|e| e.to_string())?;
+    // Wortzeiten einer früheren Erkennung passen nicht zu den neuen Untertiteln.
+    let _ = fs::remove_file(transcribe::sidecar(&txt_path, "words"));
     info(video.unwrap_or(&txt_path))
 }
 
@@ -204,7 +206,7 @@ fn stem_exists(dir: &Path, stem: &str, except: Option<&Path>) -> bool {
     if except.and_then(Path::file_stem).and_then(|value| value.to_str()) == Some(stem) {
         return false;
     }
-    ["mp4", "webm", "txt", "srt", "txt.orig", "srt.orig", "model"]
+    ["mp4", "webm", "txt", "srt", "txt.orig", "srt.orig", "model", "words"]
         .iter()
         .any(|extension| {
             let path = dir.join(format!("{stem}.{extension}"));
@@ -306,9 +308,9 @@ async fn list(app: AppHandle) -> Result<Vec<FileInfo>, String> {
 /// Begleitdateien eines Eintrags; beim reinen Transkript ist die TXT die Datei selbst.
 fn sidecars_of(p: &Path) -> &'static [&'static str] {
     if p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("txt")) {
-        &["srt", "txt.orig", "srt.orig", "model"]
+        &["srt", "txt.orig", "srt.orig", "model", "words"]
     } else {
-        &["txt", "srt", "txt.orig", "srt.orig", "model"]
+        &["txt", "srt", "txt.orig", "srt.orig", "model", "words"]
     }
 }
 
