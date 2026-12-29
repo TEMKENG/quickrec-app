@@ -12,17 +12,21 @@ const RATE: usize = 16_000;
 #[derive(Serialize, Deserialize, Debug, PartialEq)]
 pub struct Piece { pub start: u64, pub end: u64, pub text: String, pub words: Vec<(u64, u64, String)> }
 
+/// Leiseste Stelle zwischen zwei Positionen (Zehntelsekunden-Raster)
+fn quietest(pcm: &[f32], from: usize, to: usize) -> usize {
+    const FRAME: usize = RATE / 10;
+    let energy = |i: usize| pcm[i..i + FRAME].iter().map(|s| (s * s) as f64).sum::<f64>();
+    (from..to - FRAME).step_by(FRAME).min_by(|a, b| energy(*a).total_cmp(&energy(*b))).unwrap_or(from) + FRAME / 2
+}
+
 /// Aufnahme in Abschnitte von 60 bis 90 s teilen, jeweils an der leisesten Stelle. So gibt es Fortschritt,
 /// und kein Wort wird zerschnitten.
 fn split_pieces(pcm: &[f32]) -> Vec<(usize, usize)> {
-    const FRAME: usize = RATE / 10;
     let (min, max) = (60 * RATE, 90 * RATE);
     let mut out = Vec::new();
     let mut start = 0;
     while pcm.len() - start > max {
-        let energy = |i: usize| pcm[i..i + FRAME].iter().map(|s| (s * s) as f64).sum::<f64>();
-        let cut = (start + min..start + max - FRAME).step_by(FRAME)
-            .min_by(|a, b| energy(*a).total_cmp(&energy(*b))).unwrap_or(start + max) + FRAME / 2;
+        let cut = quietest(pcm, start + min, start + max);
         out.push((start, cut));
         start = cut;
     }
@@ -63,8 +67,20 @@ fn run(runtime: &str, model: &str, wav: &str, lang: &str, cpu_only: bool) -> Res
     let engine = ffi::Engine::open(runtime, model, cpu_only)?;
     eprintln!("Recheneinheit: {}", engine.backend());
     let ms = |sample: usize| (sample * 1000 / RATE) as u64;
-    for (from, to) in split_pieces(&pcm) {
-        let (text, words) = engine.transcribe(&pcm[from..to], (lang != "auto").then_some(lang))?;
+    let mut pieces: std::collections::VecDeque<_> = split_pieces(&pcm).into();
+    while let Some((from, to)) = pieces.pop_front() {
+        let (text, words, complete) = engine.transcribe(&pcm[from..to], (lang != "auto").then_some(lang))?;
+        if !complete {
+            // Abgebrochene Erkennung: anders geteilt gelingt sie meist; sonst fehlte Text, ohne dass es auffällt.
+            let length = to - from;
+            if length >= 10 * RATE {
+                let cut = quietest(&pcm, from + length / 3, to - length / 3);
+                pieces.push_front((cut, to));
+                pieces.push_front((from, cut));
+                continue;
+            }
+            eprintln!("Text ab {} s ist möglicherweise unvollständig", from / RATE);
+        }
         let words = words.into_iter().map(|(a, b, w)| (a + ms(from), b + ms(from), w)).collect();
         let piece = Piece { start: ms(from), end: ms(to), words: merge_words(&text, words), text };
         let mut out = std::io::stdout().lock();
@@ -180,8 +196,8 @@ mod ffi {
 
         pub fn backend(&self) -> String { unsafe { string((self.api.backend)((self.api.model)(self.session))) } }
 
-        /// → (Text, Wörter mit Start und Ende in ms ab Abschnittsbeginn)
-        pub fn transcribe(&self, pcm: &[f32], lang: Option<&str>) -> Result<(String, Vec<(u64, u64, String)>), String> {
+        /// → (Text, Wörter mit Start und Ende in ms ab Abschnittsbeginn, vollständig erkannt?)
+        pub fn transcribe(&self, pcm: &[f32], lang: Option<&str>) -> Result<(String, Vec<(u64, u64, String)>, bool), String> {
             let lang = lang.map(CString::new).transpose().map_err(|e| e.to_string())?;
             unsafe {
                 let mut params: RunParams = std::mem::zeroed();
@@ -190,7 +206,7 @@ mod ffi {
                 params.style = STYLE_CLEAN;
                 if let Some(lang) = &lang { params.language = lang.as_ptr(); }
                 let code = (self.api.run)(self.session, pcm.as_ptr(), pcm.len() as c_int, &params);
-                if code == TOO_SHORT { return Ok(Default::default()); }
+                if code == TOO_SHORT { return Ok((String::new(), Vec::new(), true)); }
                 if code != 0 && !PARTIAL.contains(&code) { return Err(format!("Erkennung fehlgeschlagen: {}", string((self.api.status)(code)))); }
                 let mut words = Vec::new();
                 for i in 0..(self.api.n_words)(self.session) {
@@ -200,7 +216,7 @@ mod ffi {
                         words.push((word.t0.max(0) as u64, word.t1.max(word.t0).max(0) as u64, string(word.text)));
                     }
                 }
-                Ok((string((self.api.text)(self.session)).trim().to_string(), words))
+                Ok((string((self.api.text)(self.session)).trim().to_string(), words, code == 0))
             }
         }
     }
