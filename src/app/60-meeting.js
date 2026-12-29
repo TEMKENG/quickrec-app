@@ -5,6 +5,8 @@ let meetingFlushTimer = null, meetingQueue = Promise.resolve(), meetingPcmSample
 let meetingFullPcm = [], meetingAudioPauses = [];
 // Nano bekommt jeden Abschnitt mit den letzten 2 s davor; Zeiten zählen in Tonsamples.
 let meetingTail = [], meetingSamples = 0, meetingLiveWords = [], meetingPeriodHeld = false;
+// Modell, von dem der angezeigte Text stammt (live oder nach dem Meeting).
+let meetingTextModel = '';
 let meetingRunning = false, meetingPaused = false, meetingText = '', meetingSegments = [], meetingStartedAt = 0, meetingEndedAt = 0;
 let meetingNemoSockets = {}, meetingNemoPartials = {}, meetingNemoPartialStartedAt = {}, meetingNemoClockOffsets = {};
 let meetingNemoCommitResolvers = {}, meetingNemoSentAudio = {}, meetingNemoClosing = false;
@@ -101,8 +103,9 @@ function meetingSpeaker(source, word) {
     return { id:'mic', label:'Ich' };
   }
   if (source === 'mixed') {
-    meetingSpeakerLabels.set('mixed', 'Sprecher (nicht erkannt)');
-    return { id:'mixed', label:'Sprecher (nicht erkannt)' };
+    // Nur beim ersten Mal: Ein umbenannter Sprecher bleibt, auch wenn die Vorschau neu aufgebaut wird.
+    if (!meetingSpeakerLabels.has('mixed')) meetingSpeakerLabels.set('mixed', 'Sprecher (nicht erkannt)');
+    return { id:'mixed', label:meetingSpeakerLabels.get('mixed') };
   }
   const rawId = word.speakerId ?? word.speaker_id ?? word.speaker ?? word.speaker_slot;
   const key = rawId == null || rawId === '' ? 'unknown' : String(rawId);

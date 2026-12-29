@@ -157,6 +157,7 @@ $('meetingStart').onclick = async () => {
   $('meetingSetupDiarization').hidden = true;
   meetingPaused = false; meetingText = ''; meetingSegments = []; meetingQueue = Promise.resolve();
   meetingFullPcm = []; meetingAudioPauses = [];
+  meetingTextModel = $('meetingEngine').value;
   meetingTail = []; meetingSamples = 0; meetingLiveWords = []; meetingPeriodHeld = false;
   meetingStartedAt = 0;
   meetingNemoSockets = {};
@@ -440,7 +441,7 @@ $('speakerRenameForm').addEventListener('submit', event => {
   $('speakerRenameDialog').close();
   renderMeetingTranscript();
 });
-async function storeMeeting(model = $('meetingEngine').value) {
+async function storeMeeting() {
   let srt = '';
   orderedMeetingSegments().forEach((s, i) => {
     const speaker = s.speakerLabel ? `${s.speakerLabel}: ` : '';
@@ -448,7 +449,7 @@ async function storeMeeting(model = $('meetingEngine').value) {
     srt += `${i+1}\n${meetingStamp(at(s.startOffsetMs))} --> ${meetingStamp(at(s.endOffsetMs))}\n${speaker}${s.text}\n\n`;
   });
   const startedAt = meetingFilenameStem(meetingStartedAt);
-  const saved = await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt, videoPath: meetingVideoPath, model });
+  const saved = await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt, videoPath: meetingVideoPath, model: meetingTextModel });
   await renderLib();
   return saved;
 }

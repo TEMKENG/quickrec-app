@@ -1541,6 +1541,8 @@ let meetingFlushTimer = null, meetingQueue = Promise.resolve(), meetingPcmSample
 let meetingFullPcm = [], meetingAudioPauses = [];
 // Nano bekommt jeden Abschnitt mit den letzten 2 s davor; Zeiten zählen in Tonsamples.
 let meetingTail = [], meetingSamples = 0, meetingLiveWords = [], meetingPeriodHeld = false;
+// Modell, von dem der angezeigte Text stammt (live oder nach dem Meeting).
+let meetingTextModel = '';
 let meetingRunning = false, meetingPaused = false, meetingText = '', meetingSegments = [], meetingStartedAt = 0, meetingEndedAt = 0;
 let meetingNemoSockets = {}, meetingNemoPartials = {}, meetingNemoPartialStartedAt = {}, meetingNemoClockOffsets = {};
 let meetingNemoCommitResolvers = {}, meetingNemoSentAudio = {}, meetingNemoClosing = false;
@@ -1637,8 +1639,9 @@ function meetingSpeaker(source, word) {
     return { id:'mic', label:'Ich' };
   }
   if (source === 'mixed') {
-    meetingSpeakerLabels.set('mixed', 'Sprecher (nicht erkannt)');
-    return { id:'mixed', label:'Sprecher (nicht erkannt)' };
+    // Nur beim ersten Mal: Ein umbenannter Sprecher bleibt, auch wenn die Vorschau neu aufgebaut wird.
+    if (!meetingSpeakerLabels.has('mixed')) meetingSpeakerLabels.set('mixed', 'Sprecher (nicht erkannt)');
+    return { id:'mixed', label:meetingSpeakerLabels.get('mixed') };
   }
   const rawId = word.speakerId ?? word.speaker_id ?? word.speaker ?? word.speaker_slot;
   const key = rawId == null || rawId === '' ? 'unknown' : String(rawId);
@@ -2094,6 +2097,7 @@ $('meetingStart').onclick = async () => {
   $('meetingSetupDiarization').hidden = true;
   meetingPaused = false; meetingText = ''; meetingSegments = []; meetingQueue = Promise.resolve();
   meetingFullPcm = []; meetingAudioPauses = [];
+  meetingTextModel = $('meetingEngine').value;
   meetingTail = []; meetingSamples = 0; meetingLiveWords = []; meetingPeriodHeld = false;
   meetingStartedAt = 0;
   meetingNemoSockets = {};
@@ -2377,7 +2381,7 @@ $('speakerRenameForm').addEventListener('submit', event => {
   $('speakerRenameDialog').close();
   renderMeetingTranscript();
 });
-async function storeMeeting(model = $('meetingEngine').value) {
+async function storeMeeting() {
   let srt = '';
   orderedMeetingSegments().forEach((s, i) => {
     const speaker = s.speakerLabel ? `${s.speakerLabel}: ` : '';
@@ -2385,7 +2389,7 @@ async function storeMeeting(model = $('meetingEngine').value) {
     srt += `${i+1}\n${meetingStamp(at(s.startOffsetMs))} --> ${meetingStamp(at(s.endOffsetMs))}\n${speaker}${s.text}\n\n`;
   });
   const startedAt = meetingFilenameStem(meetingStartedAt);
-  const saved = await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt, videoPath: meetingVideoPath, model });
+  const saved = await invoke('save_meeting', { title: $('meetingTitle').value, startedAt, txt: meetingText, srt, videoPath: meetingVideoPath, model: meetingTextModel });
   await renderLib();
   return saved;
 }
@@ -2454,9 +2458,10 @@ async function refineMeetingTranscript(videoNote) {
       return { speakerId:'final', speakerLabel:'', text:cue.text, startOffsetMs, endOffsetMs,
         startTime:startedAt + startOffsetMs, endTime:startedAt + endOffsetMs, final:true };
     });
+    meetingTextModel = model;
     renderMeetingTranscript();
     if (videoPath) {
-      const saved = await storeMeeting(model);
+      const saved = await storeMeeting();
       await invoke('meeting_words', pcm, { headers: { 'x-path': encodeURIComponent(saved.path) } });
       await renderLib();
       if (current?.path === saved.path) await showResult(saved);

@@ -39,9 +39,10 @@ async function refineMeetingTranscript(videoNote) {
       return { speakerId:'final', speakerLabel:'', text:cue.text, startOffsetMs, endOffsetMs,
         startTime:startedAt + startOffsetMs, endTime:startedAt + endOffsetMs, final:true };
     });
+    meetingTextModel = model;
     renderMeetingTranscript();
     if (videoPath) {
-      const saved = await storeMeeting(model);
+      const saved = await storeMeeting();
       await invoke('meeting_words', pcm, { headers: { 'x-path': encodeURIComponent(saved.path) } });
       await renderLib();
       if (current?.path === saved.path) await showResult(saved);
