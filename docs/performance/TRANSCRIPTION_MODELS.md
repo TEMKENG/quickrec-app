@@ -18,7 +18,7 @@ All rows come from the model pages of [transcribe.cpp](https://github.com/handy-
 - Nano, Turbo, and Parakeet Ultra are practically equal in German. Only the large Cohere model is clearly better.
 - Cohere Transcribe 2 and Nano: Apache-2.0, 14 languages including German, English, and French.
 - The authors recommend Q8_0 or better when word times matter. The large model exceeds 2 GB in Q8_0 (2.35 GB); Q6_K has 1.84 GB.
-- Both need the transcribe.cpp runtime: 17 MB for Windows with CPU and Vulkan, 248 MB with CUDA. QuickRec loads the library in a helper process. Neither model has been run on this PC yet.
+- Both need the transcribe.cpp runtime: 17 MB for Windows with CPU and Vulkan, 248 MB with CUDA. QuickRec loads the library in a helper process. The large model has not been run yet.
 - Parakeet Ultra uses the same file names and the same engine as the installed Parakeet V3.
 - Word times for Parakeet need `sherpa-onnx-offline`, which prints token times as JSON. It is a separate program from the one QuickRec keeps. The other sherpa-onnx path outputs only sections. `parakeet-cli` from whisper.cpp offers no word times and needs a different model file.
 
@@ -38,6 +38,22 @@ Ryzen 7 7435HS, 16 GB RAM, RTX 4060 Laptop (8 GB). Audio: 89.9 s of German speec
 - Whisper's `-dtw` word times were tried for Small on the GPU and returned no values.
 - Turbo skips the same sentence on the noisy file with CPU and GPU, so this comes from the model, not from the GPU path. In a 26 s excerpt it recognized that sentence.
 - Synthetic speech is too easy to rank accuracy. Use the published table for that.
+
+### Cohere Transcribe 2 Nano against the installed models
+
+Same audio, three alternating runs per model, CPU load about 20 %. Times include loading the model.
+
+| Model and path | Time for 89.9 s, clean / noisy | Word errors clean / noisy | Word start error, clean (median / 95 %) |
+|---|---|---|---|
+| Cohere Nano, GPU (Vulkan) | 3.3 to 3.5 s / 3.1 to 3.3 s | 0 / 0 | 0.01 s / 0.03 s |
+| Cohere Nano, CPU | 10.4 s / 10.1 s (one run each) | 0 / 0 | 0.01 s / 0.03 s |
+| Whisper Turbo, GPU | 5.6 to 7.6 s / 5.2 to 5.4 s | 0 / 8 (one sentence skipped) | 0.42 s / 1.01 s |
+| Parakeet V3, CPU | 12.1 to 14.0 s / 13.0 to 13.2 s | 0 / 1 | not output |
+
+- The very first GPU run took 43.9 s, probably because the graphics driver prepares its programs once.
+- A 270 s file had 0 errors in 534 words. German followed by English with automatic language detection was correct, as was speech lowered by 30 dB.
+- In 20 s of digital silence the model invented a repeating sentence. QuickRec now drops words timed inside silence.
+- The Windows voices are clean and synthetic. Real meetings with several speakers, dialect or background voices have not been measured.
 
 ## Whisper on the GPU without a download
 
