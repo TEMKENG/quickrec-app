@@ -16,17 +16,6 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
-- **Cohere Transcribe 2 Nano** has been tested with the real model and is no longer experimental. Once installed, it becomes the default for new recordings; you can still choose another model. The large Cohere model remains experimental.
-- Fixed: Cohere no longer invents text where the recording is silent, such as with a muted microphone.
-
-### Added
-
-- Without a usable NVIDIA graphics card, the model list recommends Cohere Transcribe 2 Nano.
-
-### Fixed
-
-- A PC whose NVIDIA card cannot be used by CUDA no longer reports **NVIDIA-GPU** while it computes on the CPU. QuickRec shows **CPU** with a driver hint and skips the GPU download for old drivers.
-
 ## [0.3.0] - 2026-12-29
 
 - Import a video with **Datei transkribieren** and play it in the library, with its transcript beside it. MP4, MOV, M4V, MKV and WebM are supported.
@@ -34,7 +23,10 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 - Show or hide subtitles on the video with **Untertitel** or the `C` key, also in full screen.
 - Whisper uses an NVIDIA graphics card for recordings and files when the NVIDIA package of the local transcript AI is installed. It falls back to the CPU.
 - Interrupted speech model downloads continue instead of starting again.
-- Experimental: **Cohere Transcribe 2** and **Cohere Transcribe 2 Nano** can be installed as speech models. They have not been run with the real model files yet.
+- New speech models **Cohere Transcribe 2 Nano** and **Cohere Transcribe 2**. Nano has been tested with the real model and becomes the default for new recordings once installed; you can still choose another model. The large model is experimental.
+- Cohere does not invent text where the recording is silent, such as with a muted microphone.
+- Without a usable NVIDIA graphics card, the model list recommends Cohere Transcribe 2 Nano.
+- Fixed: a PC whose NVIDIA card cannot be used by CUDA no longer reports **NVIDIA-GPU** while it computes on the CPU. QuickRec shows **CPU** with a driver hint and skips the GPU download for old drivers.
 
 ## [0.2.1] - 2026-12-27
 
