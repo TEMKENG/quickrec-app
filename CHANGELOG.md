@@ -16,6 +16,8 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-29
+
 - Import a video with **Datei transkribieren** and play it in the library, with its transcript beside it. MP4, MOV, M4V, MKV and WebM are supported.
 - The word being spoken is highlighted during playback; a click on a word jumps to it.
 - Show or hide subtitles on the video with **Untertitel** or the `C` key, also in full screen.
