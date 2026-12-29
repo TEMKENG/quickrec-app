@@ -87,6 +87,13 @@ pub struct ModelInfo {
     selected_meeting: bool,
 }
 
+/// Ohne nutzbare Grafikkarte ist Parakeet auf dem Prozessor deutlich schneller als Whisper.
+fn recommend_for_cpu(models: &mut [ModelInfo]) {
+    for model in models.iter_mut().filter(|model| model.id == SHERPA_ID) {
+        model.status.push_str(" · für diesen PC empfohlen");
+    }
+}
+
 #[tauri::command]
 pub async fn model_catalog(app: AppHandle) -> Result<Vec<ModelInfo>, String> {
     let small = whisper_model_is_installed(&app, "whisper-small")?;
@@ -98,7 +105,7 @@ pub async fn model_catalog(app: AppHandle) -> Result<Vec<ModelInfo>, String> {
         .ok().and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_else(|| serde_json::json!({}));
     let normal = settings["default_transcription_model"].as_str().unwrap_or("whisper-small");
     let meeting = settings["default_meeting_model"].as_str().unwrap_or("whisper-small");
-    Ok(vec![
+    let mut models = vec![
         ModelInfo { id:"whisper-small", name:"Whisper Small", provider:"OpenAI / whisper.cpp", description:"Bewährtes, schnelles Offline-Modell für normale Aufnahmen.", languages:"Mehrsprachig; DE/EN geprüft", normal:true, streaming:false, execution:"Lokal", license:"MIT / Modellabhängig", hardware:"CPU; optional GPU via unterstützte Runtime", status: if small {"installiert".into()} else {"nicht installiert".into()}, selected_normal:normal=="whisper-small", selected_meeting:meeting=="whisper-small" },
         ModelInfo { id:"whisper-large-v3", name:"Whisper Large V3", provider:"OpenAI / whisper.cpp", description:"Höhere Transkriptionsqualität; Q5_0-Quantisierung (ca. 1,1 GB).", languages:"Mehrsprachig", normal:true, streaming:false, execution:"Lokal", license:"MIT", hardware:"Mehr RAM/VRAM empfohlen", status: if large_v3 {"installiert · Q5_0".into()} else {"nicht installiert · Q5_0".into()}, selected_normal:normal=="whisper-large-v3", selected_meeting:false },
         ModelInfo { id:"whisper-large-v3-turbo", name:"Whisper Large V3 Turbo", provider:"OpenAI / whisper.cpp", description:"Schnellere Large-V3-Variante; Q5_0-Quantisierung (ca. 575 MB).", languages:"Mehrsprachig", normal:true, streaming:false, execution:"Lokal", license:"MIT", hardware:"Mehr RAM/VRAM empfohlen", status: if large_v3_turbo {"installiert · Q5_0".into()} else {"nicht installiert · Q5_0".into()}, selected_normal:normal=="whisper-large-v3-turbo", selected_meeting:false },
@@ -107,7 +114,9 @@ pub async fn model_catalog(app: AppHandle) -> Result<Vec<ModelInfo>, String> {
         ModelInfo { id:COHERE_LARGE_ID, name:"Cohere Transcribe 2", provider:"Cohere / transcribe.cpp", description:"Experimentell, noch nicht mit dem echten Modell getestet. Laut Hersteller deutlich genauer als Whisper; einmalig ca. 1,9 GB.", languages:"14 Sprachen, darunter Deutsch, Englisch und Französisch", normal:true, streaming:false, execution:"Lokal", license:"Apache 2.0", hardware:"Grafikkarte über Vulkan, sonst CPU", status: if cohere_runtime_ready(&app) && cohere_model_installed(&app, COHERE_LARGE_ID) {"installiert".into()} else {"nicht installiert".into()}, selected_normal:normal==COHERE_LARGE_ID, selected_meeting:false },
         ModelInfo { id:"nemotron-3.5", name:"Nemotron 3.5 ASR Streaming 0.6B", provider:"NVIDIA / NeMo-Speech.cpp", description:"Native Streaming-ASR mit 160-ms-Audiochunks und niedriger Latency.", languages:"40 Sprachlokale", normal:true, streaming:true, execution:"Lokal", license:"OpenMDW-1.1", hardware:"CPU oder CUDA/Vulkan je Runtime-Build", status:"Runtime nicht geprüft".into(), selected_normal:normal=="nemotron-3.5", selected_meeting:meeting=="nemotron-3.5" },
         ModelInfo { id:"nemotron-3-diarization", name:"Nemotron 3 Diarization", provider:"NVIDIA / NeMo-Speech.cpp", description:"Streaming-Sprechertrennung für bis zu acht Sprecher; benötigt das zusätzliche Diarisierungsmodell.", languages:"Mehrsprachig", normal:false, streaming:false, execution:"Lokal", license:"NVIDIA Open Model License (OpenMDW 1.1)", hardware:"Zusätzlicher Modellcache; GPU empfohlen", status:"Runtime nicht geprüft".into(), selected_normal:false, selected_meeting:false },
-    ])
+    ];
+    if crate::transcript_ai::gpu(&app) != crate::transcript_ai::Gpu::Usable { recommend_for_cpu(&mut models); }
+    Ok(models)
 }
 
 #[tauri::command]

@@ -168,7 +168,7 @@ async function refreshModels() {
       }
       if (isBatchModel(m.id)) {
         const installed = m.status.startsWith('installiert');
-        normal.add(new Option(`${m.name} · ${installed ? 'installiert' : 'Download erforderlich'}`, m.id));
+        normal.add(new Option(`${m.name} · ${installed ? 'installiert' : 'Download erforderlich'}${m.status.endsWith('empfohlen') ? ' · empfohlen' : ''}`, m.id));
       }
     }
     meeting.add(new Option('Whisper Small · abschnittsweise Live', 'whisper-small'));
