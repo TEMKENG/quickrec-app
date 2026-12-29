@@ -16,6 +16,10 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
+- Import a video with **Datei transkribieren** and play it in the library, with its transcript beside it. MP4, MOV, M4V, MKV and WebM are supported.
+- The word being spoken is highlighted during playback; a click on a word jumps to it.
+- Show or hide subtitles on the video with **Untertitel** or the `C` key, also in full screen.
+
 ## [0.2.1] - 2026-12-27
 
 - Fixed an occasional failure at startup: the window could ask for the settings before they were loaded, which left the app stuck or closed it. Settings are now loaded before any window opens.

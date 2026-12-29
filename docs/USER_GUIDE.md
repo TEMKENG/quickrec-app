@@ -74,7 +74,7 @@ Under **Transkription** choose the spoken language and whether new recordings ar
 ### Create a transcript
 
 - **For a recording:** open it and select **Transkript erstellen**.
-- **For any other file:** select **Datei transkribieren** and pick an audio or video file, such as a WhatsApp voice message (`.ogg`, `.opus`), `.m4a`, `.mp3`, `.wav` or `.mp4`. The result becomes its own library entry. The source file is not changed. Formats that Windows cannot decode, such as `.amr`, are rejected with a message, and very large files can run out of memory.
+- **For any other file:** select **Datei transkribieren** and pick an audio or video file, such as a WhatsApp voice message (`.ogg`, `.opus`), `.m4a`, `.mp3`, `.wav` or `.mp4`. The result becomes its own library entry. A video (`.mp4`, `.mov`, `.m4v`, `.mkv`, `.webm`) is copied into the recording folder, so you can play it with subtitles later; this needs as much disk space as the video itself. If the player cannot show a video, only its text is saved. The source file is not changed. Formats that Windows cannot decode, such as `.amr`, are rejected with a message, and very large files can run out of memory.
 
 QuickRec stores the text as TXT and the subtitles as SRT.
 
@@ -87,7 +87,7 @@ Above each transcript you can see which model created it. To compare models, pic
 Two limits apply:
 
 - Transcripts from earlier versions show **Modell nicht gespeichert** because the model was not recorded then.
-- QuickRec remembers the source of an imported file only until you close the app. After a restart, choose the file again with **Datei transkribieren**.
+- QuickRec remembers the source of an imported audio file only until you close the app. After a restart, choose the file again with **Datei transkribieren**.
 
 ### Edit a transcript
 
@@ -97,7 +97,11 @@ Subtitles follow your edits as long as the number of text lines stays the same. 
 
 ### Follow along with the video
 
-While a video with subtitles plays, the current entry is highlighted. Click an entry to jump to it.
+While a video plays, the current entry is highlighted and the word being spoken stands out. Click a word to jump to it.
+
+**Untertitel** below the video shows or hides the text on the picture; the `C` key and the subtitle menu of the player do the same. QuickRec remembers your choice. In the subtitles, words that are still to come appear dimmed. Subtitles also work in full screen.
+
+Word times are calculated from the pauses in the audio and can be off by a fraction of a second, more with loud music or several people talking at once. Transcripts from earlier versions and transcripts taken directly from a meeting highlight the whole entry only. Select **Neu transkribieren** to get word times.
 
 ## Ask questions about a transcript
 
