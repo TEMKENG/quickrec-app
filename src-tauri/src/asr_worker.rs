@@ -42,6 +42,20 @@ fn merge_words(text: &str, words: Vec<(u64, u64, String)>) -> Vec<(u64, u64, Str
     words.into_iter().zip(tokens).map(|((a, b, _), token)| (a, b, token.to_string())).collect()
 }
 
+/// Wörter in praktisch lautlosen Stellen verwerfen: Bei stummem Mikrofon erfindet das Modell sonst ganze Sätze.
+fn drop_silent_words(pcm: &[f32], text: String, words: Vec<(u64, u64, String)>) -> (String, Vec<(u64, u64, String)>) {
+    const SILENCE: f32 = 0.001; // -60 dB
+    const MARGIN_MS: u64 = 100;
+    let at = |ms: u64| (ms as usize * RATE / 1000).min(pcm.len());
+    let heard = |from: usize, to: usize| pcm[from..to].iter().any(|s| s.abs() > SILENCE);
+    let count = words.len();
+    let words: Vec<_> = words.into_iter().filter(|(a, b, _)| heard(at(a.saturating_sub(MARGIN_MS)), at(b + MARGIN_MS))).collect();
+    if words.len() < count { return (words.iter().map(|w| w.2.as_str()).collect::<Vec<_>>().join(" "), words); }
+    // Ohne Wortzeiten zählt der ganze Abschnitt.
+    if count == 0 && !heard(0, pcm.len()) { return (String::new(), words); }
+    (text, words)
+}
+
 fn read_wav(path: &str) -> Result<Vec<f32>, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("Tondatei nicht lesbar: {e}"))?;
     // Die Datei stammt immer aus `write_wav`: 44 Byte Kopf, dann PCM16 mono mit 16 kHz.
@@ -81,8 +95,10 @@ fn run(runtime: &str, model: &str, wav: &str, lang: &str, cpu_only: bool) -> Res
             }
             eprintln!("Text ab {} s ist möglicherweise unvollständig", from / RATE);
         }
+        let words = merge_words(&text, words);
+        let (text, words) = drop_silent_words(&pcm[from..to], text, words);
         let words = words.into_iter().map(|(a, b, w)| (a + ms(from), b + ms(from), w)).collect();
-        let piece = Piece { start: ms(from), end: ms(to), words: merge_words(&text, words), text };
+        let piece = Piece { start: ms(from), end: ms(to), text, words };
         let mut out = std::io::stdout().lock();
         writeln!(out, "{}", serde_json::to_string(&piece).map_err(|e| e.to_string())?).and_then(|_| out.flush()).map_err(|e| e.to_string())?;
     }
@@ -244,6 +260,17 @@ mod tests {
         let words = vec![(0, 10, " Hallo".to_string()), (20, 30, "Welt".to_string())];
         assert_eq!(merge_words("Hallo, Welt.", words.clone()), vec![(0, 10, "Hallo,".into()), (20, 30, "Welt.".into())]);
         assert_eq!(merge_words("Hallo schöne Welt.", words)[1].2, "Welt");
+    }
+
+    #[test]
+    fn invented_words_in_silence_are_dropped() {
+        let mut pcm = vec![0.0f32; 4 * RATE];
+        pcm[..RATE].fill(0.1);
+        let words = || vec![(100, 900, "Hallo".to_string()), (2500, 2900, "erfunden".to_string())];
+        assert_eq!(drop_silent_words(&pcm, "Hallo erfunden".into(), words()), ("Hallo".into(), vec![(100, 900, "Hallo".into())]));
+        assert_eq!(drop_silent_words(&vec![0.0; RATE], "erfunden".into(), Vec::new()), (String::new(), Vec::new()));
+        pcm.fill(0.01);
+        assert_eq!(drop_silent_words(&pcm, "Hallo erfunden".into(), words()).1.len(), 2);
     }
 
     /// Größen laut C-Compiler für `transcribe.h` 0.6.0 (x64)
