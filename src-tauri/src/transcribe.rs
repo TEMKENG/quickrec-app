@@ -135,19 +135,31 @@ pub async fn whisper_model_status(app: AppHandle, model: String) -> Result<Whisp
 #[derive(Serialize, Clone)]
 struct SetupProgress { step: &'static str, done: u64, total: u64 }
 
-/// Datei herunterladen, dabei SHA-256 prüfen und Fortschritt melden
+/// Datei herunterladen, dabei SHA-256 prüfen und Fortschritt melden.
+/// Bricht die Verbindung ab, bleibt der geladene Teil liegen und der nächste Versuch setzt dort fort.
 async fn download(app: &AppHandle, url: &str, sha: &str, dest: &Path, step: &'static str) -> Result<(), String> {
     let part = dest.with_extension("part");
     let client = reqwest::Client::builder().user_agent("QuickRec").build().map_err(|e| e.to_string())?;
-    let resp = client.get(url).send().await.map_err(|e| format!("Download fehlgeschlagen: {e}"))?;
-    if !resp.status().is_success() { return Err(format!("Download fehlgeschlagen: HTTP {}", resp.status())); }
-    let total = resp.content_length().unwrap_or(0);
-    let mut f = File::create(&part).map_err(|e| e.to_string())?;
-    let mut hasher = Sha256::new();
-    let (mut done, mut last) = (0u64, 0u64);
+    let known = part.clone();
+    let (hasher, mut done) = tauri::async_runtime::spawn_blocking(move || hash_partial(&known)).await.map_err(|e| e.to_string())?;
+    let mut hasher = hasher.unwrap_or_default();
+    let mut request = client.get(url);
+    if done > 0 { request = request.header("Range", format!("bytes={done}-")); }
+    let resp = request.send().await.map_err(|e| format!("Download fehlgeschlagen: {e}"))?;
+    let status = resp.status();
+    if done > 0 && !resumes_at(status.as_u16(), resp.headers().get("content-range").and_then(|v| v.to_str().ok()), done) {
+        // Der Server setzt nicht fort (oder der Rest passt nicht): sauber von vorn.
+        let _ = fs::remove_file(&part);
+        if !status.is_success() || status.as_u16() == 206 { return Err("Der angefangene Download passte nicht mehr und wurde verworfen. Bitte erneut starten.".into()); }
+        (hasher, done) = (Sha256::new(), 0);
+    }
+    if !status.is_success() { return Err(format!("Download fehlgeschlagen: HTTP {status}")); }
+    let total = resp.content_length().map_or(0, |rest| rest + done);
+    let mut f = if done > 0 { fs::OpenOptions::new().append(true).open(&part) } else { File::create(&part) }.map_err(|e| e.to_string())?;
+    let mut last = done;
     let mut stream = resp.bytes_stream();
     while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|e| format!("Download abgebrochen: {e}"))?;
+        let chunk = chunk.map_err(|e| format!("Download unterbrochen, der nächste Versuch setzt hier fort: {e}"))?;
         f.write_all(&chunk).map_err(|e| e.to_string())?;
         hasher.update(&chunk);
         done += chunk.len() as u64;
@@ -160,6 +172,23 @@ async fn download(app: &AppHandle, url: &str, sha: &str, dest: &Path, step: &'st
         return Err(format!("Prüfsumme stimmt nicht ({step}). Download verworfen."));
     }
     fs::rename(&part, dest).map_err(|e| e.to_string())
+}
+
+/// Vorhandenen Teil eines Downloads einlesen → (Prüfsumme bis hier, Länge)
+fn hash_partial(part: &Path) -> (Option<Sha256>, u64) {
+    let Ok(mut file) = File::open(part) else { return (None, 0) };
+    let (mut hasher, mut len, mut buffer) = (Sha256::new(), 0u64, vec![0u8; 1 << 20]);
+    loop {
+        match file.read(&mut buffer) {
+            Ok(0) => return (Some(hasher), len),
+            Ok(n) => { hasher.update(&buffer[..n]); len += n as u64; }
+            Err(_) => return (None, 0),
+        }
+    }
+}
+
+fn resumes_at(status: u16, content_range: Option<&str>, offset: u64) -> bool {
+    status == 206 && content_range.is_some_and(|range| range.starts_with(&format!("bytes {offset}-")))
 }
 
 async fn ensure_whisper_cli(app: &AppHandle) -> Result<(), String> {
@@ -457,6 +486,7 @@ pub async fn transcribe_live_chunk(app: AppHandle, request: tauri::ipc::Request<
 
 #[cfg(test)]
 mod tests {
+    use super::{hash_partial, resumes_at};
     use super::{align_cues, cue_words, import_heading, parse_cues, read_words, write_words, record_model, recorded_model, write_result, timeline, live_language, parse_sherpa_line, retext_srt, save_import, srt_time, write_edited, SHERPA_FILES, SHERPA_RUNTIME_SHA256};
     use std::fs;
 
@@ -596,6 +626,23 @@ mod tests {
         assert_eq!(live_language(Some("it")), "it");
         assert_eq!(live_language(None), "auto");
         assert_eq!(live_language(Some("unsupported")), "auto");
+    }
+
+    #[test]
+    fn interrupted_downloads_continue_where_they_stopped() {
+        use sha2::{Digest, Sha256};
+        let dir = std::env::temp_dir().join(format!("quickrec-resume-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let part = dir.join("modell.part");
+        assert_eq!(hash_partial(&part).1, 0);
+        std::fs::write(&part, b"Hallo ").unwrap();
+        let (hasher, len) = hash_partial(&part);
+        let mut hasher = hasher.unwrap();
+        hasher.update(b"Welt");
+        assert_eq!((len, hasher.finalize()), (6, Sha256::digest(b"Hallo Welt")));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(resumes_at(206, Some("bytes 6-9/10"), 6));
+        assert!(!resumes_at(206, Some("bytes 0-9/10"), 6) && !resumes_at(200, None, 6) && !resumes_at(416, None, 6));
     }
 }
 
