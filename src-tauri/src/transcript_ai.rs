@@ -291,6 +291,11 @@ async fn download_verified(
         .map_err(|e| format!("{kind}-Datei konnte nicht aktiviert werden: {e}"))
 }
 
+/// Ordner der CUDA-Laufzeit, falls eine NVIDIA-Karte und alle Bibliotheken vorhanden sind.
+pub(crate) fn cuda_runtime(app: &AppHandle) -> Option<PathBuf> {
+    (cuda_ready(app).ok()? && has_nvidia_gpu()).then(|| ai_dir(app).ok().map(|dir| dir.join("runtime-cuda")))?
+}
+
 /// Einmal je Programmlauf prüfen; der Status wird bei jedem Modellwechsel mehrfach abgefragt.
 fn has_nvidia_gpu() -> bool {
     static FOUND: std::sync::OnceLock<bool> = std::sync::OnceLock::new();

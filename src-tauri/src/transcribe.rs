@@ -308,7 +308,19 @@ fn header_value(request: &tauri::ipc::Request<'_>, key: &str) -> String {
 async fn run_engine(app: &AppHandle, job: &Job, model_id: &str, lang: &str, pcm: &[u8], progress_path: &str) -> Result<(String, String), String> {
     let _ = app.emit("transcribe-progress", Progress { path: progress_path.to_string(), phase: "text", pct: 0 });
     if model_id == SHERPA_ID { return run_sherpa(app, job, pcm, progress_path).await; }
-    let (cli, model) = (cli_path(app), whisper_model_file(app, model_id)?);
+    // Zuerst mit Grafikkarte; scheitert das (Treiber, zu wenig Speicher), noch einmal auf dem Prozessor.
+    let gpu = { let app = app.clone(); tauri::async_runtime::spawn_blocking(move || whisper_gpu_cli(&app)).await.map_err(|e| e.to_string())? };
+    if let Some(cli) = gpu {
+        match run_whisper(app, job, &cli, model_id, lang, pcm, progress_path).await {
+            Err(error) if error != "abgebrochen" => eprintln!("Whisper auf der Grafikkarte: {error}"),
+            result => return result,
+        }
+    }
+    run_whisper(app, job, &cli_path(app), model_id, lang, pcm, progress_path).await
+}
+
+async fn run_whisper(app: &AppHandle, job: &Job, cli: &Path, model_id: &str, lang: &str, pcm: &[u8], progress_path: &str) -> Result<(String, String), String> {
+    let model = whisper_model_file(app, model_id)?;
     // ASCII-sichere Temp-Pfade (whisper-cli mag keine Sonderzeichen in Pfaden)
     let tmp = std::env::temp_dir().join(format!("quickrec-{}", std::process::id()));
     fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
@@ -317,7 +329,7 @@ async fn run_engine(app: &AppHandle, job: &Job, model_id: &str, lang: &str, pcm:
     write_wav(&wav, pcm)?;
     let threads = std::thread::available_parallelism().map(|n| n.get().min(8)).unwrap_or(4).to_string();
     let lang = if ["de", "en", "auto", "fr", "es", "it"].contains(&lang) { lang } else { "auto" };
-    let mut cmd = crate::hidden_command(&cli);
+    let mut cmd = crate::hidden_command(cli);
     cmd.args(["-m", &model.to_string_lossy(), "-f", &wav.to_string_lossy(), "-l", &lang, "-t", &threads,
               "-otxt", "-osrt", "-of", &base.to_string_lossy(), "-pp"])
         .current_dir(cli.parent().unwrap())
@@ -455,6 +467,7 @@ pub async fn transcribe_cancel(job: State<'_, Job>) -> Result<(), String> {
 include!("transcribe/nemo.rs");
 include!("transcribe/sherpa.rs");
 include!("transcribe/words.rs");
+include!("transcribe/whisper_gpu.rs");
 
 /// Kurzes Live-Segment mit dem aktuell bestehenden Whisper-Small-Modell transkribieren.
 /// Diese Methode ist abschnittsbasiert und wird bewusst nicht als natives Streaming beworben.
@@ -486,7 +499,7 @@ pub async fn transcribe_live_chunk(app: AppHandle, request: tauri::ipc::Request<
 
 #[cfg(test)]
 mod tests {
-    use super::{hash_partial, resumes_at};
+    use super::{hash_partial, prepare_whisper_gpu, resumes_at};
     use super::{align_cues, cue_words, import_heading, parse_cues, read_words, write_words, record_model, recorded_model, write_result, timeline, live_language, parse_sherpa_line, retext_srt, save_import, srt_time, write_edited, SHERPA_FILES, SHERPA_RUNTIME_SHA256};
     use std::fs;
 
@@ -643,6 +656,19 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(resumes_at(206, Some("bytes 6-9/10"), 6));
         assert!(!resumes_at(206, Some("bytes 0-9/10"), 6) && !resumes_at(200, None, 6) && !resumes_at(416, None, 6));
+    }
+
+    #[test]
+    fn unknown_runtime_pairs_never_reach_the_gpu_path() {
+        let dir = std::env::temp_dir().join(format!("quickrec-gpu-{}", std::process::id()));
+        let (whisper, cuda) = (dir.join("whisper"), dir.join("cuda"));
+        std::fs::create_dir_all(whisper.join("bin")).unwrap();
+        std::fs::create_dir_all(&cuda).unwrap();
+        std::fs::write(whisper.join("bin/whisper.dll"), b"x").unwrap();
+        std::fs::write(cuda.join("ggml-cuda.dll"), b"x").unwrap();
+        assert!(prepare_whisper_gpu(&whisper, &cuda).is_none());
+        assert_eq!(std::fs::read_dir(&whisper).unwrap().count(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
 
