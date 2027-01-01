@@ -102,6 +102,7 @@ Open **Einstellungen → KI-Modelle → Nach der Aufnahme**, choose a model and 
 | Whisper Large V3 Turbo | about 575 MB | Larger Whisper model |
 | Whisper Large V3 | about 1.1 GB | Largest Whisper model |
 | Parakeet TDT 0.6B V3 | about 705 MB | Runs on the CPU and detects the language itself; the language setting is ignored |
+| TinyASR | about 70 MB | Fastest and smallest; runs on the CPU. German, English, French, Spanish, Italian and Portuguese only. With **Automatisch** it detects one of these languages for the whole recording |
 | Cohere Transcribe 2 Nano | about 546 MB | Recommended. Becomes the default for new recordings once it is installed; you can choose another model afterwards. 14 languages, exact word times; tested on an NVIDIA RTX 4060 and on the CPU. The first run on a graphics card can take up to a minute |
 | Cohere Transcribe 2 | about 1.9 GB | 14 languages, best published German accuracy; experimental, tried only with synthetic speech in meeting sections |
 

@@ -42,7 +42,8 @@ This is the detailed reference. Coding agents start with the short [agent.md](ht
 | `main.rs` | Windows, recording files, library, settings, meeting storage, shutdown |
 | `transcribe.rs` | Whisper, model catalogue, import, transcript files and editing |
 | `transcribe/nemo.rs` | NeMo-Speech.cpp runtime, Nemotron models, live server |
-| `transcribe/sherpa.rs` | Parakeet through sherpa-onnx |
+| `transcribe/sherpa.rs` | Parakeet through sherpa-onnx, shared runner for helpers that print timed lines |
+| `transcribe/tiny.rs`, `tiny_worker.rs` | TinyASR: download, helper process (`quickrec.exe --tiny-worker`) |
 | `transcribe/whisper_gpu.rs` | Whisper with the CUDA libraries of llama.cpp |
 | `transcribe/cohere.rs` | Cohere Transcribe 2: download, helper process, subtitles from word times |
 | `asr_worker.rs` | Helper process that loads `transcribe.dll` (`quickrec.exe --asr-worker`) |
@@ -172,6 +173,7 @@ Shutdown waits for a pending stop and save. Screen and camera in a meeting video
 |---|---|---|---|
 | Whisper Small (default until Cohere Nano is installed), Large V3 Q5_0, Large V3 Turbo Q5_0 | whisper.cpp | Yes | In sections, Whisper Small |
 | Parakeet TDT 0.6B V3 | sherpa-onnx | Yes | No |
+| TinyASR `en-es-it-pt`, `fr-de` | vendored `tinyasr` crate | Yes | No |
 | Cohere Transcribe 2 Nano Q8_0 | transcribe.cpp 0.6.0 | Yes | In sections |
 | Cohere Transcribe 2 Q6_K | transcribe.cpp 0.6.0 | Yes, not yet run on a whole file in the app | In sections |
 | Nemotron 3.5 ASR Streaming 0.6B | NeMo-Speech.cpp | No | Native streaming |
@@ -195,6 +197,8 @@ The frontend decodes audio to **16 kHz mono PCM16** and sends it as a raw body:
 **Transcribing again:** for a recording, the frontend reads the video again. For an imported audio file, it keeps the selected `File` in `importSources` until the app closes. The model picker beside the button lists installed batch models. A failed run shows the previous transcript again.
 
 **Parakeet** uses the pinned runtime v2.0.4, int8 model files and `silero_vad.onnx` in `%LOCALAPPDATA%\app.quickrec.desktop\sherpa`. `sherpa-onnx-vad-with-offline-asr` splits long audio and prints `start -- end: text` lines. Its arguments are relative paths because of user names with non-ASCII characters.
+
+**TinyASR** is compiled from `src-tauri/vendor/tinyasr` (upstream commit `caecfc07`, sources unchanged) and built with `opt-level = 3`. It runs in a helper process and prints the same `start -- end: text` lines as sherpa-onnx. It recognizes exactly one language per run: with `auto`, tinylid picks one of the six offered languages from the speech in the first minute (from the whole recording if that minute has none), so a recording that switches languages is not covered. The two model packs, tinylid and `silero_vad.onnx` are pinned to the same upstream commit, checked by SHA-256, unpacked into `%LOCALAPPDATA%\app.quickrec.desktop\tinyasr`. Upstream has changed since that commit; measure again before you update ([results](performance/TRANSCRIPTION_MODELS.md)).
 
 **Whisper on the GPU:** QuickRec downloads only the CPU build of whisper.cpp. `whisper_gpu.rs` hard-links `whisper-cli.exe` and `whisper.dll` together with the ggml and CUDA libraries from `transcript-ai\runtime-cuda` into `whisper\bin-gpu-b5907-b12973`. It does this only for the tested pair (whisper.cpp b5907, llama.cpp b12973), which it recognizes by file size on every run. Any other pair, a missing NVIDIA card or a failed run uses the CPU program in `whisper\bin`. After updating either runtime, test the new pair and change the constants. Live meeting sections stay on the CPU.
 
@@ -312,6 +316,6 @@ These are not implemented: native system audio capture (WASAPI), saving meeting 
 
 ## Third-party components and models
 
-QuickRec is MIT-licensed. Tauri, whisper.cpp, sherpa-onnx (Apache-2.0), Silero VAD (MIT), transcribe.cpp (MIT), llama.cpp and the models have their own licenses: Parakeet TDT 0.6B V3 uses CC BY 4.0, Cohere Transcribe 2 uses Apache-2.0, Nemotron 3.5 ASR Streaming uses OpenMDW-1.1, and the Qwen models in the catalogue use Apache-2.0. Check license, redistribution rights and the published checksum before you add a download.
+QuickRec is MIT-licensed. Tauri, whisper.cpp, sherpa-onnx (Apache-2.0), Silero VAD (MIT), transcribe.cpp (MIT), tinyasr and its models (Apache-2.0, trained mainly on YODAS v3, CC BY 3.0), llama.cpp and the models have their own licenses: Parakeet TDT 0.6B V3 uses CC BY 4.0, Cohere Transcribe 2 uses Apache-2.0, Nemotron 3.5 ASR Streaming uses OpenMDW-1.1, and the Qwen models in the catalogue use Apache-2.0. Check license, redistribution rights and the published checksum before you add a download.
 
 The link helpers are not shipped with QuickRec; the app downloads them to the user's PC. yt-dlp is under the Unlicense (the Windows executable bundles further components under their own licenses), Deno under MIT, and the ffmpeg build under GPL v3.

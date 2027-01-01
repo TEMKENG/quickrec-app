@@ -2446,6 +2446,7 @@ dependencies = [
 name = "quickrec"
 version = "0.5.0"
 dependencies = [
+ "flate2",
  "futures-util",
  "reqwest",
  "serde",
@@ -2455,6 +2456,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-global-shortcut",
+ "tinyasr",
  "tokio",
  "trash",
  "webview2-com",
@@ -3566,6 +3568,10 @@ dependencies = [
  "num-conv",
  "time-core",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"
 
 [[package]]
 name = "tinystr"

@@ -88,7 +88,7 @@ function meetingModelStatus(model) {
 // Engines für gespeicherte Aufnahmen und Dateien (Batch); Meetings kennen Whisper Small, Cohere und Nemotron.
 const COHERE_LIVE = { 'cohere-transcribe-2-nano':'Cohere Transcribe 2 Nano', 'cohere-transcribe-2':'Cohere Transcribe 2' };
 const cohereLiveReady = id => modelCatalogCache.some(model => model.id === id && model.status.startsWith('installiert'));
-const isBatchModel = id => id.startsWith('whisper-') || id.startsWith('cohere-') || id === 'sherpa-parakeet-v3';
+const isBatchModel = id => id.startsWith('whisper-') || id.startsWith('cohere-') || id === 'sherpa-parakeet-v3' || id === 'tinyasr';
 function modelsForScope() {
   return modelCatalogCache.filter(model => modelScope === 'normal'
     ? isBatchModel(model.id)

@@ -19,6 +19,7 @@ struct Rec(Mutex<Option<(PathBuf, File)>>);
 struct Bubble(Mutex<(f64, f64)>);
 
 mod asr_worker;
+mod tiny_worker;
 mod link_download;
 mod transcribe;
 mod transcript_ai;
@@ -594,6 +595,7 @@ fn wait_until_released(lockfile: &Path, max: Duration) {
 fn main() {
     // Hilfsprozess für die Transkription: vor allem anderen, damit kein Fenster entsteht.
     if let Some(code) = asr_worker::run_if_requested() { std::process::exit(code); }
+    if let Some(code) = tiny_worker::run_if_requested() { std::process::exit(code); }
     let context = tauri::generate_context!();
     if let Some(local) = std::env::var_os("LOCALAPPDATA") {
         let data = Path::new(&local).join(&context.config().identifier).join("EBWebView");
