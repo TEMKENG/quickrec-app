@@ -118,6 +118,34 @@ dialog label { display: block; color: var(--ash); font-size: 13px; }
 dialog input { width: 100%; margin-top: 8px; }
 dialog form > div:last-child { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 
+/* Link download dialog: 640 px wide, scrolls on short windows, no horizontal overflow */
+.link-dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-x: hidden; overflow-y: auto; }
+.link-dialog .link-source { min-height: 1.6em; margin: 8px 0 0; color: var(--ash); font-size: 13px; }
+.link-dialog .link-source.warn { color: var(--warn); }
+.link-error { margin-top: 12px; padding: 12px 16px; border: 1px solid #ff4b2b55; border-radius: var(--r); background: var(--err-soft); }
+.link-error b { display: block; color: var(--err); font-size: 13px; }
+.link-error p { margin: 4px 0 0; font-size: 13px; }
+.link-error-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.link-title { margin-top: 16px; }
+.link-title input, .link-title select { width: 100%; margin-top: 8px; }
+.link-rights { display: flex; align-items: flex-start; gap: 12px; margin-top: 20px; color: var(--bone); font-size: 14px; line-height: 1.5; cursor: pointer; }
+.link-rights input[type=checkbox] { width: 36px; height: 20px; min-width: 36px; margin: 2px 0 0; flex-shrink: 0; }
+.link-dialog .link-notice { margin-top: 8px; font-size: 12px; }
+.link-tools { margin-top: 16px; }
+.link-tools summary { cursor: pointer; font-size: 13px; color: var(--ash); }
+.link-tools summary span { margin-left: 8px; color: var(--smoke); }
+.link-tools summary span.warn { color: var(--warn); }
+.link-tools ul { display: grid; gap: 6px; margin: 12px 0; padding: 0; list-style: none; }
+.link-tools li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; font-size: 13px; color: var(--ash); }
+.link-tools li b { color: var(--bone); }
+.link-tool-state { text-align: right; }
+.link-tools li:not([data-origin=quickrec], [data-origin=system]) .link-tool-state { color: var(--warn); }
+.link-tools .hint { margin: 8px 0 0; font-size: 12px; }
+@media (max-width: 560px) { .link-tools li { grid-template-columns: 64px minmax(0, 1fr); } .link-tools li span:nth-child(2) { display: none; } }
+.link-queue { margin-top: 20px; }
+.link-label { margin: 0 0 8px; }
+.link-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+
 ::selection { color: var(--ink-0); background: var(--bone); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }

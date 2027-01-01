@@ -160,7 +160,7 @@ async fn download(app: &AppHandle, url: &str, sha: &str, dest: &Path, step: &'st
     download_file(url, sha, dest, step, |done, total| { let _ = app.emit("whisper-setup", SetupProgress { step, done, total }); }).await
 }
 
-async fn download_file(url: &str, sha: &str, dest: &Path, step: &str, progress: impl Fn(u64, u64)) -> Result<(), String> {
+pub(crate) async fn download_file(url: &str, sha: &str, dest: &Path, step: &str, progress: impl Fn(u64, u64)) -> Result<(), String> {
     let part = dest.with_extension("part");
     let client = reqwest::Client::builder().user_agent("QuickRec").build().map_err(|e| e.to_string())?;
     let known = part.clone();
@@ -303,7 +303,7 @@ struct Progress { path: String, phase: &'static str, pct: u32 }
 pub fn sidecar(video: &Path, ext: &str) -> PathBuf { video.with_extension(ext) }
 
 /// Prozent-kodierte Header-Werte (encodeURIComponent) zurückwandeln
-fn uri_decode(s: &str) -> String {
+pub(crate) fn uri_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;

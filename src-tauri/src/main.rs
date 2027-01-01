@@ -19,6 +19,7 @@ struct Rec(Mutex<Option<(PathBuf, File)>>);
 struct Bubble(Mutex<(f64, f64)>);
 
 mod asr_worker;
+mod link_download;
 mod transcribe;
 mod transcript_ai;
 
@@ -103,6 +104,7 @@ fn load_settings() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         app.manage(Cfg(Mutex::new(s)));
         prefer_installed_cohere(app);
         allow_preview(app, &rec_dir(app));
+        link_download::setup(app);
         Ok(())
     }).build()
 }
@@ -474,14 +476,15 @@ fn apply_bubble_size(b: &WebviewWindow, w: f64, aspect: f64) {
 
 /// Sauber beenden: alle Fenster (auch Kamera-Blase und Leiste) schließen, Prozess beenden
 fn shutdown(app: &AppHandle) {
+    for l in ["bubble", "bar", "main"] {
+        if let Some(w) = app.get_webview_window(l) { let _ = w.hide(); }
+    }
+    if let Some(downloads) = app.try_state::<link_download::Downloads>() { downloads.0.shutdown(); }
     if let Some(server) = app.try_state::<transcribe::NemoServer>() {
         let _ = transcribe::stop_nemo_server(&server);
     }
     if let Some(worker) = app.try_state::<transcript_ai::Worker>() {
         let _ = worker.stop();
-    }
-    for l in ["bubble", "bar", "main"] {
-        if let Some(w) = app.get_webview_window(l) { let _ = w.hide(); }
     }
     // Sicherheitsnetz: falls WebView2 beim Beenden hängt, Prozess hart beenden
     std::thread::spawn(|| { std::thread::sleep(Duration::from_millis(2500)); std::process::exit(0); });
@@ -667,6 +670,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             rec_begin, rec_chunk, rec_end, rec_abort, list, rename, trash_file, trash_transcript, open_folder, show_item,
             save_meeting,
+            link_download::link_recognize, link_download::link_partial, link_download::link_title, link_download::link_inspect, link_download::link_start, link_download::link_cancel, link_download::link_retry, link_download::link_dismiss,
+            link_download::link_downloads, link_download::link_tools_status, link_download::link_tools_install,
             transcript_ai::transcript_ai_status, transcript_ai::transcript_ai_install, transcript_ai::transcript_ai_install_gpu, transcript_ai::transcript_ai_prepare,
             transcript_ai::ask_transcript_ai, transcript_ai::cleanup_transcript, transcript_ai::set_transcript_ai_model,
             set_phase, bubble_set, bubble_resize, quit, get_dir, set_dir, open_settings, close_settings, app_info,

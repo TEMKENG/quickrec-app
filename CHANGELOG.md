@@ -16,6 +16,11 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
+- Download a video from a web link with **Aus Link laden** in the **Mediathek**. Direct video files and pages that yt-dlp supports are saved to the recording folder once complete, after you confirm that you may download the content.
+- Choose the resolution of a link download under **Qualität**, for example 1080p, 720p or 360p, with the size of each.
+- QuickRec shows which programs for video pages are already installed, uses suitable ones on your PC and installs missing ones only on request.
+- Link downloads run in the background, up to three at a time, and wait while you record or transcribe. YouTube links are recognized at once and can be started without waiting for the page check.
+- After a lost connection, or while a link download is still running, **Geladenen Teil abspielen** saves the part loaded so far as a playable video. The download can still be continued.
 - Delete only the transcript of a video with **Transkript löschen**. It goes to the Recycle Bin and the video stays.
 
 ## [0.5.0] - 2026-12-29

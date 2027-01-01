@@ -54,6 +54,42 @@ The toolbar shows the recording state, the elapsed time and which audio sources 
 
 ![Library](screenshots/library.png)
 
+### Download a video from a link
+
+Select **Aus Link laden** in the **Mediathek** to save a video from a web link to your recording folder. QuickRec accepts direct links to video files and web pages that yt-dlp can read. Playlists and live streams are not supported.
+
+1. Select **Aus Link laden** and paste the link. QuickRec recognizes well-known video sites at once. For YouTube the title follows within about a second, and the available resolutions after a few more seconds.
+2. If the link contains no file name, QuickRec asks for a title. For web pages it suggests the title of the video.
+3. For web pages, choose the resolution under **Qualität**, for example 1080p, 720p or 360p. Once the page has been read, the list shows the size of each one. A lower resolution is the most effective way to a faster download. QuickRec remembers your choice.
+4. Turn on **Ich habe die Rechte an diesem Inhalt oder darf ihn herunterladen.**
+5. Select **Herunterladen**. The download starts only after step 4. On well-known video sites you need not wait for the list of resolutions: QuickRec then takes the highest available one up to your choice.
+
+Progress shows the size in MB, the percentage, the speed and the remaining time. Closing the dialog does not stop a download. Running and waiting downloads stay listed, each with **Abbrechen**.
+
+- Up to three downloads run at the same time. Further downloads wait their turn.
+- While you record or transcribe, running downloads slow down to one connection and about 1.5 MB/s. New downloads wait until that work has finished. A live meeting without video is not detected, so downloads keep their full speed then.
+- A finished video appears in the **Mediathek** and is selected. It appears only when it is complete and has the expected size.
+- **Abbrechen** stops a download and deletes its temporary files.
+- After a network error, **Fortsetzen** continues the download where the server allows it. This works only while QuickRec stays open.
+- **Geladenen Teil abspielen** saves what has arrived so far as a separate, shorter video named “… (Teil)” in the **Mediathek** and plays it. It works while a download is running and after a network error, also without an internet connection. The download is kept, so you can still select **Fortsetzen**. Select it before you close QuickRec, because closing deletes unfinished downloads; the saved part stays. Delete it yourself when you no longer need it. Some videos store their index at the end of the file; they cannot be played before they are complete.
+- **Entfernen** removes a finished or failed entry from the list, together with leftover files.
+- Closing QuickRec cancels running downloads and deletes their temporary files.
+- There is no size limit. QuickRec checks the free space on the drive before it starts and keeps 500 MB free. Downloads from web pages need about twice the video's size for a short time, because video and audio are merged.
+
+#### Helper programs
+
+Web pages need the programs yt-dlp, Deno and ffmpeg. They are not part of the installer, and QuickRec never downloads them without asking. Under **Programme für Videoseiten** the dialog shows what it found:
+
+| Display | Meaning |
+|---|---|
+| **Installiert** | QuickRec's own, verified copy is used. |
+| **Auf dem PC gefunden** | A suitable version is already installed on your PC and is used. |
+| **Auf dem PC zu alt**, **Beschädigt oder veraltet**, **Nicht installiert** | The program is missing. The size of its download is shown. |
+
+Select **Fehlendes installieren** to download only what is missing (about 179 MB for all three). QuickRec checks the SHA-256 checksum of each download and then checks your link again by itself. Direct links to video files work without these programs.
+
+> Only download content that you own or that you are allowed to download. QuickRec does not check who owns the content, and your confirmation does not replace that check. The terms of use of YouTube apply to YouTube links. QuickRec does not bypass sign-in, age checks or copy protection. When a site requires them, the download fails with a message.
+
 ## Transcripts
 
 ### Set up a model
@@ -193,6 +229,24 @@ All controls can be reached with `Tab`. The meeting view keeps the focus inside 
 | Setting up a model fails | Check the internet connection and start again. A download with a wrong checksum is discarded. |
 | Answers are slow | Check that the answer says NVIDIA-GPU, not CPU. Install the GPU libraries or choose a smaller model. |
 
+Errors of a link download are shown in the dialog or in the download list, each with the next step:
+
+| Message | Solution |
+|---|---|
+| **Das ist kein gültiger Link.** | Paste the complete address. It starts with `https://`. |
+| **Diese Seite wird nicht unterstützt.** or **Hinter diesem Link steckt kein Video, das QuickRec abspielen kann.** | Use the link to a single video, or directly to an MP4, WebM, MOV, M4V or MKV file. |
+| **Dieses Video ist nur nach einer Anmeldung zu sehen.** | QuickRec does not sign in anywhere. Use a video that is publicly available. |
+| **Dieses Video hat eine Altersbeschränkung.** | QuickRec does not bypass age checks. Watch it on the site itself. |
+| **Dieses Video ist kopiergeschützt.** | QuickRec does not bypass copy protection. |
+| **Dieses Video ist nicht verfügbar.** | Open the link in your browser and check that the video still exists. |
+| **Der Server verweigert den Zugriff.** | The link may have expired. Copy it again from the page. |
+| **Der Speicherplatz reicht nicht: … nötig, … frei.** | Free up space or choose another recording folder in the settings. |
+| **Die Verbindung zum Server ist abgebrochen.** | Check the internet connection, then select **Fortsetzen**. |
+| **Vom bisher geladenen Teil lässt sich noch nichts abspielen.** | Continue the download and try again later. |
+| **Die Datei wurde auf dem Server inzwischen geändert.** | Start the download again. |
+| **Für Videoseiten fehlt noch: …** | Select **Fehlendes installieren** in the dialog. |
+| **Die Zusatzprogramme für Videoseiten sind nicht bereit: …** | Check the internet connection and select **Fehlendes installieren** again. |
+
 ## Privacy
 
-Recordings, transcripts and questions are processed and stored on your PC. QuickRec uses the internet only to download models and runtimes that you install.
+Recordings, transcripts and questions are processed and stored on your PC. QuickRec uses the internet only to download models and runtimes that you install, the helper programs for link downloads, and the videos from links that you enter. Link downloads send no cookies and no sign-in data.
