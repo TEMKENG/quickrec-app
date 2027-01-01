@@ -5,10 +5,15 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { crc32 } from 'node:zlib';
 
 const script = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'secret-scan.mjs');
 // Assembled at runtime so that this file holds no token of its own.
-const token = ['ghp', 'aB3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0dF3hJ6'].join('_');
+// GitHub tokens end in a Base62 CRC32 of their 30 random characters; Secretlint ignores ones where it does not match.
+const BASE62 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+const random = 'aB3dE6gH9jK2mN5pQ8sT1vW4yZ7bC0';
+const checksum = Array.from({ length: 6 }, (_, i) => BASE62[Math.floor(crc32(random) / 62 ** (5 - i)) % 62]).join('');
+const token = ['ghp', random + checksum].join('_');
 let repo;
 
 const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
