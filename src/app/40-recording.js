@@ -198,7 +198,7 @@ function trUi(state, text) {
   $('trProg').hidden = state !== 'busy';
   if (state === 'busy') $('trBar').style.width = '0%';
   $('trText').textContent = state === 'done' ? text : '';
-  $('trEdit').hidden = state !== 'done';
+  $('trEdit').hidden = $('trDelete').hidden = state !== 'done';
   showEditor(false);
   $('trState').textContent = {
     none: whisperReady ? 'Noch kein Transkript.' : 'Einrichtung unter Einstellungen → Transkription.',

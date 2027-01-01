@@ -941,7 +941,7 @@ function trUi(state, text) {
   $('trProg').hidden = state !== 'busy';
   if (state === 'busy') $('trBar').style.width = '0%';
   $('trText').textContent = state === 'done' ? text : '';
-  $('trEdit').hidden = state !== 'done';
+  $('trEdit').hidden = $('trDelete').hidden = state !== 'done';
   showEditor(false);
   $('trState').textContent = {
     none: whisperReady ? 'Noch kein Transkript.' : 'Einrichtung unter Einstellungen → Transkription.',
@@ -1299,7 +1299,7 @@ function showEditor(open) {
   if (!open) { syncTranscript(); return; }
   $('trEditor').value = transcriptDrafts.get(current.path);
   $('trText').textContent = '';
-  for (const id of ['trBtn', 'trModelWrap', 'trEdit', 'trCopy', 'trOpen']) $(id).hidden = true;
+  for (const id of ['trBtn', 'trModelWrap', 'trEdit', 'trCopy', 'trOpen', 'trDelete']) $(id).hidden = true;
   $('trState').textContent = 'Bearbeitung · noch nicht gespeichert';
   syncTranscript();
 }
@@ -1328,6 +1328,23 @@ $('trEdit').onclick = async () => {
   transcriptDrafts.set(path, text);
   showEditor(true);
   $('trEditor').focus();
+};
+// Bei einem Video verschwindet nur das Transkript. Ein reines Transkript ist selbst der Eintrag und geht ganz.
+$('trDelete').onclick = async () => {
+  const f = current;
+  if (!f || trBusy) return;
+  const only = f.ext?.toLowerCase() === 'txt';
+  const hint = only ? 'Der Eintrag besteht nur aus diesem Transkript und verschwindet aus der Mediathek. Im Windows-Papierkorb bleibt er erhalten.' : 'Text, Untertitel und frühere Fassungen kommen in den Windows-Papierkorb. Das Video bleibt erhalten.';
+  if (!await askConfirm('Transkript löschen?', `Transkript von „${f.name}“ löschen?`, hint, 'In den Papierkorb')) return;
+  try {
+    if (only && current?.path === f.path) $('newBtn').click();
+    await invoke(only ? 'trash_file' : 'trash_transcript', { path: f.path });
+    transcriptDrafts.delete(f.path);
+    if (only) importSources.delete(f.path); else { f.transcript = false; f.model = null; }
+    if (current?.path === f.path) { current.model = null; await showResult(current); }
+    await renderLib();
+    toast('Transkript in den Papierkorb verschoben.');
+  } catch (error) { toast(`Löschen fehlgeschlagen: ${error}`); }
 };
 $('trEditor').addEventListener('input', () => current && transcriptDrafts.set(current.path, $('trEditor').value));
 $('trDiscard').onclick = async () => {

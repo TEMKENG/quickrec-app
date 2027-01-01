@@ -76,7 +76,7 @@ All files of an entry share one stem. New recordings and meetings use the local 
 | `.words` | JSON: for each cue a list of `[start ms, end ms, word]` |
 | `.txt.orig`, `.srt.orig` | Version before the first manual edit |
 
-`rename` and `trash_file` handle the complete sidecar list. Extend that list when you add a file type.
+`rename`, `trash_file` and `trash_transcript` handle the complete sidecar list. `trash_transcript(path)` moves only the sidecars of a video to the Recycle Bin and rejects entries that are transcripts themselves. Extend that list when you add a file type.
 
 ## 3. Recording
 

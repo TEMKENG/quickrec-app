@@ -5,7 +5,7 @@
 - [30-controls.js](app/30-controls.js): 218 Zeilen; updateMeetingEngine, updateMeetingModelControls, openSettingsWindow, updateSelectedModel, saveAsrSettings, installNemo, installNemoModel, installWhisperModel, listDevices, showAppVersion
 - [40-recording.js](app/40-recording.js): 363 Zeilen; getCam, getMic, start, elapsed, sendBar, togglePause, stop, cancel, cleanup, finish, refreshDir, refreshWhisper, trUi, decodePcm16k, importSources, canRetranscribe, transcribeFile, canImport, IMPORT_VIDEO, isPlayableVideo, setImportReading, copyVideo, importFile
 - [50-library.js](app/50-library.js): 185 Zeilen; quitApp, showResult, libraryObserver, renderLib, paintLibrary, confirmTrash, askConfirm
-- [55-edit.js](app/55-edit.js): 58 Zeilen; transcriptDrafts, showEditor, writeDraft, saveDrafts, reopenResult
+- [55-edit.js](app/55-edit.js): 75 Zeilen; transcriptDrafts, showEditor, writeDraft, saveDrafts, reopenResult
 - [57-sync.js](app/57-sync.js): 109 Zeilen; syncTranscript, markRows, wordRanges, markWord, followPlayback, syncPlayhead
 - [58-captions.js](app/58-captions.js): 78 Zeilen; CAPTION_LINE, captionChunks, captionStamp, captionEscape, captionText, updateCaptions, showCaptions, setCaptions
 - [60-meeting.js](app/60-meeting.js): 276 Zeilen; setMeetingStatus, meetingErrorMessage, releaseMeetingCapture, floatSamplesToPcm, meetingStamp, meetingClock, meetingFilenameStem, meetingSpeakerColor, meetingSpeaker, joinMeetingText, orderedMeetingSegments, refreshMeetingActions, renderMeetingTranscript, appendMeetingWords, meetingNemoMessage

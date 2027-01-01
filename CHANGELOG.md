@@ -16,6 +16,8 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
+- Delete only the transcript of a video with **Transkript löschen**. It goes to the Recycle Bin and the video stays.
+
 ## [0.5.0] - 2026-12-29
 
 - After a meeting with Whisper or Cohere, QuickRec recognizes the whole recording again with the after-recording model. The live text stays until the result is there, and can be kept by cancelling.

@@ -111,6 +111,13 @@ While a video plays, the current entry is highlighted and the word being spoken 
 
 Word times are calculated from the pauses in the audio and can be off by a fraction of a second, more with loud music or several people talking at once. Transcripts from earlier versions and transcripts taken directly from a meeting highlight the whole entry only. Select **Neu transkribieren** to get word times.
 
+### Delete a transcript
+
+1. Open the entry and select **Transkript löschen**.
+2. Confirm with **In den Papierkorb**.
+
+The text, its subtitles and earlier versions move to the Windows Recycle Bin. The video stays, and you can create a new transcript at any time. An entry that is only a transcript, such as an imported voice message, disappears from the **Mediathek** completely. While a transcription is running, nothing can be deleted this way.
+
 ## Ask questions about a transcript
 
 **Fragen zum Gespräch** offers four quick actions and a field for your own questions. `Enter` sends, `Shift` + `Enter` adds a line.
