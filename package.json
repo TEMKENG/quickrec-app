@@ -1,7 +1,7 @@
 {
   "name": "quickrec",
   "private": true,
-  "version": "0.6.0",
+  "version": "0.5.0",
   "scripts": {
     "tauri": "tauri",
     "build:installer": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-installer.ps1",
