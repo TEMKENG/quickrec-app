@@ -310,6 +310,8 @@ python -m zensical build --strict --clean
 
 When icons change, also update `src-tauri/icons/`, including `quickrec-installer-sidebar.bmp`.
 
+**Updates:** the app reads the latest GitHub release (`update.rs`). It offers installation only if the release has an asset named `QuickRec_<version>_x64-setup.exe` with a `sha256:` digest, so attach the setup under exactly this name, and tag the release `v<version>`. Drafts and pre-releases are ignored. In debug builds, `QR_UPDATE_URL` points the check to a local test release; the setup address must then lie in the same folder.
+
 ## 8. Limits
 
 These are not implemented: native system audio capture (WASAPI), saving meeting audio without a video, crash recovery, live transcription with Parakeet, GPU acceleration for Whisper, Parakeet and the transcript AI on AMD or Intel hardware, and any on Apple hardware. Speaker separation for system audio has not been tested end to end. Link downloads reject playlists and live streams, and they do not use cookies or sign-in.

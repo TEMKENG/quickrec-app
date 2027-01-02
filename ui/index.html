@@ -139,6 +139,9 @@
     <label class="row">Bewegung reduzieren<input type="checkbox" id="reduceMotion"></label>
     <p class="hint">Die Windows-Einstellung für reduzierte Animationen wird immer berücksichtigt.</p>
     <label class="row">Höherer Kontrast<input type="checkbox" id="highContrast"></label>
+    <h2 class="sub">Updates</h2>
+    <label class="row">Beim Start nach neuen Versionen suchen<input type="checkbox" id="updateCheck"></label>
+    <p class="hint">QuickRec fragt dafür bei GitHub nach der neuesten Version. Installiert wird erst nach deinem Klick.</p>
     <h2 class="sub">Tastenkürzel</h2>
     <div class="shortcut-row"><span>Aufnahme starten / stoppen</span><span><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>R</kbd></span></div>
     <div class="shortcut-row"><span>Pause / Fortsetzen</span><span><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>P</kbd></span></div>
@@ -209,6 +212,7 @@
 
 <input type="file" id="importInput" accept="audio/*,video/*,.opus,.ogg,.oga,.m4a,.aac,.flac,.mkv,.mov" hidden>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="update-bar" id="updateBar" role="status" aria-live="polite" hidden><span id="updateText"></span><button class="btn small accent" id="updateInstall">Jetzt aktualisieren</button><button class="btn small" id="updateLater">Später</button></div>
 
 <div class="meeting" id="meetingPanel" role="dialog" aria-modal="true" tabindex="-1" aria-label="Meeting-Studio">
   <header class="meeting-bar">
