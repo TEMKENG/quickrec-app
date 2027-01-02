@@ -153,6 +153,8 @@ async function refreshWhisper() {
     ? `${selectedModel} bereit – Transkription läuft offline auf deinem PC.`
     : selectedModel === 'sherpa-parakeet-v3'
       ? 'sherpa-onnx und das Parakeet-Modell werden einmalig heruntergeladen (ca. 705 MB).'
+    : selectedModel === 'tinyasr'
+      ? 'Die TinyASR-Modelle werden einmalig heruntergeladen (ca. 70 MB).'
     : selectedModel.startsWith('cohere-')
       ? `transcribe.cpp und das gewählte Modell werden einmalig heruntergeladen (ca. ${selectedModel.endsWith('nano') ? '546 MB' : '1,9 GB'}).`
     : !selected.cli_installed
@@ -198,7 +200,7 @@ function trUi(state, text) {
   $('trProg').hidden = state !== 'busy';
   if (state === 'busy') $('trBar').style.width = '0%';
   $('trText').textContent = state === 'done' ? text : '';
-  $('trEdit').hidden = state !== 'done';
+  $('trEdit').hidden = $('trDelete').hidden = state !== 'done';
   showEditor(false);
   $('trState').textContent = {
     none: whisperReady ? 'Noch kein Transkript.' : 'Einrichtung unter Einstellungen → Transkription.',

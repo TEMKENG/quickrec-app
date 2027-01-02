@@ -172,6 +172,7 @@
         <button class="btn small" id="trEdit" hidden>Bearbeiten</button>
         <button class="btn small" id="trCopy" hidden>Kopieren</button>
         <button class="btn small" id="trOpen" hidden>Als Datei öffnen</button>
+        <button class="btn small" id="trDelete" hidden><span data-icon="trash"></span>Transkript löschen</button>
         <button class="btn small" id="trCancel" hidden>Abbrechen</button>
       </span>
     </div>
@@ -190,6 +191,7 @@
     <h2 id="libraryHeading"><span class="lib-title-studio">Zuletzt aufgenommen</span><span class="lib-title-library">Mediathek</span> <span id="libraryTotal" class="badge">0</span></h2>
     <button class="btn small ghost see-all" id="libraryAll">Alle anzeigen<span data-icon="arrow"></span></button>
     <button class="btn small accent" data-import title="WhatsApp-Sprachnachricht, Audio- oder Videodatei vom PC"><span data-icon="text"></span>Datei transkribieren</button>
+    <button class="btn small" id="linkOpen" aria-haspopup="dialog" title="Video von einem Link laden"><span data-icon="link"></span>Aus Link laden</button>
     <button class="btn small" id="folderBtn"><span data-icon="folder"></span>Ordner öffnen</button>
   </div>
   <div class="library-tools">
@@ -197,6 +199,8 @@
     <select id="libraryFilter" aria-label="Aufnahmetyp filtern"><option value="all">Alle Aufnahmen</option><option value="video">Videos</option><option value="meeting">Nur Transkripte</option><option value="transcript">Mit Transkript</option></select>
     <select id="librarySort" aria-label="Aufnahmen sortieren"><option value="newest">Neueste zuerst</option><option value="oldest">Älteste zuerst</option><option value="name">Titel A–Z</option></select>
   </div>
+  <p class="section-label link-label" data-link-label hidden>Downloads</p>
+  <div class="link-list" data-link-list hidden></div>
   <div class="grid" id="lib"></div>
   <div class="empty-lib" id="libEmpty"><span data-icon="library"></span><h3>Deine Sammlung beginnt hier.</h3><p>Aufnahmen und gespeicherte Meetings findest du an diesem Ort.</p></div>
   <button class="btn small library-more" id="libraryMore" hidden>Weitere Aufnahmen anzeigen</button>
@@ -302,4 +306,17 @@
 </template>
 
 <dialog class="speaker-dialog" id="confirmDialog"><form method="dialog"><div class="section-label">Mediathek</div><h2 id="confirmTitle">Aufnahme entfernen?</h2><p id="confirmMessage"></p><p class="hint" id="confirmHint">Video und zugehörige Transkripte werden in den Windows-Papierkorb verschoben.</p><div><button class="btn" value="cancel" autofocus>Behalten</button><button class="btn danger" value="delete" id="confirmOk"><span data-icon="trash"></span><span id="confirmOkLabel">In den Papierkorb</span></button></div></form></dialog>
+<dialog class="link-dialog" id="linkDialog" aria-labelledby="linkHeading"><div class="section-label">Mediathek</div><h2 id="linkHeading">Video aus Link laden</h2>
+<label for="linkUrl">Link zum Video oder zur Videoseite</label>
+<input type="url" id="linkUrl" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…" aria-describedby="linkSource">
+<p class="link-source" id="linkSource" role="status"></p>
+<div class="link-error" id="linkError" role="alert" hidden><b id="linkErrorMessage"></b><p id="linkErrorHint"></p><div class="link-error-acts"><button class="btn small" type="button" id="linkRetry">Erneut prüfen</button></div></div>
+<div class="link-title" id="linkTitleWrap" hidden><label for="linkTitle">Titel des Videos</label><input type="text" id="linkTitle" autocomplete="off" maxlength="200"></div>
+<div class="link-title" id="linkQualityWrap" hidden><label for="linkQuality">Qualität</label><select id="linkQuality"></select></div>
+<details class="link-tools" id="linkTools"><summary>Programme für Videoseiten <span id="linkToolsText" role="status">Wird geprüft …</span></summary><ul id="linkToolsList"></ul><div class="progress" id="linkToolsBar" hidden><i></i></div><button class="btn small accent" type="button" id="linkToolsSetup" hidden>Fehlendes installieren</button><p class="hint">Für direkte Links zu Videodateien sind sie nicht nötig.</p></details>
+<label class="link-rights"><input type="checkbox" id="linkRights"><span>Ich habe die Rechte an diesem Inhalt oder darf ihn herunterladen.</span></label>
+<p class="hint link-notice">QuickRec prüft keine Rechte. Beachte die Nutzungsbedingungen der Seite. YouTube erlaubt das Herunterladen nach seinen Nutzungsbedingungen nur, wenn YouTube oder der Rechteinhaber zustimmt.</p>
+<div class="link-queue"><p class="section-label link-label" data-link-label hidden>Downloads</p><div class="link-list" data-link-list hidden></div></div>
+<div class="link-actions"><button class="btn" type="button" id="linkClose">Schließen</button><button class="btn accent" type="button" id="linkStart" disabled>Herunterladen</button></div>
+</dialog>
 <script src="icons.js"></script><script src="app.js"></script><script src="studio.js"></script></body></html>

@@ -9,7 +9,7 @@ QuickRec is a Windows desktop app for recording screen, camera, microphone and s
 | ![Library](docs/screenshots/library.png) | ![Meeting](docs/screenshots/meeting.png) |
 
 - Record the screen, the camera or both, with a movable camera bubble
-- Transcribe offline with Whisper or Parakeet, and compare models on the same file
+- Transcribe offline with Whisper, Parakeet, TinyASR or Cohere Transcribe, and compare models on the same file
 - Summaries, key points, tasks and questions with a local model, on an NVIDIA GPU or the CPU
 - Meetings with live transcription (experimental)
 

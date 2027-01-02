@@ -84,3 +84,16 @@ The final text was there 12 s after stopping. Nano on a one-hour file took 62 s 
 ## Whisper on the GPU without a download
 
 QuickRec installs the CPU build of whisper.cpp b5907. In a scratch copy, that `whisper-cli.exe` ran on the RTX 4060 after its `ggml*` files were replaced with those of the installed llama.cpp CUDA runtime (build 12973). Adding only `ggml-cuda.dll` did not work. This mixes files from two projects, so QuickRec accepts only this tested pair and otherwise uses the CPU. With hard-linked files, Whisper Small took 11.8 s and 8.7 s for the same 89.9 s of clean speech. The official CUDA package of whisper.cpp is 701 MB.
+
+## English screen recordings (2027-01-01)
+
+Measured on a second PC: Intel i5-7200U (4 threads), 7.9 GB RAM, NVIDIA GeForce 940MX. Two English YouTube videos ([586 s](https://youtu.be/KJm2D0oAau8), [877 s](https://youtu.be/G48hTbrtYTQ)), one run each, outside the app. The reference is YouTube's **automatic** captions, so the figures show disagreement with another recognizer, not a true error rate.
+
+| Model | Disagreement, 586 s / 877 s | Time, 586 s / 877 s |
+|---|---|---|
+| Cohere Transcribe 2 Nano | 3.3 % / 1.4 % | 112 s / 170 s |
+| Parakeet TDT 0.6B V3 | 4.4 % / 3.0 % | 97 s / 197 s |
+| TinyASR `en-es-it-pt` | 7.4 % / 2.9 % | 21 s / 31 s |
+| Whisper Large V3 Turbo, CPU, without VAD | 16.5 % / 15.4 % | 1261 s / 1831 s |
+
+Cohere used the graphics card in the 877 s run and the CPU in the 586 s run; all others ran on the CPU. Whisper Turbo repeated passages in both runs with these settings; it was not tried with VAD. German was not measured on these videos.

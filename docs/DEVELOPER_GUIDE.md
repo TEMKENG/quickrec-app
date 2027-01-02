@@ -28,6 +28,7 @@ This is the detailed reference. Coding agents start with the short [agent.md](ht
 | `10-init.js` | Shared state, transcript AI panels and chat |
 | `20-models.js`, `30-controls.js` | Modes, settings, model lists and installation, devices |
 | `40-recording.js` | Recording, transcription, file import |
+| `52-links.js` | Link downloads: dialog, progress and the list of running and waiting downloads |
 | `50-library.js`, `55-edit.js`, `57-sync.js`, `58-captions.js` | Library, transcript editor, playback sync, subtitles on the video |
 | `60-meeting.js`, `65-meeting-video.js`, `70-meeting-io.js` | Meeting transcript, video, streaming and saving |
 | `80-selftest.js`, `90-docs.js` | Native self-tests, documentation screenshots |
@@ -41,10 +42,13 @@ This is the detailed reference. Coding agents start with the short [agent.md](ht
 | `main.rs` | Windows, recording files, library, settings, meeting storage, shutdown |
 | `transcribe.rs` | Whisper, model catalogue, import, transcript files and editing |
 | `transcribe/nemo.rs` | NeMo-Speech.cpp runtime, Nemotron models, live server |
-| `transcribe/sherpa.rs` | Parakeet through sherpa-onnx |
+| `transcribe/sherpa.rs` | Parakeet through sherpa-onnx, shared runner for helpers that print timed lines |
+| `transcribe/tiny.rs`, `tiny_worker.rs` | TinyASR: download, helper process (`quickrec.exe --tiny-worker`) |
 | `transcribe/whisper_gpu.rs` | Whisper with the CUDA libraries of llama.cpp |
 | `transcribe/cohere.rs` | Cohere Transcribe 2: download, helper process, subtitles from word times |
 | `asr_worker.rs` | Helper process that loads `transcribe.dll` (`quickrec.exe --asr-worker`) |
+| `link_download.rs` | Link downloads: inspection, queue, direct and page downloads, events |
+| `link_download/tools.rs` | yt-dlp, Deno and ffmpeg: pinned versions, download, SHA-256 check |
 | `transcript_ai.rs`, `prompts/*.txt` | Local language model: download, server, prompts, answers |
 
 `transcribe.rs` and its submodules share one module scope.
@@ -76,7 +80,84 @@ All files of an entry share one stem. New recordings and meetings use the local 
 | `.words` | JSON: for each cue a list of `[start ms, end ms, word]` |
 | `.txt.orig`, `.srt.orig` | Version before the first manual edit |
 
-`rename` and `trash_file` handle the complete sidecar list. Extend that list when you add a file type.
+`rename`, `trash_file` and `trash_transcript` handle the complete sidecar list. `trash_transcript(path)` moves only the sidecars of a video to the Recycle Bin and rejects entries that are transcripts themselves. Extend that list when you add a file type.
+
+### Link downloads
+
+`link_download.rs` inspects links, runs the queue and writes the files. `link_download/tools.rs` manages the helper programs. The dialog is `src/app/52-links.js`.
+
+All commands are `async`. Errors reject with `{ code, message, hint }`; `message` is the German text from the backend and `hint` the next step. Do not duplicate these texts in docs or the frontend.
+
+| Command | Argument | Result |
+|---|---|---|
+| `link_recognize` | `{ url }` | `{ site, youtube }` for a well-known video site, otherwise `null`. No network access. |
+| `link_title` | `{ url }` | Title of a YouTube video from the public oEmbed interface, or `null` |
+| `link_inspect` | `{ url }` | `{ kind: "direct" \| "page", site, name, size, ext, needs_title, resumable, duration, qualities: [{ height, size }] }` |
+| `link_start` | `{ url, title, height, rightsConfirmed }` | Download id. `height` is the highest wanted resolution, `null` the best. Without `rightsConfirmed` the error code is `rights`. |
+| `link_cancel`, `link_retry`, `link_dismiss` | `{ id }` | `null`. `retry` continues a failed download; `dismiss` removes a finished or failed entry with its leftovers. |
+| `link_partial` | `{ id }` | `{ path, seconds }`: the part loaded so far as a separate video in the recording folder |
+| `link_downloads` | none | Current `LinkDownload[]` |
+| `link_tools_status` | none | `{ installed, busy, size, tools: [{ name, origin, version, size }] }`; `size` is the download size of everything missing |
+| `link_tools_install` | none | `null`. Fetches only what is not usable. If an install is already running, the call waits for it. |
+
+Events: `link-download` carries a `LinkDownload`, `link-tools` carries `{ done, total, busy }`.
+
+`LinkDownload` = `{ id, title, site, kind, height, state, done, total, speed (bytes/s), eta (s), gentle, error, path }`. `gentle` is true while the download is throttled for a recording or transcription.
+
+| State | Meaning |
+|---|---|
+| `preparing` | The page is still being read; the download was started before that finished |
+| `waiting` | Queued behind the concurrency limit or an active recording or transcription |
+| `running` | Transferring |
+| `finishing` | Merging (page downloads) and checking the file |
+| `done` | Moved into the recording folder |
+| `failed` | `error` is set; `link_retry` or `link_dismiss` |
+| `cancelled` | Sent once, then the entry is gone |
+
+Error codes: `invalid` (unknown link), `unsupported` (page not supported by yt-dlp), `login`, `age`, `unavailable`, `drm`, `space` (including a reserve of 500 MB), `network`, `changed` (the file on the server is no longer the same), `cancelled`, `rights`, `title` (a title is needed), `early` (the loaded part cannot be played yet), `tools` (helper programs missing or setup failed), `other`. Login, age checks and DRM are reported, never bypassed. Cookies are not used.
+
+**Direct downloads:** `name` comes from the URL path; if that fails, it is `null` and `needs_title` is true. `resumable` tells whether the server answers range requests. With range support, the file is split into parts (up to 4 connections). Each part is written at its fixed offset into one temporary file. A resumed part is requested with `Range`, and `If-Range` makes the server send the whole file if it has changed. Without range support, one stream is used.
+
+**Recognizing pages:** the dialog calls `link_recognize` on every input, so a well-known site is shown without waiting. `link_title` and `link_inspect` run alongside. `link_start` accepts a page link before `link_inspect` is done: dialog and download then wait for the same evaluation (`Inspection`, a shared future), and yt-dlp runs once. Dropping the last waiter ends yt-dlp. An evaluation is reused for 10 minutes; errors are not kept.
+
+For YouTube, `page.rs` first asks with `QUICK`: one player client and no streaming manifests, which needs no JavaScript challenge. If that gives an error that another client could avoid, or only a single resolution, a second run uses the defaults of yt-dlp. When YouTube changes and every check takes long, look at `QUICK` first.
+
+**Resolutions:** yt-dlp sorts the formats with `-S res,fps,vcodec:h264,acodec:aac`; `parse_info` takes the last (best) one per resolution. A resolution means the short side, so upright videos are named correctly. Formats with DRM are left out. `Page::choose` picks the highest resolution up to the wish, otherwise the lowest.
+
+**Page downloads:** if video and audio are plain files with a known size, `page::fast` loads them itself: both at the same time, each with up to 4 connections and in parts of at most 10 MiB, because YouTube slows down larger ranges. It uses the code of the direct downloads, so resuming works the same way, and it waits until the page releases the files (`available_at`). ffmpeg then merges them without re-encoding. In all other cases, and when the server refuses the files, yt-dlp downloads with 4 parallel fragments and `--load-info-json`; expired addresses make it read the page again. All helpers run in a Windows job object, so they cannot outlive QuickRec.
+
+**Completion:** a file is moved from the temporary folder into the recording folder only when it is complete and matches the expected `size`, if known. For page downloads, ffmpeg also reads the whole video and its duration is compared with the one the page reported (tolerance 2 s or 2 %). A half-written file never appears in the library by itself. Resuming works only within the current session.
+
+**Playing the loaded part:** `link_partial` takes the gapless start of each file (`Have::prefix`), which ffmpeg reads through its `subfile` protocol and copies into a new video "… (Teil)", ending where video or audio ends first. The parts on disk are only read, so the download continues or can be resumed. Calling it again without new data returns the same file. To keep the gaps small, files are split into 64 blocks of 1 to 10 MiB, handed out from front to back. If the index of an MP4 is at the end of the file, the error code is `early`.
+
+**Refused addresses:** if the server answers with 403, 404 or 410, the page is read once more for new addresses; parts already loaded stay valid. Only then does yt-dlp take over.
+
+**Temporary files:** a folder `.quickrec-link-*` in the recording folder. It is removed on success, cancel, dismiss and shutdown. Leftovers after a crash are removed at the next start.
+
+**Concurrency:** at most 3 downloads run at once; others stay `waiting`. Each file uses up to 4 connections, and yt-dlp 4 fragments. While a recording or transcription is running, running downloads drop to 1 connection and about 1.5 MB/s (`gentle`; for a page download first the audio, then the video), and new downloads wait until that work has ended. Recordings and transcriptions have priority. yt-dlp cannot change its speed while it runs, so it is restarted with the new limit and continues its partial files. A live meeting without video is not detected.
+
+**Shutdown:** the existing shutdown path cancels running downloads, stops yt-dlp and removes the temporary folders.
+
+**Helper programs** (`link_download/tools.rs`): yt-dlp 2026.12.12, Deno 2.9.10 and ffmpeg 9.0. `Tools::find` looks for a verified copy in `%LOCALAPPDATA%\app.quickrec.desktop\link-tools` first, then for an installation in `PATH` that is at least as new as `oldest`. The result is `origin`:
+
+| `origin` | Meaning |
+|---|---|
+| `quickrec` | Own copy, checksum correct |
+| `system` | Suitable installation on the PC |
+| `outdated` | Only an older installation on the PC |
+| `damaged` | Own copy changed, or from an earlier QuickRec version |
+| `missing` | Nothing found |
+
+At app start QuickRec only looks; it downloads nothing. `link_tools_install` runs when the user asks for it. Each download has a pinned URL, size and SHA-256. A checksum is calculated again only when files have changed.
+
+yt-dlp is installed as a folder (`yt-dlp_win.zip`), not as the single `yt-dlp.exe`: the single file unpacks itself at every start, which took about 2 seconds more per call. `unpacked_sha256` covers all files of the folder: the SHA-256 over `path\nsha256\n` of each file, sorted by path with `/`.
+
+To add a new yt-dlp version:
+
+1. Take the version, the URL of `yt-dlp_win.zip` and its file size from the release page. Take the SHA-256 from that release's `SHA2-256SUMS` file, and compare it with the downloaded file.
+2. Update version, URL, `size`, `sha256`, `unpacked_sha256`, `unpacked_size` and `oldest` in `link_download/tools.rs`.
+3. Run `cargo test --manifest-path src-tauri/Cargo.toml`.
+4. Ship with a QuickRec update.
 
 ## 3. Recording
 
@@ -92,6 +173,7 @@ Shutdown waits for a pending stop and save. Screen and camera in a meeting video
 |---|---|---|---|
 | Whisper Small (default until Cohere Nano is installed), Large V3 Q5_0, Large V3 Turbo Q5_0 | whisper.cpp | Yes | In sections, Whisper Small |
 | Parakeet TDT 0.6B V3 | sherpa-onnx | Yes | No |
+| TinyASR `en-es-it-pt`, `fr-de` | vendored `tinyasr` crate | Yes | No |
 | Cohere Transcribe 2 Nano Q8_0 | transcribe.cpp 0.6.0 | Yes | In sections |
 | Cohere Transcribe 2 Q6_K | transcribe.cpp 0.6.0 | Yes, not yet run on a whole file in the app | In sections |
 | Nemotron 3.5 ASR Streaming 0.6B | NeMo-Speech.cpp | No | Native streaming |
@@ -115,6 +197,8 @@ The frontend decodes audio to **16 kHz mono PCM16** and sends it as a raw body:
 **Transcribing again:** for a recording, the frontend reads the video again. For an imported audio file, it keeps the selected `File` in `importSources` until the app closes. The model picker beside the button lists installed batch models. A failed run shows the previous transcript again.
 
 **Parakeet** uses the pinned runtime v2.0.4, int8 model files and `silero_vad.onnx` in `%LOCALAPPDATA%\app.quickrec.desktop\sherpa`. `sherpa-onnx-vad-with-offline-asr` splits long audio and prints `start -- end: text` lines. Its arguments are relative paths because of user names with non-ASCII characters.
+
+**TinyASR** is compiled from `src-tauri/vendor/tinyasr` (upstream commit `caecfc07`, sources unchanged) and built with `opt-level = 3`. It runs in a helper process and prints the same `start -- end: text` lines as sherpa-onnx. It recognizes exactly one language per run: with `auto`, tinylid picks one of the six offered languages from the speech in the first minute (from the whole recording if that minute has none), so a recording that switches languages is not covered. The two model packs, tinylid and `silero_vad.onnx` are pinned to the same upstream commit, checked by SHA-256, unpacked into `%LOCALAPPDATA%\app.quickrec.desktop\tinyasr`. Upstream has changed since that commit; measure again before you update ([results](performance/TRANSCRIPTION_MODELS.md)).
 
 **Whisper on the GPU:** QuickRec downloads only the CPU build of whisper.cpp. `whisper_gpu.rs` hard-links `whisper-cli.exe` and `whisper.dll` together with the ggml and CUDA libraries from `transcript-ai\runtime-cuda` into `whisper\bin-gpu-b5907-b12973`. It does this only for the tested pair (whisper.cpp b5907, llama.cpp b12973), which it recognizes by file size on every run. Any other pair, a missing NVIDIA card or a failed run uses the CPU program in `whisper\bin`. After updating either runtime, test the new pair and change the constants. Live meeting sections stay on the CPU.
 
@@ -228,8 +312,10 @@ When icons change, also update `src-tauri/icons/`, including `quickrec-installer
 
 ## 8. Limits
 
-These are not implemented: native system audio capture (WASAPI), saving meeting audio without a video, crash recovery, live transcription with Parakeet, GPU acceleration for Whisper, Parakeet and the transcript AI on AMD or Intel hardware, and any on Apple hardware. Speaker separation for system audio has not been tested end to end.
+These are not implemented: native system audio capture (WASAPI), saving meeting audio without a video, crash recovery, live transcription with Parakeet, GPU acceleration for Whisper, Parakeet and the transcript AI on AMD or Intel hardware, and any on Apple hardware. Speaker separation for system audio has not been tested end to end. Link downloads reject playlists and live streams, and they do not use cookies or sign-in.
 
 ## Third-party components and models
 
-QuickRec is MIT-licensed. Tauri, whisper.cpp, sherpa-onnx (Apache-2.0), Silero VAD (MIT), transcribe.cpp (MIT), llama.cpp and the models have their own licenses: Parakeet TDT 0.6B V3 uses CC BY 4.0, Cohere Transcribe 2 uses Apache-2.0, Nemotron 3.5 ASR Streaming uses OpenMDW-1.1, and the Qwen models in the catalogue use Apache-2.0. Check license, redistribution rights and the published checksum before you add a download.
+QuickRec is MIT-licensed. Tauri, whisper.cpp, sherpa-onnx (Apache-2.0), Silero VAD (MIT), transcribe.cpp (MIT), tinyasr and its models (Apache-2.0, trained mainly on YODAS v3, CC BY 3.0), llama.cpp and the models have their own licenses: Parakeet TDT 0.6B V3 uses CC BY 4.0, Cohere Transcribe 2 uses Apache-2.0, Nemotron 3.5 ASR Streaming uses OpenMDW-1.1, and the Qwen models in the catalogue use Apache-2.0. Check license, redistribution rights and the published checksum before you add a download.
+
+The link helpers are not shipped with QuickRec; the app downloads them to the user's PC. yt-dlp is under the Unlicense (the Windows executable bundles further components under their own licenses), Deno under MIT, and the ffmpeg build under GPL v3.

@@ -88,7 +88,7 @@ function meetingModelStatus(model) {
 // Engines für gespeicherte Aufnahmen und Dateien (Batch); Meetings kennen Whisper Small, Cohere und Nemotron.
 const COHERE_LIVE = { 'cohere-transcribe-2-nano':'Cohere Transcribe 2 Nano', 'cohere-transcribe-2':'Cohere Transcribe 2' };
 const cohereLiveReady = id => modelCatalogCache.some(model => model.id === id && model.status.startsWith('installiert'));
-const isBatchModel = id => id.startsWith('whisper-') || id.startsWith('cohere-') || id === 'sherpa-parakeet-v3';
+const isBatchModel = id => id.startsWith('whisper-') || id.startsWith('cohere-') || id === 'sherpa-parakeet-v3' || id === 'tinyasr';
 function modelsForScope() {
   return modelCatalogCache.filter(model => modelScope === 'normal'
     ? isBatchModel(model.id)
@@ -160,6 +160,8 @@ async function refreshModels() {
         nemoDiarizationInstalled = (await invoke('nemo_model_status', {model:'nemotron-3-diarization'})).installed;
       } catch (error) { console.error('NVIDIA-Diarisierungsmodellstatus konnte nicht ermittelt werden:', error); }
     }
+    // Zwischen Leeren und Neuwählen der Listen darf nicht gewartet werden: Sonst gilt kurz Whisper Small als Auswahl.
+    const settings = await invoke('get_asr_settings');
     modelCatalogCache = catalog;
     const normal = $('normalModel'), meeting = $('meetingModel');
     const once = $('trModel').value;
@@ -176,7 +178,6 @@ async function refreshModels() {
     meeting.add(new Option('Whisper Small · abschnittsweise Live', 'whisper-small'));
     for (const [id, name] of Object.entries(COHERE_LIVE)) meeting.add(new Option(`${name} · abschnittsweise Live`, id));
     meeting.add(new Option('NVIDIA Nemotron · Live-Streaming', 'nemotron-3.5'));
-    const settings = await invoke('get_asr_settings');
     const savedNormal = settings.default_transcription_model || 'whisper-small';
     const savedMeeting = settings.default_meeting_model || 'whisper-small';
     normal.value = [...normal.options].some(o => o.value === savedNormal) ? savedNormal : 'whisper-small';

@@ -95,7 +95,6 @@ async fn run_sherpa(app: &AppHandle, job: &Job, pcm: &[u8], progress_path: &str)
     let tmp = dir.join(&tmp_name);
     fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
     write_wav(&tmp.join("audio.wav"), pcm)?;
-    let log = File::create(tmp.join("sherpa.log")).map_err(|e| e.to_string())?;
     let threads = std::thread::available_parallelism().map(|n| n.get().min(8)).unwrap_or(4);
     let mut cmd = crate::hidden_command(&cli);
     cmd.args([
@@ -104,8 +103,18 @@ async fn run_sherpa(app: &AppHandle, job: &Job, pcm: &[u8], progress_path: &str)
             "--model-type=nemo_transducer",
         ])
         .arg(format!("--num-threads={threads}")).arg(format!("{tmp_name}/audio.wav"))
-        .current_dir(&dir).stdout(Stdio::piped()).stderr(Stdio::from(log));
-    let mut child = cmd.spawn().map_err(|e| format!("sherpa-onnx konnte nicht gestartet werden: {e}"))?;
+        .current_dir(&dir);
+    let result = run_segmented(app, job, cmd, "sherpa-onnx", &tmp.join("sherpa.log"), pcm, progress_path).await;
+    let _ = fs::remove_dir_all(&tmp);
+    result
+}
+
+/// Hilfsprogramm starten, das je Sprechabschnitt eine Zeile „Start -- Ende: Text“ ausgibt → (Text, SRT).
+/// Meldet Fortschritt, ist abbrechbar und nennt bei einem Fehler das Ende der Fehlerausgabe.
+async fn run_segmented(app: &AppHandle, job: &Job, mut cmd: std::process::Command, name: &str, log_path: &Path, pcm: &[u8], progress_path: &str) -> Result<(String, String), String> {
+    let log = File::create(log_path).map_err(|e| e.to_string())?;
+    cmd.stdout(Stdio::piped()).stderr(Stdio::from(log));
+    let mut child = cmd.spawn().map_err(|e| format!("{name} konnte nicht gestartet werden: {e}"))?;
     *job.0.lock().unwrap() = Some(child.id());
     let stdout = child.stdout.take().unwrap();
     let total = (pcm.len() as f64 / 32_000.0).max(1.0);
@@ -122,12 +131,11 @@ async fn run_sherpa(app: &AppHandle, job: &Job, pcm: &[u8], progress_path: &str)
         (child.wait(), segments)
     }).await.map_err(|e| e.to_string())?;
     let cancelled = job.0.lock().unwrap().take().is_none();
-    let log = fs::read(tmp.join("sherpa.log")).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
-    let _ = fs::remove_dir_all(&tmp);
+    let log = fs::read(log_path).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
     if cancelled { return Err("abgebrochen".into()); }
     if !status.is_ok_and(|s| s.success()) {
         let tail: String = log.lines().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(" | ");
-        return Err(format!("sherpa-onnx ist fehlgeschlagen: {tail}"));
+        return Err(format!("{name} ist fehlgeschlagen: {tail}"));
     }
     let text = segments.iter().map(|(_, _, text)| text.as_str()).collect::<Vec<_>>().join("\n");
     let srt = segments.iter().enumerate()

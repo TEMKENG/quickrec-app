@@ -1,0 +1,14 @@
+# Vendored from https://github.com/dkaraush/tinyasr at caecfc07cc1ebc5cc13337642ae7641c56455a6d (Apache-2.0, see LICENSE).
+# Only `src/` and `LICENSE` are copied, unchanged. This manifest drops the static library and release profile.
+# Model files are not vendored; QuickRec downloads them on request (`src/transcribe/tiny.rs`).
+[package]
+name = "tinyasr"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[features]
+default = ["std"]
+std = []
+c-api = []

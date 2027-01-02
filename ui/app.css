@@ -199,7 +199,19 @@ body[data-view=studio] > main > .status { margin-top: -8px; }
 
 /* ---------- Library ---------- */
 .lib { min-width: 0; }
-.library-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.library-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+/* Link downloads: rows are reused and updated in place (dialog and library show the same rows) */
+.link-list { display: grid; gap: 8px; margin: 0 0 16px; }
+.link-row { display: grid; gap: 6px; min-width: 0; padding: 12px 14px; border: 1px solid var(--hair); border-radius: var(--r); background: var(--ink-1); }
+.link-row-title { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.link-row .progress { margin-top: 0; }
+.link-row-meta { color: var(--smoke); font: 500 11px/1.5 var(--mono); overflow-wrap: anywhere; }
+.link-row-error { font-size: 13px; overflow-wrap: anywhere; }
+.link-row-message { display: block; color: var(--err); font-weight: 600; }
+.link-row-hint { color: var(--ash); }
+.link-row-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.link-row-acts .btn.small { min-height: 30px; }
+.link-row.failed { border-color: #ff4b2b55; }
 .library-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; font-size: 22px; letter-spacing: -.02em; }
 .lib-title-studio { display: none; }
 .see-all { display: none; }
