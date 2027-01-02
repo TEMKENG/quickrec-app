@@ -25,6 +25,7 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 - Link downloads run in the background, up to three at a time, and wait while you record or transcribe. YouTube links are recognized at once and can be started without waiting for the page check.
 - After a lost connection, or while a link download is still running, **Geladenen Teil abspielen** saves the part loaded so far as a playable video. The download can still be continued.
 - Delete only the transcript of a video with **Transkript löschen**. It goes to the Recycle Bin and the video stays.
+- Fixed: a transcription started right after a settings change could use Whisper Small instead of the selected model.
 
 ## [0.5.0] - 2026-12-29
 
