@@ -16,6 +16,7 @@ The changelog uses 0.0.1 as its baseline. Historical Git tags were not imported.
 
 ## [Unreleased]
 
+- QuickRec reports a new version at startup and, after you click **Jetzt aktualisieren**, loads the setup, checks its SHA-256 and installs it. The search can be turned off under **Darstellung & Kürzel**.
 - New local speech model **TinyASR** for recordings and files: about 70 MB to download, runs on the CPU, for German, English, French, Spanish, Italian and Portuguese.
 - Download a video from a web link with **Aus Link laden** in the **Mediathek**. Direct video files and pages that yt-dlp supports are saved to the recording folder once complete, after you confirm that you may download the content.
 - Choose the resolution of a link download under **Qualität**, for example 1080p, 720p or 360p, with the size of each.

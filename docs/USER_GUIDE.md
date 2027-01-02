@@ -13,6 +13,12 @@ The app interface is German. This guide quotes the German labels in **bold** and
 - Windows 10 (version 2004 or later) or Windows 11 with Microsoft Edge WebView2, which Windows 11 normally includes.
 - Run the QuickRec setup. It installs for the current user and normally needs no administrator rights. Windows may show a warning because the installer is not signed.
 
+### Updates
+
+At startup QuickRec asks GitHub for the latest release. If there is a newer version, a note appears at the bottom right. **Jetzt aktualisieren** downloads the setup, checks it against the SHA-256 that GitHub publishes, installs it and restarts QuickRec; settings, models and recordings stay. **Später** hides the note until the next start. Nothing is installed while a recording, transcription, meeting or link download is running.
+
+To turn the search off, clear **Beim Start nach neuen Versionen suchen** under **Einstellungen → Darstellung & Kürzel**.
+
 ## Make a recording
 
 1. Under **Szene** choose **Bildschirm + Kamera** (screen and camera), **Nur Bildschirm** (screen only) or **Nur Kamera** (camera only). The viewfinder previews the scene.
@@ -250,4 +256,4 @@ Errors of a link download are shown in the dialog or in the download list, each 
 
 ## Privacy
 
-Recordings, transcripts and questions are processed and stored on your PC. QuickRec uses the internet only to download models and runtimes that you install, the helper programs for link downloads, and the videos from links that you enter. Link downloads send no cookies and no sign-in data.
+Recordings, transcripts and questions are processed and stored on your PC. QuickRec uses the internet only to download models and runtimes that you install, the helper programs for link downloads, and the videos from links that you enter, and at startup to ask GitHub for the latest release (which you can turn off, see [Updates](#updates)). Link downloads send no cookies and no sign-in data.

@@ -1,6 +1,6 @@
 # QuickRec
 
-QuickRec is a Windows desktop app for recording screen, camera, microphone and system audio. It transcribes recordings and other audio or video files, and answers questions about them with a local language model. Everything stays on your PC.
+QuickRec is a Windows desktop app for recording screen, camera, microphone and system audio. It transcribes recordings and other audio or video files, and answers questions about them with a local language model. Your recordings, transcripts and questions stay on your PC; at startup the app asks GitHub whether a newer version exists, which you can turn off.
 
 ![QuickRec main window](docs/screenshots/main-window.png)
 

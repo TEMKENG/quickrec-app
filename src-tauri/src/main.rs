@@ -23,6 +23,7 @@ mod tiny_worker;
 mod link_download;
 mod transcribe;
 mod transcript_ai;
+mod update;
 
 /// Jeder Hilfsprozess läuft hierüber: ohne CREATE_NO_WINDOW blitzt unter Windows eine Konsole auf.
 pub(crate) fn hidden_command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
@@ -684,6 +685,7 @@ fn main() {
             transcribe::model_catalog, transcribe::nemo_status, transcribe::nemo_install,
             transcribe::nemo_model_status, transcribe::nemo_model_install,
             transcribe::nemo_live_start, transcribe::nemo_live_stop, transcribe::transcribe_live_chunk,
+            update::update_check, update::update_download, update::update_install,
             selftest_mode, selftest_window_state, selftest_move_bubble, selftest_done, selftest_set_bounds, selftest_step
         ])
         .run(context)
